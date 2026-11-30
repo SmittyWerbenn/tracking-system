@@ -1,5 +1,5 @@
 import type { Env } from "./types";
-import { etaFromPickup, firstPickupDate } from "./sla";
+import { effectiveSlaDays, etaFromPickup, firstPickupDate } from "./sla";
 import { loadHolidays } from "./holidays";
 import { deleteObjectsQuietly } from "./recycle";
 import { eventTypeToShipmentStatus, timelineOrderSql, type TimelineEventType } from "./status";
@@ -23,6 +23,9 @@ interface ShipmentRow {
   layanan: string;
   tanggal_dibuat: string;
   sla_value: number | null;
+  packing_kayu: number | null;
+  wooden_packing_colli: string | null;
+  asuransi: number | null;
   estimasi_tiba: string | null;
   requires_do_balik: number;
   do_balik_status: string | null;
@@ -53,7 +56,7 @@ export async function recalculateFromHistories(env: Env, awb: string, actorId: s
   const db = env.DB;
   const s = await db
     .prepare(
-      `SELECT awb, status, layanan, tanggal_dibuat, sla_value, estimasi_tiba, requires_do_balik, do_balik_status, do_balik_returned_at
+      `SELECT awb, status, layanan, tanggal_dibuat, sla_value, packing_kayu, wooden_packing_colli, asuransi, estimasi_tiba, requires_do_balik, do_balik_status, do_balik_returned_at
        FROM shipments WHERE awb = ? AND deleted_at IS NULL`,
     )
     .bind(awb)
@@ -84,7 +87,7 @@ export async function recalculateFromHistories(env: Env, awb: string, actorId: s
   }
 
   // 2. Estimasi Tiba
-  const eta = etaFromPickup(firstPickupDate(events.map((e) => ({ type: e.type, tanggal: e.tanggal, ltlStage: e.ltl_stage }))), s.sla_value, await loadHolidays(db));
+  const eta = etaFromPickup(firstPickupDate(events.map((e) => ({ type: e.type, tanggal: e.tanggal, ltlStage: e.ltl_stage }))), effectiveSlaDays(s.sla_value, { packingKayu: s.packing_kayu, woodenPackingColli: s.wooden_packing_colli, asuransi: s.asuransi }), await loadHolidays(db));
   if (eta !== (s.estimasi_tiba ? s.estimasi_tiba.slice(0, 10) : null)) {
     sets.push("estimasi_tiba = ?");
     binds.push(eta);

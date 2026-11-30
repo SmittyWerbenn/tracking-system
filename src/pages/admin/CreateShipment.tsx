@@ -11,6 +11,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { slaBreakdownText } from "../../utils/sla";
 import { ClientIdInput, ClientPreview, type ClientOption } from "../../components/ClientIdField";
 import { LtlHandlingFields } from "../../components/LtlHandlingFields";
 import { isLtlLayanan } from "../../utils/ltlPipeline";
@@ -499,7 +500,7 @@ export default function CreateShipment() {
             />
             <p className="mt-1.5 text-[11px] text-slate-400">
               {form.slaValue && form.slaValue > 0
-                ? "Estimasi Tiba: Menunggu Pickup. Dihitung otomatis dari tanggal Di-Pickup + Target (Minggu & tanggal merah dilewati)."
+                ? `${slaBreakdownText(form.slaValue, form)}. Estimasi Tiba: Menunggu Pickup, dihitung otomatis dari tanggal Di-Pickup (Minggu & tanggal merah dilewati).`
                 : "Opsional. Jika diisi, sistem menghitung Estimasi Tiba otomatis dan menampilkannya ke customer."}
             </p>
           </Field>

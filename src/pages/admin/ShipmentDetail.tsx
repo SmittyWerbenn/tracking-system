@@ -14,6 +14,7 @@ import {
   User,
   XCircle,
 } from "lucide-react";
+import { slaBreakdownText } from "../../utils/sla";
 import { DoBalikBadge } from "../../components/DoBalikBadge";
 import { DoBalikPanel } from "../../components/DoBalikPanel";
 import { ForceDeleteShipmentButton } from "../../components/ForceDeleteShipmentButton";
@@ -356,7 +357,7 @@ export default function ShipmentDetail() {
               {shipment.slaValue != null && (
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">ETA</p>
-                  <p className="text-sm font-medium text-slate-800">{shipment.slaValue} Hari</p>
+                  <p className="text-sm font-medium text-slate-800">{slaBreakdownText(shipment.slaValue, shipment)?.replace("SLA Dasar: ", "Dasar ")}</p>
                 </div>
               )}
               <div>

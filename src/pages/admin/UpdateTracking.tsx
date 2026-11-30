@@ -28,7 +28,7 @@ import { useShipments } from "../../store/ShipmentContext";
 import type { Shipment, TimelineEventType, TrackingUpdateFormData, UpdateShipmentInfoData } from "../../types";
 import { checkPhotoSize, compressImage } from "../../utils/compressImage";
 import { formatTanggalJam, formatTanggalPanjang, nowHHMM, todayISO } from "../../utils/format";
-import { etaFromPickup, firstPickupDate } from "../../utils/sla";
+import { effectiveSlaDays, etaFromPickup, firstPickupDate, slaBreakdownText } from "../../utils/sla";
 import { getHolidaySet } from "../../utils/holidays";
 import { TransitPresetChips } from "../../components/TransitPresetChips";
 import { DooringPresetChips } from "../../components/DooringPresetChips";
@@ -632,7 +632,7 @@ function UpdateTrackingForm() {
                     />
                     <p className="mt-1.5 text-[11px] text-slate-400">
                       {editSlaValue && editSlaValue > 0
-                        ? (() => { const e = etaFromPickup(firstPickupDate(shipment.timeline ?? []), editSlaValue, getHolidaySet()); return e ? `Estimasi Tiba: ${formatTanggalPanjang(e)}` : "Estimasi Tiba: Menunggu Pickup (dihitung dari tanggal Di-Pickup)."; })()
+                        ? (() => { const f = { packingKayu: shipment.packingKayu, woodenPackingColli: shipment.woodenPackingColli, asuransi: editAsuransi }; const e = etaFromPickup(firstPickupDate(shipment.timeline ?? []), effectiveSlaDays(editSlaValue, f), getHolidaySet()); return `${slaBreakdownText(editSlaValue, f)}. ${e ? `Estimasi Tiba: ${formatTanggalPanjang(e)}` : "Estimasi Tiba: Menunggu Pickup (dihitung dari tanggal Di-Pickup)."}`; })()
                         : "Kosongkan untuk menghapus ETA/Estimasi Tiba."}
                     </p>
                   </label>

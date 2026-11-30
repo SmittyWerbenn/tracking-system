@@ -97,3 +97,27 @@ export function calculateEta(startDateIso: string, slaValue: number | null, slaU
   if (slaUnit === "hari_kerja") return addBusinessDays(startDateIso, slaValue);
   return null;
 }
+
+/** Extra SLA days per service: Packing Kayu +1, Asuransi +2, both +3 (cumulative). */
+export const SLA_EXTRA_PACKING_KAYU = 1;
+export const SLA_EXTRA_ASURANSI = 2;
+
+export interface SlaServiceFlags {
+  packingKayu?: boolean | number | null;
+  /** Free-text "Koli Request Packing Kayu"; non-empty also counts as Packing Kayu. */
+  woodenPackingColli?: string | null;
+  asuransi?: boolean | number | null;
+}
+
+/** Extra days added on top of the base SLA by Packing Kayu / Asuransi. */
+export function slaExtraDays(f: SlaServiceFlags): number {
+  const packing = !!f.packingKayu || !!(f.woodenPackingColli && String(f.woodenPackingColli).trim());
+  return (packing ? SLA_EXTRA_PACKING_KAYU : 0) + (f.asuransi ? SLA_EXTRA_ASURANSI : 0);
+}
+
+/** Deterministic effective SLA = max(1, base + extra). Pure: never persisted into sla_value, so edits cannot compound.
+ * Returns null when there is no base SLA. */
+export function effectiveSlaDays(base: number | null | undefined, f: SlaServiceFlags): number | null {
+  if (base == null) return null;
+  return Math.max(1, base + slaExtraDays(f));
+}

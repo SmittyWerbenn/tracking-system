@@ -2,7 +2,7 @@ import type { Shipment } from "../types";
 import { downloadCsv } from "./csv";
 import type { DriverShipmentSummary } from "./driverApi";
 import { stripKeteranganMeta } from "./format";
-import { countDeliveryDaysExcludingSunday, etaFromPickup } from "./sla";
+import { countDeliveryDaysExcludingSunday, effectiveSlaDays, etaFromPickup } from "./sla";
 import { getHolidaySet } from "./holidays";
 
 /** Neutralizes spreadsheet formula injection: free-text cells starting with = + - @ TAB CR get a leading apostrophe.
@@ -90,11 +90,16 @@ function deliveredDateOf(s: Shipment): string | undefined {
   return s.deliveredAt ?? events.find((e) => e.ltlStage === "DELIVERED")?.tanggal ?? (s.status === "Selesai / Terkirim" ? s.pod?.tanggal ?? events.find((e) => e.type === "Selesai / Terkirim")?.tanggal : undefined);
 }
 
+/** Effective SLA = base Target Hari + Packing Kayu (+1) + Asuransi (+2); null when no base SLA. */
+function effectiveSla(s: Shipment): number | null {
+  return effectiveSlaDays(s.slaValue, { packingKayu: s.packingKayu, woodenPackingColli: s.woodenPackingColli, asuransi: s.asuransi });
+}
+
 /** Estimasi Tiba = first Di-Pickup date + Target Hari (Mon-Sat, Sundays + holidays skipped). Derived here so rows saved before that rule stay consistent with KPI.
  * Before pickup there is no ETA (never the order date): undefined -> "Menunggu Pickup". */
 function effectiveEta(s: Shipment): string | undefined {
   const pickup = pickupDateOf(s);
-  return etaFromPickup(pickup ?? null, s.slaValue, getHolidaySet()) ?? undefined;
+  return etaFromPickup(pickup ?? null, effectiveSla(s), getHolidaySet()) ?? undefined;
 }
 
 /** KPI Percentage: first Di-Pickup to Terkirim (Sundays excluded) vs Target Hari. Delivered: actual round(target/actual*100)% (can exceed 100% when early).
@@ -105,8 +110,9 @@ export function kpiPercentageText(s: Shipment): string {
   if (!pickup) return "-";
   if (!delivered) return "In Progress";
   const actual = countDeliveryDaysExcludingSunday(pickup, delivered, getHolidaySet());
-  const target = Math.max(1, s.slaValue ?? 1);
-  if (s.slaValue == null) return "100%";
+  const eff = effectiveSla(s);
+  if (eff == null) return "100%";
+  const target = eff;
   return `${Math.round((target / Math.max(1, actual)) * 100)}%`;
 }
 

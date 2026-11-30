@@ -10,7 +10,7 @@ import { parsePagination, pageMeta, likeTerm, orderBy } from "../pagination";
 import { generateClientAwb, isDuplicateAwbError } from "../awb";
 import { wibNow } from "../wib";
 import { TIMELINE_EVENT_TYPES, eventTypeToShipmentStatus, isForwardTransition, timelineOrderSql, type TimelineEventType } from "../status";
-import { etaFromPickup, firstPickupDate } from "../sla";
+import { effectiveSlaDays, etaFromPickup, firstPickupDate } from "../sla";
 import { loadHolidays } from "../holidays";
 import { cancelPolicy, creatorRoleOf, pickupEvidenceSql } from "../cancellation";
 import { holdPolicy } from "../hold";
@@ -651,10 +651,10 @@ export function registerShipmentRoutes(router: Router) {
     const isClient = actor.role === "Client";
     if (!isClient) requirePermission(ctx, "shipments.update_info");
     const shipment = await ctx.env.DB.prepare(
-      `SELECT status, tanggal_dibuat, sla_value, estimasi_tiba, layanan, customer_id, jumlah_koli, armada_type, truck_id, vehicle_plate, driver_name FROM shipments WHERE awb = ? AND deleted_at IS NULL`,
+      `SELECT status, tanggal_dibuat, sla_value, packing_kayu, wooden_packing_colli, asuransi, estimasi_tiba, layanan, customer_id, jumlah_koli, armada_type, truck_id, vehicle_plate, driver_name FROM shipments WHERE awb = ? AND deleted_at IS NULL`,
     )
       .bind(params.awb)
-      .first<{ status: string; tanggal_dibuat: string; sla_value: number | null; estimasi_tiba: string | null; layanan: string; customer_id: string | null; jumlah_koli: number; armada_type: string; truck_id: string | null; vehicle_plate: string | null; driver_name: string | null }>();
+      .first<{ status: string; tanggal_dibuat: string; sla_value: number | null; packing_kayu: number | null; wooden_packing_colli: string | null; asuransi: number | null; estimasi_tiba: string | null; layanan: string; customer_id: string | null; jumlah_koli: number; armada_type: string; truck_id: string | null; vehicle_plate: string | null; driver_name: string | null }>();
     if (!shipment) throw Errors.notFound("AWB tidak ditemukan.");
     if (isClient) {
       if (!actor.customerId || shipment.customer_id !== actor.customerId) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
@@ -711,9 +711,13 @@ export function registerShipmentRoutes(router: Router) {
     // Asuransi fields follow the same lock as the rest of this endpoint (admin: until closed; Client: until picked up).
     // (before the cargo has been picked up). Once the order moves past preparation,
     // insurance data is locked.
+    let finalAsuransi = !!shipment.asuransi;
+    let finalPackingKayu = !!shipment.packing_kayu;
+    let finalWoodenColli: string | null = shipment.wooden_packing_colli;
     if (has("asuransi")) {
       // Admin: editable until the shipment is closed (the guard above rejects Selesai/Dibatalkan). Client: only while preparing (guard above).
       const asuransiOn = body.asuransi === true;
+      finalAsuransi = asuransiOn;
       if (asuransiOn) {
         const rawKoli = optString(body, "koliAsuransi");
         if (!rawKoli || !rawKoli.trim()) throw Errors.badRequest("Nomor koli yang diasuransikan wajib diisi ketika Asuransi = Ya.");
@@ -754,17 +758,8 @@ export function registerShipmentRoutes(router: Router) {
     }
     let newEta: string | null = shipment.estimasi_tiba;
     if (slaProvided) {
-      if (slaValue !== undefined) {
-        const pickupRows = await ctx.env.DB.prepare(
-          `SELECT type, tanggal, ltl_stage FROM shipment_timeline_events WHERE awb = ? ORDER BY ${timelineOrderSql("ASC")}`,
-        )
-          .bind(params.awb)
-          .all<{ type: string; tanggal: string; ltl_stage: string | null }>();
-        const pickup = firstPickupDate((pickupRows.results ?? []).map((e) => ({ type: e.type, tanggal: e.tanggal, ltlStage: e.ltl_stage })));
-        newEta = etaFromPickup(pickup, slaValue, await loadHolidays(ctx.env.DB));
-      } else newEta = null;
-      sets.push("sla_value=?", "sla_unit=?", "estimasi_tiba=?");
-      values.push(slaValue ?? null, slaValue !== undefined ? "hari_kerja" : null, newEta);
+      sets.push("sla_value=?", "sla_unit=?");
+      values.push(slaValue ?? null, slaValue !== undefined ? "hari_kerja" : null);
     }
 
     // Layanan is optional on edit (older callers don't send it). Omitted, or
@@ -791,6 +786,7 @@ export function registerShipmentRoutes(router: Router) {
       if (v.length > 255) throw Errors.badRequest("Koli Request Packing Kayu maksimal 255 karakter.");
       sets.push("wooden_packing_colli=?");
       values.push(v || null);
+      finalWoodenColli = v || null;
     }
     // DO Balik flag: only touched when sent. Turning it off clears the tracking; turning it on (re)starts it as pending.
     if (has("requiresDoBalik")) {
@@ -809,11 +805,36 @@ export function registerShipmentRoutes(router: Router) {
       if (has("packingKayu") || !ltlNow) {
         sets.push("packing_kayu=?");
         values.push(ltlNow && body.packingKayu === true ? 1 : 0);
+        finalPackingKayu = ltlNow && body.packingKayu === true;
       }
       if (has("hasTransit") || !ltlNow) {
         sets.push("has_transit=?");
         values.push(ltlNow && body.hasTransit === true ? 1 : 0);
       }
+    }
+    // Estimasi Tiba is always re-derived from base SLA (sla_value, never overwritten with the effective value)
+    // + Packing Kayu / Asuransi extras, anchored on the first Di-Pickup. Runs whenever any input changed.
+    const baseSla = slaProvided ? slaValue ?? null : shipment.sla_value;
+    const flagsChanged =
+      finalAsuransi !== !!shipment.asuransi ||
+      finalPackingKayu !== !!shipment.packing_kayu ||
+      (finalWoodenColli ?? "").trim() !== (shipment.wooden_packing_colli ?? "").trim();
+    if (slaProvided || flagsChanged) {
+      if (baseSla != null) {
+        const pickupRows = await ctx.env.DB.prepare(
+          `SELECT type, tanggal, ltl_stage FROM shipment_timeline_events WHERE awb = ? ORDER BY ${timelineOrderSql("ASC")}`,
+        )
+          .bind(params.awb)
+          .all<{ type: string; tanggal: string; ltl_stage: string | null }>();
+        const pickup = firstPickupDate((pickupRows.results ?? []).map((e) => ({ type: e.type, tanggal: e.tanggal, ltlStage: e.ltl_stage })));
+        newEta = etaFromPickup(
+          pickup,
+          effectiveSlaDays(baseSla, { packingKayu: finalPackingKayu, woodenPackingColli: finalWoodenColli, asuransi: finalAsuransi }),
+          await loadHolidays(ctx.env.DB),
+        );
+      } else newEta = null;
+      sets.push("estimasi_tiba=?");
+      values.push(newEta);
     }
     values.push(params.awb);
 
@@ -841,13 +862,13 @@ export function registerShipmentRoutes(router: Router) {
       });
     }
 
-    if (slaProvided && slaValue !== shipment.sla_value) {
+    if ((slaProvided && slaValue !== shipment.sla_value) || newEta !== shipment.estimasi_tiba) {
       await writeAuditLog(ctx.env, actor, {
         action: "UPDATE_ETA",
         actionLabel: "UPDATE ETA",
         module: "Shipment",
         awb: params.awb,
-        description: `Target Pengiriman: ${shipment.sla_value ?? "-"} -> ${slaValue ?? "-"} Hari. ETA: ${shipment.estimasi_tiba ?? "-"} -> ${newEta ?? "-"}.`,
+        description: `Target Pengiriman: ${shipment.sla_value ?? "-"} -> ${baseSla ?? "-"} Hari (dasar). ETA: ${shipment.estimasi_tiba ?? "-"} -> ${newEta ?? "-"}.`,
       });
     }
 
@@ -1114,7 +1135,11 @@ export function registerShipmentRoutes(router: Router) {
     // Estimasi Tiba = first Di-Pickup date + SLA days. Recomputed from the earliest
     // pickup log (so a backdated or repeated pickup log is handled). Before any pickup there is no ETA.
     if (type === "Di pickup") {
-      const slaValue = shipment.sla_value as number | null;
+      const slaValue = effectiveSlaDays(shipment.sla_value as number | null, {
+        packingKayu: shipment.packing_kayu as number | null,
+        woodenPackingColli: shipment.wooden_packing_colli as string | null,
+        asuransi: shipment.asuransi as number | null,
+      });
       if (slaValue != null) {
         const rows = await ctx.env.DB.prepare(
           `SELECT type, tanggal, ltl_stage FROM shipment_timeline_events WHERE awb = ? ORDER BY ${timelineOrderSql("ASC")}`,

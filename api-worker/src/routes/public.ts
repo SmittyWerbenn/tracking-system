@@ -19,8 +19,11 @@ const PUBLIC_ENTITY_TYPES = new Set([
 ]);
 
 import { parseFleetsJson } from "../armada";
+import { isLtlLayanan } from "../ltl";
 
 function shipmentSummary(row: Record<string, unknown>) {
+  // LTL = consolidated cargo: the public never sees which unit / driver carries it (admin, detail and CSV still do).
+  const hideFleet = isLtlLayanan(String(row.layanan ?? ""));
   return {
     awb: row.awb,
     tanggalDibuat: row.tanggal_dibuat,
@@ -36,10 +39,10 @@ function shipmentSummary(row: Record<string, unknown>) {
     beratKg: row.berat_kg,
     jumlahKoli: row.jumlah_koli,
     deskripsiBarang: row.deskripsi_barang,
-    truckNomorUnit: row.truck_nomor_unit ?? (row.armada_type === "sewa" ? (row.vehicle_plate ?? null) : null),
-    truckJenis: row.truck_jenis ?? null,
-    truckDriverNama: row.truck_driver_nama ?? (row.armada_type === "sewa" ? (row.driver_name ?? null) : null),
-    fleets: parseFleetsJson(row.fleets).map((f, i) => ({ plate: f.plate, driver: f.driver || (i === 0 ? String(row.truck_driver_nama ?? "") : "") })),
+    truckNomorUnit: hideFleet ? null : row.truck_nomor_unit ?? (row.armada_type === "sewa" ? (row.vehicle_plate ?? null) : null),
+    truckJenis: hideFleet ? null : row.truck_jenis ?? null,
+    truckDriverNama: hideFleet ? null : row.truck_driver_nama ?? (row.armada_type === "sewa" ? (row.driver_name ?? null) : null),
+    fleets: hideFleet ? [] : parseFleetsJson(row.fleets).map((f, i) => ({ plate: f.plate, driver: f.driver || (i === 0 ? String(row.truck_driver_nama ?? "") : "") })),
     estimasiTiba: row.estimasi_tiba,
     // Same source-of-truth columns the admin mapper (routes/shipments.ts) reads.
     packingKayu: !!row.packing_kayu,
@@ -93,7 +96,9 @@ export function registerPublicRoutes(router: Router) {
 
     return ok({
       shipment: shipmentSummary(row),
-      timeline: timeline.results,
+      timeline: isLtlLayanan(String(row.layanan ?? ""))
+        ? timeline.results.map((e) => ({ ...e, truck_nomor_unit: null, truck_driver_nama: null }))
+        : timeline.results,
       pod: pod ?? null,
       files: files.results ?? [],
       hasFeedback: !!feedbackExists,

@@ -130,3 +130,28 @@ export async function sendAdminDeliveryEmail(
   pengirimNama: shipment.pengirim.nama,
   });
 }
+
+export interface EmailHealth {
+  ok: boolean;
+  error?: string;
+  code?: string;
+  checkedAt?: string;
+  checks?: { host: boolean; loginFormat: boolean; keyType: string; senderSet: boolean };
+}
+
+/** Admin: tests the Brevo SMTP connection + login without sending any email. */
+export async function checkEmailHealth(): Promise<EmailHealth> {
+  const endpoint = isLocalDev() ? "/api/email-health" : WORKER_EMAIL_ENDPOINT.replace("/send-email", "/email-health");
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) },
+      body: "{}",
+    });
+    const data = (await res.json().catch(() => ({}))) as EmailHealth;
+    if (!res.ok && !data.error) return { ok: false, error: `Gagal memeriksa (status ${res.status}).` };
+    return data;
+  } catch (err) {
+    return { ok: false, error: `Tidak dapat terhubung ke server email: ${err instanceof Error ? err.message : "error"}` };
+  }
+}

@@ -60,7 +60,7 @@ function classifySmtpError(err: unknown): { code: string; error: string; status:
   return { code: "SMTP_UNKNOWN", error: "Gagal mengirim email melalui SMTP.", status: 500 };
 }
 
-async function isAuthenticated(request: Request, env: Env): Promise<{ ok: boolean; upstream: string }> {
+async function isAuthenticated(request: Request, env: Env): Promise<{ ok: boolean; upstream: string; role?: string }> {
   const auth = request.headers.get("Authorization") ?? "";
   if (!/^Bearer\s+\S+$/.test(auth)) return { ok: false, upstream: "no-token" };
   if (!env.API && !env.API_BASE_URL) return { ok: false, upstream: "no-api-config" };
@@ -69,7 +69,12 @@ async function isAuthenticated(request: Request, env: Env): Promise<{ ok: boolea
     const res = env.API
       ? await env.API.fetch(url, { headers: { Authorization: auth } })
       : await fetch(url, { headers: { Authorization: auth } });
-    return { ok: res.ok, upstream: String(res.status) };
+    let role: string | undefined;
+    if (res.ok) {
+      const body = (await res.json().catch(() => null)) as { data?: { role?: string }; role?: string } | null;
+      role = body?.data?.role ?? body?.role;
+    }
+    return { ok: res.ok, upstream: String(res.status), role };
   } catch (e) {
     console.error("[gms-email-api] auth check failed:", e);
     return { ok: false, upstream: "fetch-error" };
@@ -129,6 +134,43 @@ export default {
     }
 
     const url = new URL(request.url);
+
+    // ---- Superadmin/Admin: SMTP health check (connect + auth, sends nothing) ----
+    if (url.pathname === "/email-health") {
+      if (request.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405, cors);
+      const authRes = await isAuthenticated(request, env);
+      if (!authRes.ok) {
+        return json({ ok: false, code: "SESSION", upstream: authRes.upstream, error: "Sesi login tidak valid atau sudah berakhir." }, 401, cors);
+      }
+      if (authRes.role !== "Superadmin" && authRes.role !== "Admin") {
+        return json({ ok: false, error: "Hanya Superadmin/Admin." }, 403, cors);
+      }
+      const login = env.BREVO_SMTP_LOGIN ?? "";
+      const key = env.BREVO_SMTP_KEY ?? "";
+      const checks = {
+        host: Boolean(env.BREVO_SMTP_HOST),
+        loginFormat: login.endsWith("@smtp-brevo.com"),
+        keyType: !key ? "kosong" : key.startsWith("xsmtpsib-") ? "SMTP key" : key.startsWith("xkeysib-") ? "API key (salah)" : "tidak dikenali",
+        senderSet: Boolean(env.BREVO_SENDER_EMAIL),
+      };
+      const checkedAt = new Date().toISOString();
+      try {
+        const mailer = await WorkerMailer.connect({
+          host: env.BREVO_SMTP_HOST,
+          port: Number(env.BREVO_SMTP_PORT) || 587,
+          secure: false,
+          startTls: true,
+          credentials: { username: login, password: key },
+          authType: "plain",
+        });
+        await mailer.close();
+        return json({ ok: true, smtp: "ok", checks, checkedAt }, 200, cors);
+      } catch (err) {
+        console.error("[gms-email-api] health failed:", err);
+        const c = classifySmtpError(err);
+        return json({ ok: false, smtp: "gagal", code: c.code, error: c.error, checks, checkedAt }, 200, cors);
+      }
+    }
 
     // ---- Existing: tracking notification email ----
     if (url.pathname === "/send-email") {

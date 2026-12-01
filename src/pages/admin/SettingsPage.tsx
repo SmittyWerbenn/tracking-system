@@ -4,6 +4,7 @@ import { AdminLayout } from "../../components/layout/AdminLayout";
 import { useAuth } from "../../store/AuthContext";
 import { useSettings } from "../../store/SettingsContext";
 import { ApiError } from "../../utils/apiClient";
+import { checkEmailHealth, type EmailHealth } from "../../utils/sendEmail";
 import { normalizeWhatsApp } from "../../utils/whatsapp";
 
 /**
@@ -43,6 +44,14 @@ export default function SettingsPage({ section = "tracking" }: { section?: Setti
   const { settings, setStagnantThresholdDays, setEmailSendingEnabled, setContactInfo } = useSettings();
   const [days, setDays] = useState(settings.stagnantThresholdDays);
   const [saved, setSaved] = useState(false);
+  const [health, setHealth] = useState<EmailHealth | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+
+  async function runHealthCheck() {
+    setHealthLoading(true);
+    setHealth(await checkEmailHealth());
+    setHealthLoading(false);
+  }
 
   // Contact details shown on the public Contact page (/kontak).
   const [contact, setContact] = useState({
@@ -213,6 +222,40 @@ export default function SettingsPage({ section = "tracking" }: { section?: Setti
             >
               <CheckCircle2 size={15} />
               {settings.emailSendingEnabled ? "Pengiriman email aktif." : "Pengiriman email dinonaktifkan."}
+            </div>
+
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-slate-700">Status koneksi SMTP Brevo</p>
+                <button
+                  type="button"
+                  onClick={runHealthCheck}
+                  disabled={healthLoading}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  {healthLoading ? "Memeriksa..." : "Cek Status Email"}
+                </button>
+              </div>
+              {health && (
+                <div
+                  className={`mt-3 rounded-lg px-3.5 py-2.5 text-sm ${
+                    health.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+                  }`}
+                >
+                  <p className="font-medium">{health.ok ? "Terhubung — login SMTP Brevo valid." : "Bermasalah"}</p>
+                  {!health.ok && health.error && <p className="mt-0.5 break-words">{health.error}</p>}
+                  {health.checks && (
+                    <ul className="mt-2 space-y-0.5 text-xs">
+                      <li>Host SMTP: {health.checks.host ? "terisi" : "kosong"}</li>
+                      <li>Format login (@smtp-brevo.com): {health.checks.loginFormat ? "sesuai" : "tidak sesuai"}</li>
+                      <li>Jenis key: {health.checks.keyType}</li>
+                      <li>Sender email: {health.checks.senderSet ? "terisi" : "kosong"}</li>
+                      {health.checkedAt && <li>Dicek: {new Date(health.checkedAt).toLocaleString("id-ID")}</li>}
+                    </ul>
+                  )}
+                </div>
+              )}
+              <p className="mt-2 text-xs text-slate-400">Hanya menguji koneksi dan login; tidak mengirim email apa pun.</p>
             </div>
           </div>
         </>

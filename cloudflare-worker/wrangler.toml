@@ -22,3 +22,8 @@ ALLOWED_ORIGINS = "https://gms-logistics.id,https://admin.gms-logistics.id,https
 
 # gms-api base URL, used to validate the caller's session token on /send-email.
 API_BASE_URL = "https://gms-api.indotrans-tracking.workers.dev"
+
+# Service binding to the gms-api Worker, used to validate session tokens.
+[[services]]
+binding = "API"
+service = "gms-api"

@@ -2,6 +2,8 @@ import { WorkerMailer } from "worker-mailer";
 import { buildEmailHtml, emailSubject, type EmailRecipientRole } from "../../server/emailTemplate.ts";
 
 export interface Env {
+  /** Service binding to gms-api (avoids worker-to-worker workers.dev fetch blocks). */
+  API?: { fetch: (input: Request | string, init?: RequestInit) => Promise<Response> };
   BREVO_SMTP_HOST: string;
   BREVO_SMTP_PORT: string;
   BREVO_SMTP_LOGIN: string;
@@ -58,14 +60,19 @@ function classifySmtpError(err: unknown): { code: string; error: string; status:
   return { code: "SMTP_UNKNOWN", error: "Gagal mengirim email melalui SMTP.", status: 500 };
 }
 
-async function isAuthenticated(request: Request, env: Env): Promise<boolean> {
+async function isAuthenticated(request: Request, env: Env): Promise<{ ok: boolean; upstream: string }> {
   const auth = request.headers.get("Authorization") ?? "";
-  if (!/^Bearer\s+\S+$/.test(auth) || !env.API_BASE_URL) return false;
+  if (!/^Bearer\s+\S+$/.test(auth)) return { ok: false, upstream: "no-token" };
+  if (!env.API && !env.API_BASE_URL) return { ok: false, upstream: "no-api-config" };
   try {
-    const res = await fetch(`${env.API_BASE_URL}/api/auth/me`, { headers: { Authorization: auth } });
-    return res.ok;
-  } catch {
-    return false;
+    const url = `${env.API_BASE_URL || "https://gms-api.invalid"}/api/auth/me`;
+    const res = env.API
+      ? await env.API.fetch(url, { headers: { Authorization: auth } })
+      : await fetch(url, { headers: { Authorization: auth } });
+    return { ok: res.ok, upstream: String(res.status) };
+  } catch (e) {
+    console.error("[gms-email-api] auth check failed:", e);
+    return { ok: false, upstream: "fetch-error" };
   }
 }
 
@@ -129,11 +136,13 @@ export default {
         return json({ ok: false, error: "Method not allowed" }, 405, cors);
       }
 
-      if (!(await isAuthenticated(request, env))) {
+      const authRes = await isAuthenticated(request, env);
+      if (!authRes.ok) {
         return json(
           {
             ok: false,
             code: "SESSION",
+            upstream: authRes.upstream,
             error: "Sesi login tidak valid atau sudah berakhir. Silakan logout lalu login kembali.",
           },
           401,

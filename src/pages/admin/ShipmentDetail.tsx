@@ -411,7 +411,7 @@ export default function ShipmentDetail() {
                 <Package size={13} /> Deskripsi Barang
               </p>
               <div className="w-full max-w-full overflow-hidden">
-                <p className="break-words whitespace-pre-line text-sm text-slate-700">{(shipment.deskripsiBarang ?? "").replace(/,(?!\s)/g, ", ")}</p>
+                <p className="break-words whitespace-pre-line text-justify text-sm text-slate-700">{(shipment.deskripsiBarang ?? "").replace(/,(?!\s)/g, ", ")}</p>
               </div>
               <div className="mt-3 flex flex-wrap gap-4">
                 {shipment.fotoBarang && (

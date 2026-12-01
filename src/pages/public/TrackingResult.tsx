@@ -11,7 +11,6 @@ import { isLtlShipment, ltlIndexOf } from "../../utils/trackingChoices";
 import { TrackingTimeline } from "../../components/TrackingTimeline";
 import { useLanguage } from "../../store/LanguageContext";
 import type { Shipment } from "../../types";
-import { shipmentFleets } from "../../utils/fleets";
 import { recordAwbView } from "../../utils/awbHistory";
 import { formatTanggalPanjang, todayISO } from "../../utils/format";
 import { fetchPublicShipment, HumanCheckRequiredError } from "../../utils/publicTracking";
@@ -286,17 +285,6 @@ export default function TrackingResult() {
         />
       </div>
       {isLtlShipment(shipment) && <LtlSummary shipment={shipment} className="mt-5" />}
-
-      {!isLtlShipment(shipment) && shipmentFleets(shipment).some((f) => f.plate && f.plate !== "-") && (
-        <div className="mt-5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-          {shipmentFleets(shipment).map((f, i) => (
-            <p key={i} className="break-words">
-              <span className="text-slate-400">Armada {i + 1}:</span> <span className="font-medium">{f.plate || "-"}</span>
-              {f.driver && <span> · <span className="text-slate-400">Driver {i + 1}:</span> {f.driver}</span>}
-            </p>
-          ))}
-        </div>
-      )}
 
       {/* POD if delivered - shown prominently near top */}
       {isDelivered && shipment.pod && (

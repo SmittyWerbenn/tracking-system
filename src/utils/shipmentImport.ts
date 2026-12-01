@@ -29,10 +29,10 @@ export const BULK_TEMPLATE_HEADERS = [
   "DO Balik (Ya/Tidak)",
   "Plat Nomor (Opsional)",
   "Nama Driver (Opsional)",
-  "Plat Nomor 2 (Opsional)",
-  "Driver 2 (Opsional)",
-  "Plat Nomor 3 (Opsional)",
-  "Driver 3 (Opsional)",
+  "Plat Nomor 2 (Opsional, alternatif)",
+  "Driver 2 (Opsional, alternatif)",
+  "Plat Nomor 3 (Opsional, alternatif)",
+  "Driver 3 (Opsional, alternatif)",
 ] as const;
 
 export interface BulkRowInput {
@@ -114,6 +114,10 @@ const HEADER_ALIASES: [string, keyof BulkRowInput][] = [
   [normalizeHeader("Driver 2"), "driver2"],
   [normalizeHeader("Plat Nomor 3"), "platNomor3"],
   [normalizeHeader("Driver 3"), "driver3"],
+  [normalizeHeader("Plat Nomor 2 (Opsional)"), "platNomor2"],
+  [normalizeHeader("Driver 2 (Opsional)"), "driver2"],
+  [normalizeHeader("Plat Nomor 3 (Opsional)"), "platNomor3"],
+  [normalizeHeader("Driver 3 (Opsional)"), "driver3"],
 ];
 for (const [alias, field] of HEADER_ALIASES) {
   if (!HEADER_LOOKUP.has(alias)) HEADER_LOOKUP.set(alias, field);
@@ -237,9 +241,23 @@ export function bulkTemplateSampleRow(): string[] {
 /** All armadas of an import row: Plat Nomor / Nama Driver (comma or semicolon lists, paired by position) followed by the optional Plat/Driver 2 and 3 columns. */
 export function parseRowFleets(row: Pick<BulkRowInput, "nomorPolisiTruck" | "namaDriver" | "platNomor2" | "driver2" | "platNomor3" | "driver3">): FleetEntry[] {
   const base = pairFleets(splitList(row.nomorPolisiTruck), splitList(row.namaDriver));
-  const extra = pairFleets([row.platNomor2.trim(), row.platNomor3.trim()], [row.driver2.trim(), row.driver3.trim()]);
-  return [...base, ...extra];
+  const extra = pairFleets([row.platNomor2, row.platNomor3].map(squash), [row.driver2, row.driver3].map(squash));
+  // Merge, then drop repeats: same plate (case/space-insensitive) or, for plate-less rows, the same driver.
+  const seenPlate = new Set<string>();
+  const seenDriver = new Set<string>();
+  const out: FleetEntry[] = [];
+  for (const f of [...base, ...extra]) {
+    const pk = f.plate.toUpperCase().replace(/\s+/g, "");
+    const dk = f.driver.toLowerCase();
+    if (pk ? seenPlate.has(pk) : !!dk && seenDriver.has(dk)) continue;
+    if (pk) seenPlate.add(pk);
+    if (dk) seenDriver.add(dk);
+    out.push(f);
+  }
+  return out;
 }
+
+const squash = (v: string) => (v ?? "").replace(/\s+/g, " ").trim();
 
 /** "Ya"/"Tidak" columns (DO Balik, Asuransi): true / false, or null when the cell holds anything else (free text is rejected). Empty = Tidak. */
 export function parseYaTidak(value: string): boolean | null {

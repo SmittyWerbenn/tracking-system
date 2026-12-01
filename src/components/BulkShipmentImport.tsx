@@ -423,9 +423,12 @@ export function BulkShipmentImport() {
           <p className="font-semibold text-slate-700">Multi Armada &amp; Multi Driver (opsional)</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             <li>
-              Isi beberapa plat / driver dalam satu sel dipisah koma atau titik koma, mis. <b>B 1234 XY; B 5678 ZZ</b> dan <b>Budi; Andi</b>. Plat ke-1 berpasangan dengan driver ke-1, dst.
+              <b>Cara 1 (disarankan):</b> isi semua di kolom <b>Plat Nomor</b> dan <b>Nama Driver</b>, dipisah titik koma (<b>;</b>) atau koma, mis. <b>B 1234 XY; B 5678 ZZ</b> dan <b>Budi; Andi</b>. Plat ke-1 berpasangan dengan driver ke-1, dst.
             </li>
-            <li>Atau pakai kolom <b>Plat Nomor 2 / Driver 2</b> dan <b>Plat Nomor 3 / Driver 3</b>. Driver boleh dikosongkan.</li>
+            <li>
+              <b>Cara 2 (alternatif):</b> kolom <b>Plat Nomor 2 / Driver 2</b> dan <b>Plat Nomor 3 / Driver 3</b> untuk armada tambahan, satu nilai per sel. Tidak perlu diisi jika memakai Cara 1. Driver boleh dikosongkan.
+            </li>
+            <li>Kedua cara digabung otomatis, nilai yang sama (plat sama) dihapus, urutan dipertahankan. Hasilnya terlihat di kolom <b>Pratinjau Armada &amp; Driver</b> sebelum Buat Pengiriman.</li>
             <li>
               Jika Plat Nomor pertama terdaftar di Master Armada, pengiriman dibuat sebagai <b>Internal</b> (driver mengikuti unit); selain itu dicatat sebagai <b>Vendor</b> dengan teks bebas.
             </li>
@@ -465,7 +468,7 @@ export function BulkShipmentImport() {
               <th className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">
                 DO Balik
               </th>
-              <th colSpan={6} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">Armada &amp; Driver (Opsional)</th>
+              <th colSpan={7} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">Armada &amp; Driver (Opsional)</th>
               <th></th>
             </tr>
             <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -497,6 +500,7 @@ export function BulkShipmentImport() {
               <th className="px-2.5 py-2.5">Driver 2</th>
               <th className="px-2.5 py-2.5">Plat Nomor 3</th>
               <th className="px-2.5 py-2.5">Driver 3</th>
+              <th className="px-2.5 py-2.5">Pratinjau Armada &amp; Driver</th>
               <th className="px-2.5 py-2.5"></th>
             </tr>
           </thead>
@@ -733,52 +737,67 @@ export function BulkShipmentImport() {
                   />
                 </td>
                 <td className="border-l border-slate-100 px-2.5 py-2">
-                  <textarea rows={2}
-                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                  <input
+                    className={`${cellInputClass} min-w-[190px]`}
                     value={row.nomorPolisiTruck}
                     onChange={(e) => updateRow(row.id, "nomorPolisiTruck", e.target.value)}
-                    placeholder="B 1234 XY; B 5678 ZZ"
+                    placeholder="Contoh: B 1234 XY; B 5678 ZZ"
                   />
                 </td>
                 <td className="px-2.5 py-2">
-                  <textarea rows={2}
-                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                  <input
+                    className={`${cellInputClass} min-w-[190px]`}
                     value={row.namaDriver}
                     onChange={(e) => updateRow(row.id, "namaDriver", e.target.value)}
-                    placeholder="Budi; Andi"
+                    placeholder="Contoh: Budi; Andi"
                   />
                 </td>
                 <td className="px-2.5 py-2">
                   <input
-                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                    className={`${cellInputClass} min-w-[190px]`}
                     value={row.platNomor2}
                     onChange={(e) => updateRow(row.id, "platNomor2", e.target.value)}
-                    placeholder="Opsional"
+                    placeholder="Contoh: B 5678 ZZ"
                   />
                 </td>
                 <td className="px-2.5 py-2">
                   <input
-                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                    className={`${cellInputClass} min-w-[190px]`}
                     value={row.driver2}
                     onChange={(e) => updateRow(row.id, "driver2", e.target.value)}
-                    placeholder="Opsional"
+                    placeholder="Contoh: Andi"
                   />
                 </td>
                 <td className="px-2.5 py-2">
                   <input
-                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                    className={`${cellInputClass} min-w-[190px]`}
                     value={row.platNomor3}
                     onChange={(e) => updateRow(row.id, "platNomor3", e.target.value)}
-                    placeholder="Opsional"
+                    placeholder="Contoh: B 9012 CD"
                   />
                 </td>
                 <td className="px-2.5 py-2">
                   <input
-                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                    className={`${cellInputClass} min-w-[190px]`}
                     value={row.driver3}
                     onChange={(e) => updateRow(row.id, "driver3", e.target.value)}
-                    placeholder="Opsional"
+                    placeholder="Contoh: Siti"
                   />
+                </td>
+                <td className="px-2.5 py-2 align-top text-[11px] leading-snug text-slate-600">
+                  {(() => {
+                    const fl = parseRowFleets(row);
+                    if (fl.length === 0) return <span className="text-slate-400">-</span>;
+                    return (
+                      <ul className="min-w-[200px] space-y-0.5 break-words">
+                        {fl.map((f, i) => (
+                          <li key={i}>
+                            <b>Armada {i + 1}:</b> {f.plate || "-"} · <b>Driver {i + 1}:</b> {f.driver || "-"}
+                          </li>
+                        ))}
+                      </ul>
+                    );
+                  })()}
                 </td>
                 <td className="px-2.5 py-2">
                   <button

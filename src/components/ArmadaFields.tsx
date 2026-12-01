@@ -62,21 +62,31 @@ export function ArmadaFields({
   const setExtra = (i: number, patch: Partial<FleetEntry>) =>
     set({ extraFleets: extras.map((f, idx) => (idx === i ? { ...f, ...patch } : f)) });
   const canAdd = extras.length + 1 < FLEET_MAX_ENTRIES && (isSewa || !!value.truckId);
+  // Every armada row shares one grid (plat | driver | 40px action) so edges line up on desktop and mobile.
+  const rowClass = "sm:col-span-2 grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_1fr_40px]";
+  const labelClass = "mb-1.5 block text-xs font-medium text-slate-600";
+  const spacer = <div className="hidden h-10 w-10 md:block" aria-hidden="true" />;
+  const plateInput = (n: number, v: string, onCh: (x: string) => void) => (
+    <label className="block min-w-0">
+      <span className={labelClass}>Plat Nomor {n} (Opsional)</span>
+      <input maxLength={FLEET_TEXT_MAX} className={`${inputClass} h-10 uppercase`} placeholder="Contoh: B 9123 XYZ" value={v} onChange={(e) => onCh(e.target.value)} />
+    </label>
+  );
+  const driverInput = (n: number, v: string, onCh: (x: string) => void) => (
+    <label className="block min-w-0">
+      <span className={labelClass}>Nama Driver {n} (Opsional)</span>
+      <input maxLength={FLEET_TEXT_MAX} className={`${inputClass} h-10`} placeholder="Contoh: Budi Santoso" value={v} onChange={(e) => onCh(e.target.value)} />
+    </label>
+  );
   const extraRows = extras.map((f, i) => (
-    <div key={i} className="sm:col-span-2 grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-      <label className="block min-w-0">
-        <span className="mb-1.5 block text-xs font-medium text-slate-600">Plat Nomor {i + 2}</span>
-        <input maxLength={FLEET_TEXT_MAX} className={`${inputClass} uppercase`} placeholder="mis. B 9456 XYZ" value={f.plate} onChange={(e) => setExtra(i, { plate: e.target.value })} />
-      </label>
-      <label className="block min-w-0">
-        <span className="mb-1.5 block text-xs font-medium text-slate-600">Nama Driver {i + 2} (opsional)</span>
-        <input maxLength={FLEET_TEXT_MAX} className={inputClass} placeholder="Nama driver" value={f.driver} onChange={(e) => setExtra(i, { driver: e.target.value })} />
-      </label>
+    <div key={i} className={rowClass}>
+      {plateInput(i + 2, f.plate, (x) => setExtra(i, { plate: x }))}
+      {driverInput(i + 2, f.driver, (x) => setExtra(i, { driver: x }))}
       <button
         type="button"
         aria-label={`Hapus Armada ${i + 2}`}
         onClick={() => set({ extraFleets: extras.filter((_, idx) => idx !== i) })}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-500 hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 text-slate-500 hover:border-red-300 hover:bg-red-50 hover:text-red-600"
       >
         <X size={16} />
       </button>
@@ -121,26 +131,11 @@ export function ArmadaFields({
 
       {isSewa ? (
         <>
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">Plat Nomor 1 (Vendor)</span>
-            <input
-              maxLength={FLEET_TEXT_MAX}
-              className={`${inputClass} uppercase`}
-              placeholder="mis. B 9123 XYZ (boleh diisi belakangan)"
-              value={value.vehiclePlate}
-              onChange={(e) => set({ vehiclePlate: e.target.value })}
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">Nama Driver 1 (opsional)</span>
-            <input
-              maxLength={FLEET_TEXT_MAX}
-              className={inputClass}
-              placeholder="Catatan nama driver vendor"
-              value={value.driverName}
-              onChange={(e) => set({ driverName: e.target.value })}
-            />
-          </label>
+          <div className={rowClass}>
+            {plateInput(1, value.vehiclePlate, (x) => set({ vehiclePlate: x }))}
+            {driverInput(1, value.driverName, (x) => set({ driverName: x }))}
+            {spacer}
+          </div>
           {extraRows}
           {addButton}
           <p className="sm:col-span-2 text-[11px] text-slate-400">
@@ -150,25 +145,25 @@ export function ArmadaFields({
         </>
       ) : (
         <>
-          <div className="sm:col-span-2">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">Plat Nomor 1 / Unit Truck</span>
-            <SearchableSelect
-              options={options}
-              value={value.truckId}
-              onChange={(v) => set({ truckId: v })}
-              placeholder="Pilih Unit Truck (boleh diisi belakangan)"
-              emptyLabel="Tidak ada unit truck yang tersedia."
-            />
-            {internalHint && <p className="mt-1.5 text-[11px] text-slate-400">{internalHint}</p>}
-          </div>
-          {selected && (
-            <div className="sm:col-span-2 flex flex-wrap items-center gap-4 rounded-lg bg-slate-50 px-3.5 py-3 text-sm">
-              <span className="font-medium text-slate-700">{selected.nomorUnit}</span>
-              <span className="text-slate-500">{selected.jenis}</span>
-              <span className="text-slate-500">Driver: {selected.driver?.nama ?? "-"}</span>
-              {selected.driver?.telepon && <span className="text-xs text-slate-400">{selected.driver.telepon}</span>}
+          <div className={rowClass}>
+            <div className="min-w-0">
+              <span className={labelClass}>Plat Nomor 1 (Opsional)</span>
+              <SearchableSelect
+                options={options}
+                value={value.truckId}
+                onChange={(v) => set({ truckId: v })}
+                placeholder="Pilih Unit Truck"
+                className="h-10"
+                emptyLabel="Tidak ada unit truck yang tersedia."
+              />
             </div>
-          )}
+            <label className="block min-w-0">
+              <span className={labelClass}>Nama Driver 1 (Opsional)</span>
+              <input readOnly tabIndex={-1} className={`${inputClass} h-10 bg-slate-50 text-slate-600`} placeholder="Terisi otomatis dari unit" value={selected?.driver?.nama ?? ""} />
+            </label>
+            {spacer}
+          </div>
+          {internalHint && <p className="sm:col-span-2 -mt-1 text-[11px] text-slate-400">{internalHint}</p>}
           {extraRows}
           {addButton}
         </>

@@ -29,9 +29,11 @@ interface ImportResultRow {
   kotaTujuan: string;
 }
 import { downloadCsv, readTableFromFile } from "../utils/csv";
+import { FLEET_MAX_ENTRIES, FLEET_TEXT_MAX } from "../utils/fleets";
 import {
   downloadBulkShipmentTemplate,
   parseYaTidak,
+  parseRowFleets,
   normalizeLayanan,
   tableToBulkRows,
   type BulkRowInput,
@@ -69,6 +71,11 @@ function emptyRow(): BulkRow {
     jumlahKoli: "",
     deskripsiBarang: "",
     nomorPolisiTruck: "",
+    namaDriver: "",
+    platNomor2: "",
+    driver2: "",
+    platNomor3: "",
+    driver3: "",
     slaValue: "",
     asuransi: "",
     koliAsuransi: "",
@@ -137,6 +144,12 @@ function rowErrors(row: BulkRow, duplicateRows?: number[]): string[] {
     if (!row.koliAsuransi.trim()) errs.push("Koli diasuransikan wajib diisi jika Asuransi = Ya");
     const nilai = Number(row.nilaiAsuransi);
     if (!row.nilaiAsuransi.trim() || !Number.isFinite(nilai) || nilai <= 0) errs.push("Nilai asuransi wajib diisi > 0 jika Asuransi = Ya");
+  }
+  {
+    const fl = parseRowFleets(row);
+    if (fl.length > FLEET_MAX_ENTRIES) errs.push(`Maksimal ${FLEET_MAX_ENTRIES} armada per pengiriman`);
+    if (fl.map((f) => f.plate).filter(Boolean).join(", ").length > FLEET_TEXT_MAX) errs.push(`Plat nomor maksimal ${FLEET_TEXT_MAX} karakter`);
+    if (fl.map((f) => f.driver || "-").join(", ").length > FLEET_TEXT_MAX) errs.push(`Nama driver maksimal ${FLEET_TEXT_MAX} karakter`);
   }
   // DO Balik: optional, empty = Tidak.
   if (parseYaTidak(row.doBalik) === null) errs.push("DO Balik harus diisi 'Ya' atau 'Tidak'");
@@ -282,9 +295,20 @@ export function BulkShipmentImport() {
     const outcome: ImportResultRow[] = [];
     const failedIds = new Set<string>();
     for (const row of validRows) {
-      const truck = truckOptions.find(
-        (t) => t.nomorUnit.replace(/\s+/g, "").toLowerCase() === row.nomorPolisiTruck.replace(/\s+/g, "").toLowerCase(),
-      );
+      // Armada 1 matching a Master Armada unit = Internal (driver from the unit); otherwise the plates / drivers are Vendor free text.
+      const fl = parseRowFleets(row);
+      const truck = fl[0]?.plate
+        ? truckOptions.find((t) => t.nomorUnit.replace(/\s+/g, "").toLowerCase() === fl[0].plate.replace(/\s+/g, "").toLowerCase())
+        : undefined;
+      const armada = truck
+        ? {
+            armadaType: "internal" as const,
+            truckId: truck.id,
+            ...(fl.length > 1 ? { fleets: [{ plate: truck.nomorUnit, driver: "" }, ...fl.slice(1)] } : {}),
+          }
+        : fl.length > 0 && !isCustAdmin
+          ? { armadaType: "sewa" as const, truckId: "", fleets: fl }
+          : { truckId: "" };
       const base = { referensi: row.referensi.trim() || "-", kotaAsal: row.kotaAsal, kotaTujuan: row.kotaTujuan };
       try {
         const { awb } = await createShipment({
@@ -300,7 +324,7 @@ export function BulkShipmentImport() {
           layanan: layananOf(row),
           beratKg: Number(row.beratKg),
           jumlahKoli: Number(row.jumlahKoli),
-          truckId: truck?.id ?? "",
+          ...armada,
           slaValue: row.slaValue.trim() ? Number(row.slaValue) : undefined,
           customerId: customerId.trim(),
           requiresDoBalik: isYes(row.doBalik) || undefined,
@@ -395,6 +419,21 @@ export function BulkShipmentImport() {
             </div>
           )}
         </div>
+        <div className="mt-3 rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
+          <p className="font-semibold text-slate-700">Multi Armada &amp; Multi Driver (opsional)</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            <li>
+              Isi beberapa plat / driver dalam satu sel dipisah koma atau titik koma, mis. <b>B 1234 XY; B 5678 ZZ</b> dan <b>Budi; Andi</b>. Plat ke-1 berpasangan dengan driver ke-1, dst.
+            </li>
+            <li>Atau pakai kolom <b>Plat Nomor 2 / Driver 2</b> dan <b>Plat Nomor 3 / Driver 3</b>. Driver boleh dikosongkan.</li>
+            <li>
+              Jika Plat Nomor pertama terdaftar di Master Armada, pengiriman dibuat sebagai <b>Internal</b> (driver mengikuti unit); selain itu dicatat sebagai <b>Vendor</b> dengan teks bebas.
+            </li>
+            <li>
+              Di file CSV, nilai yang dipisah koma harus diberi tanda kutip (<b>"A, B"</b>); titik koma tidak perlu kutip dan lebih aman. Maksimal {FLEET_TEXT_MAX} karakter per kolom dan {FLEET_MAX_ENTRIES} armada.
+            </li>
+          </ul>
+        </div>
         {importError && (
           <div className="mt-3 flex items-start gap-2 rounded-lg bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
             <AlertTriangle size={14} className="mt-0.5 shrink-0" />
@@ -405,7 +444,7 @@ export function BulkShipmentImport() {
 
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[1550px] border-collapse text-xs">
+        <table className="w-full min-w-[2400px] border-collapse text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-100 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">
               <th className="px-2.5 py-1.5"></th>
@@ -426,7 +465,7 @@ export function BulkShipmentImport() {
               <th className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">
                 DO Balik
               </th>
-              <th className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">Armada</th>
+              <th colSpan={6} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">Armada &amp; Driver (Opsional)</th>
               <th></th>
             </tr>
             <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -452,7 +491,12 @@ export function BulkShipmentImport() {
               <th className="px-2.5 py-2.5">Koli Diasuransi</th>
               <th className="px-2.5 py-2.5">Nilai Asuransi (Rp)</th>
               <th className="border-l border-slate-200 px-2.5 py-2.5">DO Balik (Ya/Tidak)</th>
-              <th className="border-l border-slate-200 px-2.5 py-2.5">Truck (Opsional)</th>
+              <th className="border-l border-slate-200 px-2.5 py-2.5">Plat Nomor</th>
+              <th className="px-2.5 py-2.5">Nama Driver</th>
+              <th className="px-2.5 py-2.5">Plat Nomor 2</th>
+              <th className="px-2.5 py-2.5">Driver 2</th>
+              <th className="px-2.5 py-2.5">Plat Nomor 3</th>
+              <th className="px-2.5 py-2.5">Driver 3</th>
               <th className="px-2.5 py-2.5"></th>
             </tr>
           </thead>
@@ -689,24 +733,52 @@ export function BulkShipmentImport() {
                   />
                 </td>
                 <td className="border-l border-slate-100 px-2.5 py-2">
-                  <select
-                    className={cellInputClass}
-                    value={
-                      truckOptions.find(
-                        (t) =>
-                          t.nomorUnit.replace(/\s+/g, "").toLowerCase() ===
-                          row.nomorPolisiTruck.replace(/\s+/g, "").toLowerCase(),
-                      )?.nomorUnit ?? ""
-                    }
+                  <textarea rows={2}
+                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                    value={row.nomorPolisiTruck}
                     onChange={(e) => updateRow(row.id, "nomorPolisiTruck", e.target.value)}
-                  >
-                    <option value="">Belum ditentukan</option>
-                    {truckOptions.map((t) => (
-                      <option key={t.id} value={t.nomorUnit}>
-                        {t.nomorUnit}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="B 1234 XY; B 5678 ZZ"
+                  />
+                </td>
+                <td className="px-2.5 py-2">
+                  <textarea rows={2}
+                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                    value={row.namaDriver}
+                    onChange={(e) => updateRow(row.id, "namaDriver", e.target.value)}
+                    placeholder="Budi; Andi"
+                  />
+                </td>
+                <td className="px-2.5 py-2">
+                  <input
+                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                    value={row.platNomor2}
+                    onChange={(e) => updateRow(row.id, "platNomor2", e.target.value)}
+                    placeholder="Opsional"
+                  />
+                </td>
+                <td className="px-2.5 py-2">
+                  <input
+                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                    value={row.driver2}
+                    onChange={(e) => updateRow(row.id, "driver2", e.target.value)}
+                    placeholder="Opsional"
+                  />
+                </td>
+                <td className="px-2.5 py-2">
+                  <input
+                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                    value={row.platNomor3}
+                    onChange={(e) => updateRow(row.id, "platNomor3", e.target.value)}
+                    placeholder="Opsional"
+                  />
+                </td>
+                <td className="px-2.5 py-2">
+                  <input
+                    className={`${cellInputClass} min-w-[190px] whitespace-pre-wrap break-words`}
+                    value={row.driver3}
+                    onChange={(e) => updateRow(row.id, "driver3", e.target.value)}
+                    placeholder="Opsional"
+                  />
                 </td>
                 <td className="px-2.5 py-2">
                   <button

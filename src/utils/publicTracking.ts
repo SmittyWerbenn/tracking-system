@@ -23,6 +23,7 @@ interface RawPublicShipment {
   truckNomorUnit: string | null;
   truckJenis: string | null;
   truckDriverNama: string | null;
+  fleets?: { plate: string; driver: string }[];
   estimasiTiba: string | null;
   asuransi?: boolean;
   packingKayu?: boolean;
@@ -112,6 +113,7 @@ export async function fetchPublicShipment(awb: string): Promise<PublicShipmentRe
         jenis: res.shipment.truckJenis ?? "-",
         driver: res.shipment.truckDriverNama ?? undefined,
       },
+      fleets: res.shipment.fleets && res.shipment.fleets.length > 0 ? res.shipment.fleets : undefined,
       timeline,
       pod: res.pod
         ? {

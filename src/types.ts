@@ -125,6 +125,8 @@ export interface Shipment {
   vehiclePlate?: string;
   /** Sewa only: optional free-text driver note. */
   driverName?: string;
+  /** Multi-armada / multi-driver per AWB, null/empty when single. Internal: row 0 is the Master unit (driver empty = unit's driver). */
+  fleets?: FleetEntry[];
   /** Internal only: registered driver of the assigned unit. */
   driverId?: string;
   /** Client ID this shipment is tagged to - mandatory on every
@@ -238,6 +240,8 @@ export interface ShipmentFormData {
   armadaType?: ArmadaType;
   vehiclePlate?: string;
   driverName?: string;
+  /** Multi-armada: [{plate, driver}]; sewa = all rows, internal = Master unit first then extras. */
+  fleets?: FleetEntry[];
   /** SLA in business days; ETA is calculated server-side from this. */
   slaValue?: number;
   /** Client ID - mandatory. A Client's value is ignored by the
@@ -317,6 +321,7 @@ export interface UpdateShipmentInfoData {
   truckId?: string;
   vehiclePlate?: string;
   driverName?: string;
+  fleets?: FleetEntry[];
   /** Omit to leave SLA/ETA untouched; pass a number to set/change it, or
    * null to clear it - either recalculates estimasiTiba server-side. */
   slaValue?: number | null;
@@ -500,4 +505,9 @@ export interface Feedback {
   rating: number; // 1-5
   comment?: string;
   submittedAt: string;
+}
+
+export interface FleetEntry {
+  plate: string;
+  driver: string;
 }

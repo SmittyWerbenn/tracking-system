@@ -59,6 +59,7 @@ interface RawShipmentSummary {
   armadaType?: "internal" | "sewa";
   vehiclePlate?: string | null;
   driverName?: string | null;
+  fleets?: { plate: string; driver: string }[] | null;
   driverId?: string | null;
   truckNomorUnit: string | null;
   truckJenis: string | null;
@@ -170,6 +171,7 @@ function toShipment(row: RawShipmentSummary): Shipment {
     armadaType: row.armadaType === "sewa" ? "sewa" : "internal",
     vehiclePlate: row.vehiclePlate ?? undefined,
     driverName: row.driverName ?? undefined,
+    fleets: row.fleets && row.fleets.length ? row.fleets : undefined,
     driverId: row.driverId ?? undefined,
     lastKeterangan: row.lastUpdate?.keterangan ?? undefined,
     pickupAt: row.pickupAt ?? undefined,
@@ -432,6 +434,7 @@ export function ShipmentProvider({ children }: { children: ReactNode }) {
       truckId: data.armadaType === "sewa" ? undefined : data.truckId || undefined,
       vehiclePlate: data.armadaType === "sewa" ? data.vehiclePlate?.trim() : undefined,
       driverName: data.armadaType === "sewa" ? data.driverName?.trim() || undefined : undefined,
+      fleets: data.fleets && data.fleets.length ? data.fleets : undefined,
       slaValue: data.slaValue,
       customerId: data.customerId || undefined,
       hold: data.hold || undefined,
@@ -597,6 +600,7 @@ export function ShipmentProvider({ children }: { children: ReactNode }) {
               truckId: data.armadaType === "sewa" ? undefined : data.truckId || undefined,
               vehiclePlate: data.armadaType === "sewa" ? data.vehiclePlate?.trim() : undefined,
               driverName: data.armadaType === "sewa" ? data.driverName?.trim() || undefined : undefined,
+              fleets: data.fleets ?? [],
             }
           : {}),
       });

@@ -18,6 +18,8 @@ const PUBLIC_ENTITY_TYPES = new Set([
   "pod_surat_jalan",
 ]);
 
+import { parseFleetsJson } from "../armada";
+
 function shipmentSummary(row: Record<string, unknown>) {
   return {
     awb: row.awb,
@@ -36,7 +38,8 @@ function shipmentSummary(row: Record<string, unknown>) {
     deskripsiBarang: row.deskripsi_barang,
     truckNomorUnit: row.truck_nomor_unit ?? (row.armada_type === "sewa" ? (row.vehicle_plate ?? null) : null),
     truckJenis: row.truck_jenis ?? null,
-    truckDriverNama: row.truck_driver_nama ?? null,
+    truckDriverNama: row.truck_driver_nama ?? (row.armada_type === "sewa" ? (row.driver_name ?? null) : null),
+    fleets: parseFleetsJson(row.fleets).map((f, i) => ({ plate: f.plate, driver: f.driver || (i === 0 ? String(row.truck_driver_nama ?? "") : "") })),
     estimasiTiba: row.estimasi_tiba,
     // Same source-of-truth columns the admin mapper (routes/shipments.ts) reads.
     packingKayu: !!row.packing_kayu,

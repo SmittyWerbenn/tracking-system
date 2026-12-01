@@ -15,7 +15,7 @@ import { loadHolidays } from "../holidays";
 import { syncOrderDate } from "../shipmentStateSync";
 import { cancelPolicy, creatorRoleOf, pickupEvidenceSql } from "../cancellation";
 import { holdPolicy } from "../hold";
-import { resolveArmada } from "../armada";
+import { resolveArmada, parseFleetsJson } from "../armada";
 import { isLtlLayanan, getLtlStage, currentLtlIndex, canLogLtlStage, LTL_STAGES, LTL_STAGE_CODES, LTL_FINAL_INDEX, renderLtlDescription } from "../ltl";
 
 /** Default timeline description per status, used when a tracking update is submitted without keterangan. */
@@ -84,6 +84,7 @@ function shipmentSummary(row: Record<string, unknown>) {
     armadaType: row.armada_type === "sewa" ? "sewa" : "internal",
     vehiclePlate: row.vehicle_plate ?? row.truck_nomor_unit ?? null,
     driverName: row.driver_name ?? null,
+    fleets: parseFleetsJson(row.fleets),
     driverId: row.driver_id ?? null,
     truckNomorUnit: row.truck_nomor_unit ?? null,
     truckJenis: row.truck_jenis ?? null,
@@ -229,9 +230,9 @@ export function registerShipmentRoutes(router: Router) {
     }
     if (search) {
       const withInternal = canSeeInternalNotes(actor.role);
-      where.push(`(s.awb LIKE ? ESCAPE '\\' OR s.reference LIKE ? ESCAPE '\\' OR s.pengirim_nama LIKE ? ESCAPE '\\' OR s.penerima_nama LIKE ? ESCAPE '\\'${withInternal ? " OR s.internal_notes LIKE ? ESCAPE '\\'" : ""})`);
+      where.push(`(s.awb LIKE ? ESCAPE '\\' OR s.reference LIKE ? ESCAPE '\\' OR s.pengirim_nama LIKE ? ESCAPE '\\' OR s.penerima_nama LIKE ? ESCAPE '\\' OR s.vehicle_plate LIKE ? ESCAPE '\\' OR s.driver_name LIKE ? ESCAPE '\\'${withInternal ? " OR s.internal_notes LIKE ? ESCAPE '\\'" : ""})`);
       const like = likeTerm(search);
-      params.push(like, like, like, like);
+      params.push(like, like, like, like, like, like);
       if (withInternal) params.push(like);
     }
     // Client ID filter ("__none__" = orders without one), created-date range
@@ -473,8 +474,8 @@ export function registerShipmentRoutes(router: Router) {
               sla_value, sla_unit, estimasi_tiba, customer_id, mitra_id,
               email_terkirim, created_at, updated_at, created_by, updated_by, created_by_role, created_by_name, reference,
               asuransi, koli_asuransi, nilai_asuransi,
-              armada_type, vehicle_plate, driver_name, driver_id, internal_notes, packing_kayu, has_transit, requires_do_balik, do_balik_status, wooden_packing_colli
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              armada_type, vehicle_plate, driver_name, driver_id, fleets, internal_notes, packing_kayu, has_transit, requires_do_balik, do_balik_status, wooden_packing_colli
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).bind(
             awb, tanggalDibuat, jamDibuat, holdAtCreate ? "Hold" : "Dalam Persiapan",
             pengirimNama, pengirimTelepon, pengirimEmail,
@@ -484,7 +485,7 @@ export function registerShipmentRoutes(router: Router) {
             slaValue ?? null, slaUnit, estimasiTiba, customerId, mitraId ?? null,
             nowIso, nowIso, actor.id, actor.id, actor.role, actor.nama, reference,
             asuransi ? 1 : 0, koliAsuransi, nilaiAsuransi,
-            armada.armadaType, armada.vehiclePlate, armada.driverName, armada.driverId, internalNotes,
+            armada.armadaType, armada.vehiclePlate, armada.driverName, armada.driverId, armada.fleetsJson, internalNotes,
             packingKayu ? 1 : 0, hasTransit ? 1 : 0, requiresDoBalik ? 1 : 0, requiresDoBalik ? "pending" : null, woodenPackingColli,
           ),
           ctx.env.DB.prepare(
@@ -653,10 +654,10 @@ export function registerShipmentRoutes(router: Router) {
     if (!isClient) requirePermission(ctx, "shipments.update_info");
     const body = await parseJsonBody(ctx.request);
     const shipment = await ctx.env.DB.prepare(
-      `SELECT status, tanggal_dibuat, sla_value, packing_kayu, wooden_packing_colli, asuransi, estimasi_tiba, layanan, customer_id, jumlah_koli, armada_type, truck_id, vehicle_plate, driver_name FROM shipments WHERE awb = ? AND deleted_at IS NULL`,
+      `SELECT status, tanggal_dibuat, sla_value, packing_kayu, wooden_packing_colli, asuransi, estimasi_tiba, layanan, customer_id, jumlah_koli, armada_type, truck_id, vehicle_plate, driver_name, fleets FROM shipments WHERE awb = ? AND deleted_at IS NULL`,
     )
       .bind(params.awb)
-      .first<{ status: string; tanggal_dibuat: string; sla_value: number | null; packing_kayu: number | null; wooden_packing_colli: string | null; asuransi: number | null; estimasi_tiba: string | null; layanan: string; customer_id: string | null; jumlah_koli: number; armada_type: string; truck_id: string | null; vehicle_plate: string | null; driver_name: string | null }>();
+      .first<{ status: string; tanggal_dibuat: string; sla_value: number | null; packing_kayu: number | null; wooden_packing_colli: string | null; asuransi: number | null; estimasi_tiba: string | null; layanan: string; customer_id: string | null; jumlah_koli: number; armada_type: string; truck_id: string | null; vehicle_plate: string | null; driver_name: string | null; fleets: string | null }>();
     if (!shipment) throw Errors.notFound("AWB tidak ditemukan.");
     if (isClient) {
       if (!actor.customerId || shipment.customer_id !== actor.customerId) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
@@ -741,17 +742,17 @@ export function registerShipmentRoutes(router: Router) {
     // Master Armada unit is only possible before departure - afterwards use "Transfer Unit".
     // A sewa shipment may still have its plate / driver note corrected at any open status.
     let armadaNote: string | null = null;
-    if (!isClient && (has("armadaType") || has("vehiclePlate") || has("truckId"))) {
+    if (!isClient && (has("armadaType") || has("vehiclePlate") || has("truckId") || has("fleets"))) {
       const a = await resolveArmada(ctx.env, body);
       const preDeparture = shipment.status === "Dalam Persiapan" || shipment.status === "Hold";
       const sameKind = a.armadaType === shipment.armada_type && (a.armadaType === "sewa" || (a.truckId ?? null) === shipment.truck_id);
       if (!sameKind && !preDeparture) {
         throw Errors.unprocessable("Armada hanya bisa diganti selama status Dalam Persiapan. Setelah berangkat, gunakan Transfer Unit.");
       }
-      const changed = !sameKind || a.vehiclePlate !== shipment.vehicle_plate || a.driverName !== shipment.driver_name;
+      const changed = !sameKind || a.vehiclePlate !== shipment.vehicle_plate || a.driverName !== shipment.driver_name || (a.fleetsJson ?? null) !== (shipment.fleets ?? null);
       if (changed) {
-        sets.push("armada_type=?", "truck_id=?", "vehicle_plate=?", "driver_name=?", "driver_id=?");
-        values.push(a.armadaType, a.truckId, a.vehiclePlate, a.driverName, a.driverId);
+        sets.push("armada_type=?", "truck_id=?", "vehicle_plate=?", "driver_name=?", "driver_id=?", "fleets=?");
+        values.push(a.armadaType, a.truckId, a.vehiclePlate, a.driverName, a.driverId, a.fleetsJson);
         // Any pending driver claim is moot once ops sets the armada directly.
         if (a.truckId || a.armadaType === "sewa") sets.push("claim_status=NULL", "claim_driver_id=NULL", "claim_requested_at=NULL");
         armadaNote = a.armadaType === "sewa"
@@ -1154,9 +1155,10 @@ export function registerShipmentRoutes(router: Router) {
          vehicle_plate = CASE WHEN ? IS NOT NULL THEN ? ELSE vehicle_plate END,
          driver_id = CASE WHEN ? IS NOT NULL THEN ? ELSE driver_id END,
          driver_name = CASE WHEN ? IS NOT NULL THEN NULL ELSE driver_name END,
+         fleets = CASE WHEN ? IS NOT NULL THEN NULL ELSE fleets END,
          updated_at = ?, updated_by = ? WHERE awb = ?`,
     )
-      .bind(newStatus, truckId ?? null, truckId ?? null, truckId ?? null, timelineTruck?.nomor_unit ?? null, truckId ?? null, timelineTruck?.driver_id ?? null, truckId ?? null, nowIso, actor.id, params.awb)
+      .bind(newStatus, truckId ?? null, truckId ?? null, truckId ?? null, timelineTruck?.nomor_unit ?? null, truckId ?? null, timelineTruck?.driver_id ?? null, truckId ?? null, truckId ?? null, nowIso, actor.id, params.awb)
       .run();
 
     // --- ETA recalculation on Di-Pickup ---
@@ -1402,7 +1404,7 @@ export function registerShipmentRoutes(router: Router) {
     const now = new Date().toISOString();
     // Atomic: only the first reviewer's update still finds the claim pending for this driver.
     const res = await ctx.env.DB.prepare(
-      `UPDATE shipments SET truck_id = ?, armada_type = 'internal', vehicle_plate = ?, driver_id = ?, driver_name = NULL, claim_status = NULL, claim_driver_id = NULL, claim_requested_at = NULL,
+      `UPDATE shipments SET truck_id = ?, armada_type = 'internal', vehicle_plate = ?, driver_id = ?, driver_name = NULL, fleets = NULL, claim_status = NULL, claim_driver_id = NULL, claim_requested_at = NULL,
               updated_at = ?, updated_by = ?
        WHERE awb = ? AND claim_status = 'pending' AND claim_driver_id = ? AND status != 'Hold' AND armada_type = 'internal'`,
     )
@@ -1465,7 +1467,7 @@ export function registerShipmentRoutes(router: Router) {
     }
 
     await ctx.env.DB.prepare(
-      `UPDATE shipments SET truck_id = NULL, vehicle_plate = NULL, driver_id = NULL, updated_at = ?, updated_by = ? WHERE awb = ?`,
+      `UPDATE shipments SET truck_id = NULL, vehicle_plate = NULL, driver_id = NULL, fleets = NULL, updated_at = ?, updated_by = ? WHERE awb = ?`,
     )
       .bind(new Date().toISOString(), actor.id, params.awb)
       .run();

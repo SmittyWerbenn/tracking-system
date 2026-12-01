@@ -1,6 +1,7 @@
 import type { Shipment } from "../types";
 import { downloadCsv } from "./csv";
 import type { DriverShipmentSummary } from "./driverApi";
+import { fleetDriversLabeled, fleetPlatesLabeled, shipmentFleets } from "./fleets";
 import { stripKeteranganMeta } from "./format";
 import { countDeliveryDaysExcludingSunday, effectiveSlaDays, etaFromPickup } from "./sla";
 import { getHolidaySet } from "./holidays";
@@ -175,8 +176,8 @@ export function exportShipmentsCsv(
     s.status,
     blankIfDash(kpiPercentageText(s)),
     kendalaText(s),
-    s.truck.nomorUnit,
-    s.truck.driver ?? "-",
+    (() => { const l = shipmentFleets(s); return l.length > 1 ? fleetPlatesLabeled(l) : l[0]?.plate || s.truck.nomorUnit; })(),
+    (() => { const l = shipmentFleets(s); return l.length > 1 ? fleetDriversLabeled(l) || "-" : l[0]?.driver || "-"; })(),
     lastUpdateText(s),
   ]));
 

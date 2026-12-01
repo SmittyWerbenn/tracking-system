@@ -15,7 +15,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { LocationTextInput } from "../../components/LocationTextInput";
 import { PhotoPickerBox } from "../../components/PhotoPickerBox";
-import { ArmadaFields, type ArmadaValue } from "../../components/ArmadaFields";
+import { shipmentFleets } from "../../utils/fleets";
+import { ArmadaFields, armadaFleetsPayload, type ArmadaValue } from "../../components/ArmadaFields";
 import { SearchableSelect } from "../../components/SearchableSelect";
 import { AdminLayout } from "../../components/layout/AdminLayout";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -97,7 +98,7 @@ function UpdateTrackingForm() {
   const [editAlamatTujuan, setEditAlamatTujuan] = useState("");
   const [editSlaValue, setEditSlaValue] = useState<number | undefined>(undefined);
   const [editLayanan, setEditLayanan] = useState("");
-  const [editArmada, setEditArmada] = useState<ArmadaValue>({ armadaType: "internal", truckId: "", vehiclePlate: "", driverName: "" });
+  const [editArmada, setEditArmada] = useState<ArmadaValue>({ armadaType: "internal", truckId: "", vehiclePlate: "", driverName: "", extraFleets: [] });
   const [editAsuransi, setEditAsuransi] = useState(false);
   const [editKoliAsuransi, setEditKoliAsuransi] = useState("");
   const [editNilaiAsuransi, setEditNilaiAsuransi] = useState<number | undefined>(undefined);
@@ -148,7 +149,14 @@ function UpdateTrackingForm() {
         setEditNilaiAsuransi(s.nilaiAsuransi ?? undefined);
         setEditDoBalik(!!s.requiresDoBalik);
         setEditLayanan(s.layanan);
-        setEditArmada({ armadaType: s.armadaType, truckId: s.truckId ?? "", vehiclePlate: s.armadaType === "sewa" ? s.vehiclePlate ?? "" : "", driverName: s.driverName ?? "" });
+        const fl = s.fleets ?? [];
+        setEditArmada({
+          armadaType: s.armadaType,
+          truckId: s.truckId ?? "",
+          vehiclePlate: s.armadaType === "sewa" ? (fl[0]?.plate ?? s.vehiclePlate ?? "") : "",
+          driverName: s.armadaType === "sewa" ? (fl[0]?.driver ?? s.driverName ?? "") : "",
+          extraFleets: fl.slice(1).map((f) => ({ plate: f.plate, driver: f.driver === "-" ? "" : f.driver })),
+        });
       }
     });
     return () => {
@@ -283,6 +291,7 @@ function UpdateTrackingForm() {
       layanan: editLayanan,
       slaValue: editSlaValue ?? null,
       ...editArmada,
+      fleets: armadaFleetsPayload(editArmada, trucksWithDriver),
     };
     const result = await updateShipmentInfo(shipment!.awb, data);
     if (result.ok) {
@@ -992,9 +1001,15 @@ function UpdateTrackingForm() {
             </div>
             {isMitra ? (
               <div className="sm:col-span-2 flex flex-wrap items-center gap-4 rounded-lg bg-slate-50 px-3.5 py-3 text-sm">
-                <span className="font-medium text-slate-700">{shipment.truck.nomorUnit}</span>
                 <span className="text-slate-500">{shipment.truck.jenis}</span>
-                {shipment.truck.driver && <span className="text-slate-500">Driver: {shipment.truck.driver}</span>}
+                <div className="flex min-w-0 flex-col gap-0.5 break-words">
+                  {shipmentFleets(shipment).map((f, i) => (
+                    <span key={i} className="break-words text-slate-700">
+                      <span className="text-slate-400">Armada {i + 1}:</span> <span className="font-medium">{f.plate || "-"}</span>
+                      {f.driver && <span className="text-slate-500"> · Driver {i + 1}: {f.driver}</span>}
+                    </span>
+                  ))}
+                </div>
               </div>
             ) : (
               <>

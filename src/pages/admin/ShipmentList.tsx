@@ -17,6 +17,7 @@ import { api } from "../../utils/apiClient";
 import type { Shipment, ShipmentStatus } from "../../types";
 import { exportShipmentsCsv } from "../../utils/exportCsv";
 import { formatTanggalJam, formatTanggalPendek, stripKeteranganMeta, todayISO, isoToWib } from "../../utils/format";
+import { shipmentFleets } from "../../utils/fleets";
 import { SHIPMENT_STATUS_OPTIONS } from "../../utils/status";
 import { CancelOrderActions } from "../../components/CancelOrderActions";
 import { HoldOrderActions } from "../../components/HoldOrderActions";
@@ -605,16 +606,16 @@ export default function ShipmentList() {
                       </p>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                  <td className="px-4 py-3 text-slate-600">
                     {s.claimStatus === "pending" ? (
                       <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">
                         Diklaim: {s.claimDriverNama}
                       </span>
                     ) : (
-                      s.truck.nomorUnit
+                      <FleetCell s={s} field="plate" />
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">{s.truck.driver ?? "-"}</td>
+                  <td className="px-4 py-3 text-slate-600"><FleetCell s={s} field="driver" /></td>
                   <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
                     {lastUpdate(s.awb)}
                   </td>
@@ -755,5 +756,18 @@ export default function ShipmentList() {
         <EditShipmentModal shipment={shipments.find((x) => x.awb === editTargetAwb)!} onClose={() => setEditTargetAwb(null)} />
       )}
     </AdminLayout>
+  );
+}
+
+/** All plates / drivers of an AWB, one per line (no horizontal overflow); a single armada looks like before. */
+function FleetCell({ s, field }: { s: Shipment; field: "plate" | "driver" }) {
+  const list = shipmentFleets(s);
+  if (list.length === 0) return <>{field === "plate" ? s.truck.nomorUnit : (s.truck.driver ?? "-")}</>;
+  return (
+    <div className="flex min-w-[7rem] max-w-[14rem] flex-col gap-0.5">
+      {list.map((f, i) => (
+        <span key={i} className="break-words">{(field === "plate" ? f.plate : f.driver) || "-"}</span>
+      ))}
+    </div>
   );
 }

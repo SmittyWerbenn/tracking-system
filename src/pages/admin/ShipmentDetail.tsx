@@ -32,6 +32,7 @@ import { useShipments } from "../../store/ShipmentContext";
 import type { Shipment } from "../../types";
 import { api } from "../../utils/apiClient";
 import { formatJam, formatTanggalJam, formatTanggalPanjang, isoToWib, formatTimestampWib, resiFilename } from "../../utils/format";
+import { shipmentFleets } from "../../utils/fleets";
 import { adminPath, trackingUrl as publicTrackingUrl } from "../../utils/urls";
 import { CancelOrderActions, CancellationInfo } from "../../components/CancelOrderActions";
 import { HoldInfo, HoldOrderActions } from "../../components/HoldOrderActions";
@@ -495,12 +496,18 @@ export default function ShipmentDetail() {
               ) : shipment.armadaType === "sewa" ? (
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-slate-700">
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">[Vendor]</span>
-                  <p>
-                    <span className="text-slate-400">Plat Nomor:</span> {shipment.vehiclePlate || "Belum diisi"}
-                  </p>
-                  <p>
-                    <span className="text-slate-400">Driver:</span> {shipment.driverName || "-"}
-                  </p>
+                  <div className="flex min-w-0 flex-col gap-0.5 break-words">
+                    {shipmentFleets(shipment).length === 0 ? (
+                      <p><span className="text-slate-400">Plat Nomor:</span> Belum diisi</p>
+                    ) : (
+                      shipmentFleets(shipment).map((f, i) => (
+                        <p key={i} className="break-words">
+                          <span className="text-slate-400">Armada {i + 1}:</span> {f.plate || "Belum diisi"}{" "}
+                          <span className="text-slate-400">· Driver {i + 1}:</span> {f.driver || "-"}
+                        </p>
+                      ))
+                    )}
+                  </div>
                 </div>
               ) : !shipment.truckId ? (
                 <p className="text-sm text-slate-500">
@@ -511,16 +518,16 @@ export default function ShipmentDetail() {
                 <>
                   <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-700">
                     <p>
-                      <span className="text-slate-400">Nomor Unit:</span> {shipment.truck.nomorUnit}
-                    </p>
-                    <p>
                       <span className="text-slate-400">Jenis:</span> {shipment.truck.jenis}
                     </p>
-                    {shipment.truck.driver && (
-                      <p>
-                        <span className="text-slate-400">Driver:</span> {shipment.truck.driver}
-                      </p>
-                    )}
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      {shipmentFleets(shipment).map((f, i) => (
+                        <p key={i} className="break-words">
+                          <span className="text-slate-400">{i === 0 ? "Nomor Unit" : `Armada ${i + 1}`}:</span> {f.plate || "-"}{" "}
+                          {f.driver && (<><span className="text-slate-400">· Driver {i + 1}:</span> {f.driver}</>)}
+                        </p>
+                      ))}
+                    </div>
                   </div>
                   {canManageClaims && shipment.status === "Dalam Persiapan" && (
                     <button

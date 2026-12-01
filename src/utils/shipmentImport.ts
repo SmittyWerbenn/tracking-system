@@ -1,5 +1,7 @@
 import type { LayananPengiriman } from "../types";
 import { downloadCsv, normalizeHeader } from "./csv";
+import type { FleetEntry } from "../types";
+import { pairFleets, splitList } from "./fleets";
 
 export { parseCsvText } from "./csv";
 
@@ -25,7 +27,12 @@ export const BULK_TEMPLATE_HEADERS = [
   "Koli Diasuransi",
   "Nilai Asuransi (Rp)",
   "DO Balik (Ya/Tidak)",
-  "Nomor Polisi Truck (Opsional)",
+  "Plat Nomor (Opsional)",
+  "Nama Driver (Opsional)",
+  "Plat Nomor 2 (Opsional)",
+  "Driver 2 (Opsional)",
+  "Plat Nomor 3 (Opsional)",
+  "Driver 3 (Opsional)",
 ] as const;
 
 export interface BulkRowInput {
@@ -54,6 +61,12 @@ export interface BulkRowInput {
   doBalik: string;
   /** Koli numbers requested for wooden packing, free text (e.g. "63244"); empty = none. */
   koliPackingKayu: string;
+  /** Driver name(s) of Armada 1.. (comma / semicolon separated, paired with the plates by position). */
+  namaDriver: string;
+  platNomor2: string;
+  driver2: string;
+  platNomor3: string;
+  driver3: string;
 }
 
 const FIELD_ORDER: (keyof BulkRowInput)[] = [
@@ -79,6 +92,11 @@ const FIELD_ORDER: (keyof BulkRowInput)[] = [
   "nilaiAsuransi",
   "doBalik",
   "nomorPolisiTruck",
+  "namaDriver",
+  "platNomor2",
+  "driver2",
+  "platNomor3",
+  "driver3",
 ];
 
 const HEADER_LOOKUP = new Map(BULK_TEMPLATE_HEADERS.map((h, i) => [normalizeHeader(h), FIELD_ORDER[i]]));
@@ -88,6 +106,14 @@ const HEADER_LOOKUP = new Map(BULK_TEMPLATE_HEADERS.map((h, i) => [normalizeHead
 const HEADER_ALIASES: [string, keyof BulkRowInput][] = [
   [normalizeHeader("Berat (Kg)"), "beratKg"],
   [normalizeHeader("Berat Total (Kg)"), "beratKg"],
+  [normalizeHeader("Nomor Polisi Truck (Opsional)"), "nomorPolisiTruck"],
+  [normalizeHeader("Nomor Polisi Truck"), "nomorPolisiTruck"],
+  [normalizeHeader("Plat Nomor"), "nomorPolisiTruck"],
+  [normalizeHeader("Nama Driver"), "namaDriver"],
+  [normalizeHeader("Plat Nomor 2"), "platNomor2"],
+  [normalizeHeader("Driver 2"), "driver2"],
+  [normalizeHeader("Plat Nomor 3"), "platNomor3"],
+  [normalizeHeader("Driver 3"), "driver3"],
 ];
 for (const [alias, field] of HEADER_ALIASES) {
   if (!HEADER_LOOKUP.has(alias)) HEADER_LOOKUP.set(alias, field);
@@ -151,6 +177,11 @@ export function tableToBulkRows(table: unknown[][]): {
       nilaiAsuransi: record.nilaiAsuransi ?? "",
       doBalik: record.doBalik ?? "",
       koliPackingKayu: record.koliPackingKayu ?? "",
+      namaDriver: record.namaDriver ?? "",
+      platNomor2: record.platNomor2 ?? "",
+      driver2: record.driver2 ?? "",
+      platNomor3: record.platNomor3 ?? "",
+      driver3: record.driver3 ?? "",
     });
   }
 
@@ -184,7 +215,12 @@ const TEMPLATE_SAMPLE: BulkRowInput = {
   beratKg: "10",
   jumlahKoli: "1",
   deskripsiBarang: "Contoh isi paket, 1 dus (10kg)",
-  nomorPolisiTruck: "",
+  nomorPolisiTruck: "B 1234 XY; B 5678 ZZ",
+  namaDriver: "Budi; Andi",
+  platNomor2: "",
+  driver2: "",
+  platNomor3: "",
+  driver3: "",
   slaValue: "3",
   asuransi: "Ya",
   koliAsuransi: "63244",
@@ -196,6 +232,13 @@ const TEMPLATE_SAMPLE: BulkRowInput = {
 /** The template's sample row, one value per header in BULK_TEMPLATE_HEADERS order. */
 export function bulkTemplateSampleRow(): string[] {
   return FIELD_ORDER.map((field) => TEMPLATE_SAMPLE[field]);
+}
+
+/** All armadas of an import row: Plat Nomor / Nama Driver (comma or semicolon lists, paired by position) followed by the optional Plat/Driver 2 and 3 columns. */
+export function parseRowFleets(row: Pick<BulkRowInput, "nomorPolisiTruck" | "namaDriver" | "platNomor2" | "driver2" | "platNomor3" | "driver3">): FleetEntry[] {
+  const base = pairFleets(splitList(row.nomorPolisiTruck), splitList(row.namaDriver));
+  const extra = pairFleets([row.platNomor2.trim(), row.platNomor3.trim()], [row.driver2.trim(), row.driver3.trim()]);
+  return [...base, ...extra];
 }
 
 /** "Ya"/"Tidak" columns (DO Balik, Asuransi): true / false, or null when the cell holds anything else (free text is rejected). Empty = Tidak. */

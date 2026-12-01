@@ -1,11 +1,26 @@
 import { SearchableSelect } from "./SearchableSelect";
-import type { ArmadaType } from "../types";
+import { Plus, X } from "lucide-react";
+import type { ArmadaType, FleetEntry } from "../types";
+import { FLEET_MAX_ENTRIES, FLEET_TEXT_MAX } from "../utils/fleets";
 
 export interface ArmadaValue {
   armadaType: ArmadaType;
   truckId: string;
   vehiclePlate: string;
   driverName: string;
+  /** Armada / Driver 2+ (free text). Armada 1 is truckId (internal) or vehiclePlate/driverName (vendor). */
+  extraFleets?: FleetEntry[];
+}
+
+/** Builds the `fleets` API payload from the form value: vendor = every row, internal = Master unit + extras. */
+export function armadaFleetsPayload(v: ArmadaValue, trucks: ArmadaTruckOption[]): FleetEntry[] {
+  const extras = (v.extraFleets ?? []).filter((f) => f.plate.trim() || f.driver.trim());
+  if (v.armadaType === "sewa") {
+    return [{ plate: v.vehiclePlate, driver: v.driverName }, ...extras].filter((f) => f.plate.trim() || f.driver.trim());
+  }
+  const unit = trucks.find((t) => t.id === v.truckId);
+  if (!unit || extras.length === 0) return [];
+  return [{ plate: unit.nomorUnit, driver: "" }, ...extras];
 }
 
 export interface ArmadaTruckOption {
@@ -43,6 +58,43 @@ export function ArmadaFields({
     description: t.driver ? `Driver: ${t.driver.nama}` : undefined,
   }));
   const isSewa = value.armadaType === "sewa";
+  const extras = value.extraFleets ?? [];
+  const setExtra = (i: number, patch: Partial<FleetEntry>) =>
+    set({ extraFleets: extras.map((f, idx) => (idx === i ? { ...f, ...patch } : f)) });
+  const canAdd = extras.length + 1 < FLEET_MAX_ENTRIES && (isSewa || !!value.truckId);
+  const extraRows = extras.map((f, i) => (
+    <div key={i} className="sm:col-span-2 grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-slate-600">Plat Nomor {i + 2}</span>
+        <input maxLength={FLEET_TEXT_MAX} className={`${inputClass} uppercase`} placeholder="mis. B 9456 XYZ" value={f.plate} onChange={(e) => setExtra(i, { plate: e.target.value })} />
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-slate-600">Nama Driver {i + 2} (opsional)</span>
+        <input maxLength={FLEET_TEXT_MAX} className={inputClass} placeholder="Nama driver" value={f.driver} onChange={(e) => setExtra(i, { driver: e.target.value })} />
+      </label>
+      <button
+        type="button"
+        aria-label={`Hapus Armada ${i + 2}`}
+        onClick={() => set({ extraFleets: extras.filter((_, idx) => idx !== i) })}
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-500 hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+      >
+        <X size={16} />
+      </button>
+    </div>
+  ));
+  const addButton = (
+    <div className="sm:col-span-2">
+      <button
+        type="button"
+        disabled={!canAdd}
+        onClick={() => set({ extraFleets: [...extras, { plate: "", driver: "" }] })}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-blue-300 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <Plus size={14} /> Tambah Armada / Driver
+      </button>
+      {!isSewa && !value.truckId && <span className="ml-2 text-[11px] text-slate-400">Pilih Unit Truck 1 dulu.</span>}
+    </div>
+  );
 
   return (
     <>
@@ -57,7 +109,7 @@ export function ArmadaFields({
                 role="radio"
                 aria-checked={value.armadaType === k}
                 // Switching type drops the other type's input so nothing stale is submitted.
-                onClick={() => (value.armadaType === k ? undefined : onChange({ armadaType: k, truckId: "", vehiclePlate: "", driverName: "" }))}
+                onClick={() => (value.armadaType === k ? undefined : onChange({ armadaType: k, truckId: "", vehiclePlate: "", driverName: "", extraFleets: [] }))}
                 className={`rounded-md px-4 py-1.5 transition-colors ${value.armadaType === k ? "bg-blue-900 text-white" : "text-slate-600 hover:bg-slate-50"}`}
               >
                 {label}
@@ -70,9 +122,9 @@ export function ArmadaFields({
       {isSewa ? (
         <>
           <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">Plat Nomor (Vendor)</span>
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">Plat Nomor 1 (Vendor)</span>
             <input
-              maxLength={20}
+              maxLength={FLEET_TEXT_MAX}
               className={`${inputClass} uppercase`}
               placeholder="mis. B 9123 XYZ (boleh diisi belakangan)"
               value={value.vehiclePlate}
@@ -80,15 +132,17 @@ export function ArmadaFields({
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">Nama Driver (opsional)</span>
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">Nama Driver 1 (opsional)</span>
             <input
-              maxLength={100}
+              maxLength={FLEET_TEXT_MAX}
               className={inputClass}
               placeholder="Catatan nama driver vendor"
               value={value.driverName}
               onChange={(e) => set({ driverName: e.target.value })}
             />
           </label>
+          {extraRows}
+          {addButton}
           <p className="sm:col-span-2 text-[11px] text-slate-400">
             Armada Vendor tidak perlu didaftarkan di Master Armada/Driver, dan pengiriman ini tidak akan muncul di
             "Pesanan Terbuka" portal driver internal.
@@ -97,7 +151,7 @@ export function ArmadaFields({
       ) : (
         <>
           <div className="sm:col-span-2">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">Plat Nomor / Unit Truck</span>
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">Plat Nomor 1 / Unit Truck</span>
             <SearchableSelect
               options={options}
               value={value.truckId}
@@ -115,6 +169,8 @@ export function ArmadaFields({
               {selected.driver?.telepon && <span className="text-xs text-slate-400">{selected.driver.telepon}</span>}
             </div>
           )}
+          {extraRows}
+          {addButton}
         </>
       )}
     </>

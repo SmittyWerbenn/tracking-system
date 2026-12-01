@@ -22,13 +22,13 @@ import { BulkShipmentImport } from "../../components/BulkShipmentImport";
 import { PhotoPickerBox } from "../../components/PhotoPickerBox";
 import { QRCode } from "../../components/QRCode";
 import { useAuth } from "../../store/AuthContext";
-import { ArmadaFields } from "../../components/ArmadaFields";
+import { ArmadaFields, armadaFleetsPayload } from "../../components/ArmadaFields";
 import { useFleet } from "../../store/FleetContext";
 import { useLayanan } from "../../store/LayananContext";
 import { useLocationSuggest } from "../../utils/useLocationSuggest";
 import { useSettings } from "../../store/SettingsContext";
 import { useShipments } from "../../store/ShipmentContext";
-import type { ShipmentFormData } from "../../types";
+import type { FleetEntry, ShipmentFormData } from "../../types";
 import { api, ApiError } from "../../utils/apiClient";
 import { checkPhotoSize, compressImage } from "../../utils/compressImage";
 import { todayISO } from "../../utils/format";
@@ -107,6 +107,7 @@ const inputClass =
 export default function CreateShipment() {
   const { createShipment, markEmailSent } = useShipments();
   const { trucksWithDriver } = useFleet();
+  const [extraFleets, setExtraFleets] = useState<FleetEntry[]>([]);
   const { activeNames: layananOptions, refresh: refreshLayanan } = useLayanan();
   const { settings } = useSettings();
   const { profile } = useAuth();
@@ -220,7 +221,13 @@ export default function CreateShipment() {
     setFormError(null);
     setSubmitting(true);
     try {
-      const { awb, layanan, layananFallback } = await createShipment(form);
+      const { awb, layanan, layananFallback } = await createShipment({
+        ...form,
+        fleets: armadaFleetsPayload(
+          { armadaType: form.armadaType ?? "internal", truckId: form.truckId ?? "", vehiclePlate: form.vehiclePlate ?? "", driverName: form.driverName ?? "", extraFleets },
+          trucksWithDriver,
+        ),
+      });
       setLayananNote(
         layananFallback
           ? `Layanan "${form.layanan}" tidak tersedia di Master Layanan, jadi otomatis memakai ${layanan ?? "LTL"}. Anda bisa mengubahnya lewat Edit Info Pengiriman.`
@@ -704,8 +711,8 @@ export default function CreateShipment() {
 
         <Section title="Informasi Truck" icon={Truck}>
           <ArmadaFields
-            value={{ armadaType: form.armadaType ?? "internal", truckId: form.truckId ?? "", vehiclePlate: form.vehiclePlate ?? "", driverName: form.driverName ?? "" }}
-            onChange={(v) => setForm((f) => ({ ...f, ...v }))}
+            value={{ armadaType: form.armadaType ?? "internal", truckId: form.truckId ?? "", vehiclePlate: form.vehiclePlate ?? "", driverName: form.driverName ?? "", extraFleets }}
+            onChange={({ extraFleets: ef, ...v }) => { setExtraFleets(ef ?? []); setForm((f) => ({ ...f, ...v })); }}
             trucks={trucksWithDriver.filter((t) => t.status !== "Inactive")}
             allowSewa={!isCustAdmin}
             internalHint={

@@ -17,7 +17,7 @@ function safeCell(value: string): string {
 /** Quotes cells containing commas, quotes or line breaks (so lists like "62949,62951" stay in one cell).
  * Line breaks are flattened to a space first so every shipment stays on a single spreadsheet row. */
 function csvEscape(value: string): string {
-  const isTextForced = /^="\d+"$/.test(value);
+  const isTextForced = /^="[\d :]+"$/.test(value);
   const flat = (isTextForced ? value : safeCell(value)).replace(/\r?\n+/g, " ");
   if (/[",\r\n]/.test(flat)) {
     return `"${flat.replace(/"/g, '""')}"`;
@@ -30,12 +30,17 @@ function internalNotesText(s: Shipment): string {
   return (s.internalNotes ?? "").trim() || "-";
 }
 
-/** Dates are exported as ISO "YYYY-MM-DD" so Excel / Google Sheets / LibreOffice always parse them as real dates
- * (never swapping day and month), keeping every row right-aligned and sortable. */
+/** Dates are exported as the plain string "DD MM YYYY" (e.g. "06 11 2026"). */
 function formatTanggalDDMMYYYY(tanggal: string): string {
   const [y, m, d] = tanggal.slice(0, 10).split("-");
   if (!y || !m || !d) return tanggal;
-  return `${y}-${m}-${d}`;
+  return `${d} ${m} ${y}`;
+}
+
+/** Forces a cell to be text (="...") so Excel / Google Sheets never re-parse "06 11 2026" as a regional date
+ * (11/6/2026, 6-Nov-26). Every date row therefore renders identically and left-aligned. Empty stays empty. */
+function dateCell(text: string): string {
+  return text ? `="${text}"` : "";
 }
 
 /** Digit-only identifiers (reference, AWB, client id) are forced to text so leading zeros / long numbers survive. */
@@ -50,12 +55,12 @@ const blankIfDash = (v: string | number | null | undefined): string | number => 
 function lastUpdateText(s: Shipment): string {
   const last = s.timeline[s.timeline.length - 1];
   if (!last) return "";
-  return `${formatTanggalDDMMYYYY(last.tanggal)} ${last.jam}`;
+  return dateCell(`${formatTanggalDDMMYYYY(last.tanggal)} ${last.jam}`);
 }
 
 function receivedAtText(s: Shipment): string {
   if (!s.pod) return "";
-  return `${formatTanggalDDMMYYYY(s.pod.tanggal)} ${s.pod.jam}`;
+  return dateCell(`${formatTanggalDDMMYYYY(s.pod.tanggal)} ${s.pod.jam}`);
 }
 
 const COLUMNS = [
@@ -127,10 +132,10 @@ export function kpiPercentageText(s: Shipment): string {
   return `${Math.round((target / Math.max(1, actual)) * 100)}%`;
 }
 
-/** Status Kendala: every Kendala tracking log, oldest first, as "[yyyy-mm-dd] keterangan" joined by "; ". Empty when none. */
+/** Status Kendala: every Kendala tracking log, oldest first, as "Kendala (dd mm yyyy): keterangan" joined by "; ". Empty when none. */
 function kendalaText(s: Shipment): string {
   return (s.kendala ?? [])
-    .map((k) => `[${formatTanggalDDMMYYYY(k.tanggal)}] ${k.keterangan?.trim() || k.lokasi?.trim() || "Kendala"}`)
+    .map((k) => `Kendala (${formatTanggalDDMMYYYY(k.tanggal)}): ${k.keterangan?.trim() || k.lokasi?.trim() || "-"}`)
     .join("; ");
 }
 
@@ -148,8 +153,8 @@ export function exportShipmentsCsv(
     s.reference ? asText(s.reference) : "-",
     asText(s.awb),
     s.customerId ? asText(s.customerId) : "-",
-    formatTanggalDDMMYYYY(s.tanggalDibuat),
-    pickupDateOf(s) ? formatTanggalDDMMYYYY(pickupDateOf(s)!.slice(0, 10)) : "",
+    dateCell(formatTanggalDDMMYYYY(s.tanggalDibuat)),
+    pickupDateOf(s) ? dateCell(formatTanggalDDMMYYYY(pickupDateOf(s)!.slice(0, 10))) : "",
     s.pengirim.nama,
     s.penerima.nama,
     s.kotaAsal,
@@ -161,7 +166,7 @@ export function exportShipmentsCsv(
     blankIfDash(s.asuransi ? s.koliAsuransi : null),
     blankIfDash(s.asuransi ? s.nilaiAsuransi : null),
     !s.requiresDoBalik ? "Tidak" : s.doBalikStatus === "returned" ? "Ya (Sudah Kembali)" : "Ya (Belum Kembali)",
-    (() => { const e = effectiveEta(s); return e ? formatTanggalDDMMYYYY(e) : ""; })(),
+    (() => { const e = effectiveEta(s); return e ? dateCell(formatTanggalDDMMYYYY(e)) : ""; })(),
     s.pod?.namaPenerima ?? "-",
     receivedAtText(s),
     stripKeteranganMeta(s.deskripsiBarang),
@@ -209,14 +214,14 @@ const DRIVER_COLUMNS = [
 export function exportDriverShipmentsCsv(shipments: DriverShipmentSummary[], filename = "data-kiriman-saya.csv") {
   const rows = shipments.map((s) => [
     s.awb,
-    formatTanggalDDMMYYYY(s.tanggalDibuat),
+    dateCell(formatTanggalDDMMYYYY(s.tanggalDibuat)),
     s.kotaAsal,
     s.kotaTujuan,
     s.status,
     s.layanan,
     String(s.beratKg),
     String(s.jumlahKoli),
-    s.estimasiTiba ? formatTanggalDDMMYYYY(s.estimasiTiba) : "",
+    s.estimasiTiba ? dateCell(formatTanggalDDMMYYYY(s.estimasiTiba)) : "",
     s.truckNomorUnit ?? "-",
   ]);
   downloadCsv(filename, DRIVER_COLUMNS, rows);

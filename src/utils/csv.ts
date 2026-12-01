@@ -74,7 +74,8 @@ function safeCell(value: string): string {
 }
 
 function csvEscape(value: string): string {
-  value = safeCell(value);
+  // ="06 11 2026" is our own text-forced date cell (never user input), keep it as-is.
+  if (!/^="[\d :]+"$/.test(value)) value = safeCell(value);
   if (/[",\n\r]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
   return value;
 }

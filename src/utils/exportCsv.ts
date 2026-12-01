@@ -90,7 +90,7 @@ function deliveredDateOf(s: Shipment): string | undefined {
   return s.deliveredAt ?? events.find((e) => e.ltlStage === "DELIVERED")?.tanggal ?? (s.status === "Selesai / Terkirim" ? s.pod?.tanggal ?? events.find((e) => e.type === "Selesai / Terkirim")?.tanggal : undefined);
 }
 
-/** Effective SLA = base Target Hari + Packing Kayu (+1) + Asuransi (+2); null when no base SLA. */
+/** Effective SLA = base Target Hari + Packing Kayu (+1); null when no base SLA. */
 function effectiveSla(s: Shipment): number | null {
   return effectiveSlaDays(s.slaValue, { packingKayu: s.packingKayu, woodenPackingColli: s.woodenPackingColli, asuransi: s.asuransi });
 }

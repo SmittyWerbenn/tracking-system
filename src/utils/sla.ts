@@ -80,9 +80,8 @@ export const calculateEtaBusinessDays = addDeliveryDaysExcludeSunday;
 export const countBusinessDeliveryDays = countDeliveryDaysExcludingSunday;
 
 
-/** Extra SLA days per service: Packing Kayu +1, Asuransi +2, both +3 (cumulative). Mirror of api-worker/src/sla.ts. */
+/** Extra SLA days per service: only Packing Kayu adds (+1); Asuransi adds no days. Mirror of api-worker/src/sla.ts. */
 export const SLA_EXTRA_PACKING_KAYU = 1;
-export const SLA_EXTRA_ASURANSI = 2;
 
 export interface SlaServiceFlags {
   packingKayu?: boolean | number | null;
@@ -92,7 +91,7 @@ export interface SlaServiceFlags {
 
 export function slaExtraDays(f: SlaServiceFlags): number {
   const packing = !!f.packingKayu || !!(f.woodenPackingColli && String(f.woodenPackingColli).trim());
-  return (packing ? SLA_EXTRA_PACKING_KAYU : 0) + (f.asuransi ? SLA_EXTRA_ASURANSI : 0);
+  return packing ? SLA_EXTRA_PACKING_KAYU : 0;
 }
 
 /** Effective SLA = max(1, base + extra); null when no base SLA. Never stored. */
@@ -101,13 +100,12 @@ export function effectiveSlaDays(base: number | null | undefined, f: SlaServiceF
   return Math.max(1, base + slaExtraDays(f));
 }
 
-/** "SLA Dasar: 5 Hari + Packing Kayu (+1 Hari) + Asuransi (+2 Hari) = Total 8 Hari Kerja" */
+/** "SLA Dasar: 5 Hari + Packing Kayu (+1 Hari) = Total 6 Hari Kerja" */
 export function slaBreakdownText(base: number | null | undefined, f: SlaServiceFlags): string | null {
   const total = effectiveSlaDays(base, f);
   if (base == null || total == null) return null;
   const packing = !!f.packingKayu || !!(f.woodenPackingColli && String(f.woodenPackingColli).trim());
   const parts = [`SLA Dasar: ${base} Hari`];
   if (packing) parts.push(`Packing Kayu (+${SLA_EXTRA_PACKING_KAYU} Hari)`);
-  if (f.asuransi) parts.push(`Asuransi (+${SLA_EXTRA_ASURANSI} Hari)`);
   return `${parts.join(" + ")} = Total ${total} Hari Kerja`;
 }

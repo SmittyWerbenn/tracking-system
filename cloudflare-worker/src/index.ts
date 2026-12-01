@@ -30,6 +30,34 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 /** Valid only if the Bearer token is a live gms-api session. */
+/** Maps a raw SMTP failure to a safe, actionable message + code. Never echoes
+ * secrets or the raw server response to the client. */
+function classifySmtpError(err: unknown): { code: string; error: string; status: number } {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  if (/535|authentication|auth(?:orization)? failed|invalid login|credentials|unauthori[sz]ed/.test(msg)) {
+    return {
+      code: "SMTP_AUTH",
+      error:
+        "Autentikasi SMTP Brevo ditolak. Pastikan BREVO_SMTP_LOGIN berformat xxxx@smtp-brevo.com dan BREVO_SMTP_KEY memakai SMTP key (xsmtpsib-...), bukan API key (xkeysib-...).",
+      status: 502,
+    };
+  }
+  if (/sender|from address|not verified|not validated|not allowed|550 5\.7|domain/.test(msg)) {
+    return {
+      code: "SMTP_SENDER",
+      error: "Sender email belum terverifikasi di Brevo. Verifikasi BREVO_SENDER_EMAIL di Brevo > Senders & IP.",
+      status: 502,
+    };
+  }
+  if (/recipient|rcpt|mailbox|user unknown|invalid address|550 5\.1|553/.test(msg)) {
+    return { code: "SMTP_RECIPIENT", error: "Alamat email penerima tidak valid atau ditolak server.", status: 422 };
+  }
+  if (/connect|timeout|timed out|socket|econn/.test(msg)) {
+    return { code: "SMTP_CONNECT", error: "Tidak dapat terhubung ke server SMTP Brevo. Coba lagi beberapa saat.", status: 502 };
+  }
+  return { code: "SMTP_UNKNOWN", error: "Gagal mengirim email melalui SMTP.", status: 500 };
+}
+
 async function isAuthenticated(request: Request, env: Env): Promise<boolean> {
   const auth = request.headers.get("Authorization") ?? "";
   if (!/^Bearer\s+\S+$/.test(auth) || !env.API_BASE_URL) return false;
@@ -102,7 +130,15 @@ export default {
       }
 
       if (!(await isAuthenticated(request, env))) {
-        return json({ ok: false, error: "Unauthorized" }, 401, cors);
+        return json(
+          {
+            ok: false,
+            code: "SESSION",
+            error: "Sesi login tidak valid atau sudah berakhir. Silakan logout lalu login kembali.",
+          },
+          401,
+          cors,
+        );
       }
 
       let data: SendEmailBody;
@@ -173,11 +209,8 @@ export default {
         return json({ ok: true }, 200, cors);
       } catch (err) {
         console.error("[gms-email-api] send failed:", err);
-        return json(
-          { ok: false, error: "Gagal mengirim email melalui SMTP." },
-          500,
-          cors,
-        );
+        const c = classifySmtpError(err);
+        return json({ ok: false, code: c.code, error: c.error }, c.status, cors);
       }
     }
 
@@ -232,11 +265,8 @@ export default {
         return json({ ok: true }, 200, cors);
       } catch (err) {
         console.error("[gms-email-api] report send failed:", err);
-        return json(
-          { ok: false, error: "Gagal mengirim email laporan melalui SMTP." },
-          500,
-          cors,
-        );
+        const c = classifySmtpError(err);
+        return json({ ok: false, code: c.code, error: c.error }, c.status, cors);
       }
     }
 

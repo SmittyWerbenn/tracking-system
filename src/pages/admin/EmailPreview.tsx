@@ -124,8 +124,8 @@ export default function EmailPreview() {
         <ArrowLeft size={15} /> Kembali
       </button>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold text-slate-900">Preview Email Customer</h1>
           <p className="mt-1 text-sm text-slate-500">
             Email notifikasi resi dikirim ke pelanggan melalui SMTP Brevo.
@@ -140,7 +140,7 @@ export default function EmailPreview() {
             <AlertTriangle size={15} /> Pengiriman email dinonaktifkan
           </div>
         ) : error ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-2 rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700">
               <AlertTriangle size={15} /> Gagal mengirim email
             </div>
@@ -174,8 +174,9 @@ export default function EmailPreview() {
             <p className="font-medium">Detail error:</p>
             <p className="mt-0.5 break-words">{error}</p>
             <p className="mt-2 text-xs text-red-600">
-              Periksa kembali konfigurasi SMTP di file <code className="font-mono">.env</code> (host, login, key, dan
-              sender email yang sudah diverifikasi di akun Brevo Anda).
+              {/sesi login/i.test(error)
+                ? "Sesi login Anda bermasalah, bukan konfigurasi SMTP."
+                : "Jika masalah berlanjut, periksa secret SMTP Worker (login, SMTP key, dan sender terverifikasi di Brevo)."}
             </p>
           </div>
         )

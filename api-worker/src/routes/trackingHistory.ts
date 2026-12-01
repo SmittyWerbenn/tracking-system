@@ -4,7 +4,7 @@ import { ok, Errors } from "../http";
 import { parseJsonBody, reqString, optString } from "../validate";
 import { requirePermission } from "../authMiddleware";
 import { writeAuditLog } from "../audit";
-import { recalculateFromHistories, reconcileAllShipments } from "../shipmentStateSync";
+import { recalculateFromHistories, reconcileAllShipments, syncOrderDate } from "../shipmentStateSync";
 import { deleteObjectsQuietly } from "../recycle";
 import { TIMELINE_EVENT_TYPES, compareTimeline, pipelineRank, timelineOrderSql } from "../status";
 
@@ -97,7 +97,12 @@ export function registerTrackingHistoryRoutes(router: Router) {
     if (idx < 0) throw Errors.notFound("Log tracking tidak ditemukan.");
     assertNotClosed(events, actor.role);
     const ev = events[idx];
-    if (PROTECTED_TYPES.has(ev.type)) {
+    const isOrderLog = ev.type === "Barang Diterima";
+    if (isOrderLog) {
+      if (actor.role !== "Superadmin" && actor.role !== "Admin") {
+        throw Errors.forbidden("Hanya Superadmin dan Admin yang dapat mengubah log Order Dibuat.");
+      }
+    } else if (PROTECTED_TYPES.has(ev.type)) {
       throw Errors.unprocessable(`Log "${ev.type}" tidak dapat diubah.`);
     }
 
@@ -106,7 +111,7 @@ export function registerTrackingHistoryRoutes(router: Router) {
     const jam = reqString(body, "jam");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw Errors.badRequest('Field "tanggal" harus berformat YYYY-MM-DD.');
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(jam)) throw Errors.badRequest('Field "jam" harus berformat HH:mm.');
-    const requestedType = optString(body, "type") ?? ev.type;
+    const requestedType = isOrderLog ? ev.type : optString(body, "type") ?? ev.type;
     if (requestedType !== ev.type) {
       if (ev.ltl_stage) throw Errors.unprocessable("Status tahap LTL tidak dapat diganti; hapus log ini lalu catat tahap yang benar.");
       if (ev.type === DELIVERED) throw Errors.unprocessable("Status Terkirim tidak dapat diganti; hapus log ini lalu catat status yang benar.");
@@ -137,6 +142,9 @@ export function registerTrackingHistoryRoutes(router: Router) {
       .bind(requestedType, lokasi, lokasi, tanggal, jam, keterangan, internalNotes, ev.id, params.awb)
       .run();
 
+    // Editing the "Order Dibuat" log keeps shipments.tanggal_dibuat / jam_dibuat / created_at in step (ETA/KPI untouched).
+    if (isOrderLog) await syncOrderDate(ctx.env, params.awb, tanggal, jam);
+
     // Editing the hand-over log keeps the Proof of Delivery card (shipment_pod) in step with it.
     if (ev.type === DELIVERED) {
       const nama = optString(body, "namaPenerima");
@@ -158,7 +166,7 @@ export function registerTrackingHistoryRoutes(router: Router) {
       actionLabel: "EDIT TRACKING EVENT",
       module: "Shipment",
       awb: params.awb,
-      description: `Log tracking #${ev.seq} (${ev.type}) diubah: ${changes.join("; ") || "tanpa perubahan"}. Status pengiriman: ${synced.status}.${synced.changes.length ? ` Sinkron otomatis: ${synced.changes.join("; ")}.` : ""}`,
+      description: `${isOrderLog ? "Tanggal Order (Order Dibuat) diubah. " : ""}Log tracking #${ev.seq} (${ev.type}) diubah: ${changes.join("; ") || "tanpa perubahan"}. Status pengiriman: ${synced.status}.${synced.changes.length ? ` Sinkron otomatis: ${synced.changes.join("; ")}.` : ""}`,
     });
     return ok({ updated: true, status: synced.status, estimasiTiba: synced.estimasiTiba, doBalikStatus: synced.doBalikStatus });
   });

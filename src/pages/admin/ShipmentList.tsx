@@ -266,7 +266,7 @@ export default function ShipmentList() {
 
   return (
     <AdminLayout>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Data Pengiriman</h1>
           <p className="mt-1 text-sm text-slate-500">

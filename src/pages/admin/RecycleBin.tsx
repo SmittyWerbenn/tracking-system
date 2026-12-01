@@ -271,13 +271,13 @@ export default function RecycleBin() {
                     {live && <input type="checkbox" aria-label={`Pilih ${i.label}`} checked={selected.has(i.id)} onChange={() => toggle(i.id)} />}
                   </td>
                   <td className="min-w-[10rem] px-4 py-3">
-                    <p className="font-medium text-slate-800">{i.label}</p>
+                    <p className="break-words font-medium text-slate-800">{i.label}</p>
                     {i.sublabel && <p className="text-xs text-slate-500">{i.sublabel}</p>}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-700">{i.entityTypeLabel}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-700">{i.deletedBy}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-600">{fmtIso(i.deletedAt)}</td>
-                  <td className="min-w-[12rem] max-w-[18rem] px-4 py-3 text-slate-600">{i.deleteReason}</td>
+                  <td className="min-w-[12rem] max-w-[18rem] break-words px-4 py-3 text-slate-600">{i.deleteReason}</td>
                   <td className="px-4 py-3">
                     <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_STYLE[i.status]}`}>{STATUS_LABEL[i.status]}</span>
                     {live && i.purgeError && <p className="mt-1 max-w-[14rem] whitespace-normal text-[11px] text-rose-600">Catatan: {i.purgeError} <span className="font-semibold">(lihat Detail untuk data terkait)</span></p>}

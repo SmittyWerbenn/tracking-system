@@ -43,6 +43,9 @@ export function TrackingTimeline({ events, onEdit, onDelete }: TrackingTimelineP
           const manageable = !PROTECTED_EVENT_TYPES.has(event.type);
           // A Transfer Unit log already moved the shipment to another truck, so it can be corrected but not removed.
           const canDelete = manageable && event.type !== "Transfer Unit";
+          // "Order Dibuat" can't be deleted, but the parent passes onEdit only for Superadmin/Admin so they can correct the order date.
+          const isOrderLog = event.type === "Barang Diterima";
+          const showActions = (manageable || isOrderLog) && (onEdit || onDelete);
           // Admin view (edit/delete available): each row highlights on hover so it's clear which log an action targets.
           const interactive = !!(onEdit || onDelete);
           return (
@@ -80,7 +83,7 @@ export function TrackingTimeline({ events, onEdit, onDelete }: TrackingTimelineP
                       {t.timeline.latest}
                     </span>
                   )}
-                  {manageable && (onEdit || onDelete) && (
+                  {showActions && (
                     <span className="ml-auto flex items-center gap-2">
                       {onEdit && (
                         <button
@@ -122,7 +125,7 @@ export function TrackingTimeline({ events, onEdit, onDelete }: TrackingTimelineP
                 </p>
 
                 {event.keterangan && (
-                  <p className="mt-1 text-sm leading-relaxed text-slate-500">{translateKeterangan(event.keterangan, language)}</p>
+                  <p className="mt-1 break-words text-sm leading-relaxed text-slate-500">{translateKeterangan(event.keterangan, language)}</p>
                 )}
 
                 {event.foto && event.foto.length > 0 && (

@@ -248,7 +248,7 @@ export default function TrackingResult() {
           </div>
         </div>
         <div className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 px-5 py-4 sm:px-6">
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{t.trackingResult.origin}</p>
             <p className="mt-0.5 flex items-center gap-1.5 text-base sm:text-lg font-semibold text-slate-800">
               {shipment.kotaAsal}
@@ -258,18 +258,18 @@ export default function TrackingResult() {
             <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
               {t.trackingResult.destination}
             </p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-base sm:text-lg font-semibold text-slate-800">
+            <p className="mt-0.5 flex items-center gap-1.5 break-words text-base sm:text-lg font-semibold text-slate-800">
               {shipment.kotaTujuan}
               <ArrowRight size={13} className="text-slate-300" />
             </p>
           </div>
         </div>
         <div className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 px-5 py-4 sm:px-6">
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{t.trackingResult.sender}</p>
             <p className="mt-0.5 break-words font-mono text-base sm:text-lg font-semibold text-slate-800">{shipment.pengirim.nama || "-"}</p>
           </div>
-          <div className="pl-4">
+          <div className="min-w-0 pl-4">
             <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{t.trackingResult.receiver}</p>
             <p className="mt-0.5 break-words font-mono text-base sm:text-lg font-semibold text-slate-800">{shipment.penerima.nama || "-"}</p>
           </div>

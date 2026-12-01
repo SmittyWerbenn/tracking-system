@@ -36,6 +36,8 @@ export function EditShipmentModal({ shipment, onClose, onSaved }: { shipment: Sh
     beratKg: String(shipment.beratKg),
     jumlahKoli: String(shipment.jumlahKoli),
     layanan: shipment.layanan as string,
+    tanggalDibuat: shipment.tanggalDibuat,
+    jamDibuat: shipment.jamDibuat,
   });
   const kotaAsalSuggestions = useLocationSuggest("kota", f.kotaAsal);
   const kotaTujuanSuggestions = useLocationSuggest("kota", f.kotaTujuan);
@@ -93,6 +95,9 @@ export function EditShipmentModal({ shipment, onClose, onSaved }: { shipment: Sh
       beratKg: berat,
       jumlahKoli: Math.floor(koli),
       layanan: f.layanan,
+      ...(isAdminRole && f.tanggalDibuat && f.jamDibuat && (f.tanggalDibuat !== shipment.tanggalDibuat || f.jamDibuat !== shipment.jamDibuat)
+        ? { tanggalDibuat: f.tanggalDibuat, jamDibuat: f.jamDibuat }
+        : {}),
       requiresDoBalik,
       ...(isLtlLayanan(f.layanan) ? { packingKayu, hasTransit } : {}),
       asuransi,
@@ -171,6 +176,15 @@ export function EditShipmentModal({ shipment, onClose, onSaved }: { shipment: Sh
           {field("Kota Tujuan", "kotaTujuan", { list: "edit-kota-tujuan-suggestions", placeholder: "Pilih / ketik kota, contoh: Wenang, Manado" })}
           {field("Alamat Asal", "alamatAsal", { rows: 2 })}
           {field("Alamat Tujuan", "alamatTujuan", { rows: 2 })}
+
+          {isAdminRole && (
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 sm:col-span-2">Tanggal & Jam Order (WIB)</p>
+              {field("Tanggal Order", "tanggalDibuat", { type: "date" })}
+              {field("Jam Order", "jamDibuat", { type: "time" })}
+              <span className="text-[11px] text-slate-400 sm:col-span-2">Mengubah ini juga memperbarui log "Order Dibuat". ETA/KPI tidak berubah (SLA dihitung dari Di-Pickup).</span>
+            </div>
+          )}
 
           <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-400 sm:col-span-2">Barang</p>
           <div className="sm:col-span-2">{field("Deskripsi Barang", "deskripsiBarang", { rows: 2 })}</div>

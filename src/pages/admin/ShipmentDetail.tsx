@@ -65,6 +65,7 @@ export default function ShipmentDetail() {
   const [mitraError, setMitraError] = useState<string | null>(null);
 
   const [editOpen, setEditOpen] = useState(false);
+  const [orderDateOpen, setOrderDateOpen] = useState(false);
 
   function reload() {
   return getByAwb(awb ?? "").then((s) => {
@@ -306,73 +307,73 @@ export default function ShipmentDetail() {
               </div>
             )}
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 print:grid-cols-2">
-              <div>
+              <div className="min-w-0">
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
                   <User size={13} /> Pengirim
                 </p>
-                <p className="text-sm font-medium text-slate-900">{shipment.pengirim.nama}</p>
-                <p className="text-sm text-slate-500">{shipment.pengirim.telepon}</p>
-                <p className="text-sm text-slate-500">{shipment.pengirim.email}</p>
-                <p className="mt-2 text-sm text-slate-600">{shipment.alamatAsal}</p>
-                <p className="text-sm font-medium text-slate-700">{shipment.kotaAsal}</p>
+                <p className="text-sm font-medium text-slate-900 break-words">{shipment.pengirim.nama}</p>
+                <p className="text-sm text-slate-500 break-words">{shipment.pengirim.telepon}</p>
+                <p className="text-sm text-slate-500 break-words">{shipment.pengirim.email}</p>
+                <p className="mt-2 text-sm text-slate-600 break-words whitespace-pre-line">{shipment.alamatAsal}</p>
+                <p className="text-sm font-medium text-slate-700 break-words whitespace-pre-line">{shipment.kotaAsal}</p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
                   <User size={13} /> Penerima
                 </p>
-                <p className="text-sm font-medium text-slate-900">{shipment.penerima.nama}</p>
-                <p className="text-sm text-slate-500">{shipment.penerima.telepon}</p>
-                <p className="text-sm text-slate-500">{shipment.penerima.email}</p>
-                <p className="mt-2 text-sm text-slate-600">{shipment.alamatTujuan}</p>
-                <p className="text-sm font-medium text-slate-700">{shipment.kotaTujuan}</p>
+                <p className="text-sm font-medium text-slate-900 break-words">{shipment.penerima.nama}</p>
+                <p className="text-sm text-slate-500 break-words">{shipment.penerima.telepon}</p>
+                <p className="text-sm text-slate-500 break-words">{shipment.penerima.email}</p>
+                <p className="mt-2 text-sm text-slate-600 break-words whitespace-pre-line">{shipment.alamatTujuan}</p>
+                <p className="text-sm font-medium text-slate-700 break-words whitespace-pre-line">{shipment.kotaTujuan}</p>
               </div>
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-6 border-t border-slate-100 pt-5">
+            <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3 lg:grid-cols-4 print:grid-cols-3">
               {shipment.reference && (
-                <div>
+                <div className="min-w-0 break-words">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Referensi</p>
-                  <p className="font-mono text-sm font-medium text-slate-800">{shipment.reference}</p>
+                  <p className="break-all font-mono text-sm font-medium text-slate-800">{shipment.reference}</p>
                 </div>
               )}
               {/* Keterangan Internal sengaja tidak ditampilkan di halaman resi (halaman ini yang dicetak / di-PDF-kan). */}
               {shipment.customerId && (
-                <div>
+                <div className="min-w-0 break-words">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Client ID</p>
                   <p className="text-sm font-medium text-slate-800">{shipment.customerId}</p>
                 </div>
               )}
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Layanan</p>
                 <p className="text-sm font-medium text-slate-800">{shipment.layanan}</p>
               </div>
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Berat Final</p>
                 <p className="text-sm font-medium text-slate-800">{shipment.beratKg} Kg</p>
               </div>
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Jumlah Koli</p>
                 <p className="text-sm font-medium text-slate-800">{shipment.jumlahKoli} Koli</p>
               </div>
               {shipment.slaValue != null && (
-                <div>
+                <div className="min-w-0 break-words">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">ETA</p>
                   <p className="text-sm font-medium text-slate-800">{slaBreakdownText(shipment.slaValue, shipment)?.replace("SLA Dasar: ", "Dasar ")}</p>
                 </div>
               )}
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Estimasi Tiba</p>
                 <p className="text-sm font-medium text-slate-800">
                   {shipment.estimasiTiba ? formatTanggalPanjang(shipment.estimasiTiba) : "Menunggu Pickup"}
                 </p>
               </div>
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Asuransi</p>
                 <p className="text-sm font-medium text-slate-800">
                   {shipment.asuransi ? "Ya" : "Tidak"}
                 </p>
               </div>
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">DO Balik</p>
                 <p className="text-sm font-medium text-slate-800">
                   {shipment.requiresDoBalik ? (
@@ -385,17 +386,17 @@ export default function ShipmentDetail() {
                   )}
                 </p>
               </div>
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Koli Packing Kayu</p>
-                <p className="text-sm font-medium text-slate-800">{shipment.woodenPackingColli || "-"}</p>
+                <p className="text-sm font-medium text-slate-800">{shipment.woodenPackingColli ? shipment.woodenPackingColli.replace(/,(?!\s)/g, ", ") : "-"}</p>
               </div>
               {shipment.asuransi && (
                 <>
-                  <div>
+                  <div className="min-w-0 break-words">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Koli Diasuransi</p>
-                    <p className="text-sm font-medium text-slate-800">{shipment.koliAsuransi ?? "-"}</p>
+                    <p className="text-sm font-medium text-slate-800">{shipment.koliAsuransi ? String(shipment.koliAsuransi).replace(/,(?!\s)/g, ", ") : "-"}</p>
                   </div>
-                  <div>
+                  <div className="min-w-0 break-words">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Nilai Asuransi</p>
                     <p className="text-sm font-medium text-slate-800">
                       Rp{shipment.nilaiAsuransi?.toLocaleString("id-ID") ?? "-"}
@@ -409,7 +410,9 @@ export default function ShipmentDetail() {
               <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
                 <Package size={13} /> Deskripsi Barang
               </p>
-              <p className="text-sm text-slate-700">{shipment.deskripsiBarang}</p>
+              <div className="w-full max-w-full overflow-hidden">
+                <p className="break-words whitespace-pre-line text-sm text-slate-700">{(shipment.deskripsiBarang ?? "").replace(/,(?!\s)/g, ", ")}</p>
+              </div>
               <div className="mt-3 flex flex-wrap gap-4">
                 {shipment.fotoBarang && (
                   <div>
@@ -617,13 +620,18 @@ export default function ShipmentDetail() {
             )}
 
             <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3">
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-xs text-slate-400">Tanggal Dibuat</p>
-                <p className="font-medium text-slate-700">
+                <p className="flex items-center gap-1.5 font-medium text-slate-700">
                   {formatTanggalPanjang(shipment.tanggalDibuat)}
+                  {profile?.role === "Superadmin" || profile?.role === "Admin" ? (
+                    <button type="button" onClick={() => (canEditAlamat ? setEditOpen(true) : setOrderDateOpen(true))} title="Edit Tanggal Order" aria-label="Edit Tanggal Order" className="print:hidden text-slate-400 hover:text-brand-600">
+                      <Pencil size={13} />
+                    </button>
+                  ) : null}
                 </p>
               </div>
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-xs text-slate-400">Jam Dibuat</p>
                 <p className="font-medium text-slate-700">{shipment.jamDibuat} WIB</p>
               </div>
@@ -726,6 +734,7 @@ export default function ShipmentDetail() {
           onSubmit={submitClaimDialog}
         />
       )}
+      {orderDateOpen && <OrderDateModal awb={shipment.awb} tanggal={shipment.tanggalDibuat} jam={shipment.jamDibuat} onClose={() => setOrderDateOpen(false)} onSaved={() => reload()} />}
       {editOpen && <EditShipmentModal shipment={shipment} onClose={() => setEditOpen(false)} onSaved={() => reload()} />}
     </AdminLayout>
   );
@@ -736,6 +745,44 @@ const A4_PRINTABLE_HEIGHT_PX = ((297 - 20) / 25.4) * 96;
 
 /** While the browser is in print mode, zooms #awb-print-area down so its
  * height fits one page; resets afterwards. Returns the cleanup function. */
+/** Superadmin/Admin: edit Tanggal & Jam Order on a Closed shipment (full Edit Resi is locked then). ETA/KPI unchanged. */
+function OrderDateModal({ awb, tanggal, jam, onClose, onSaved }: { awb: string; tanggal: string; jam: string; onClose: () => void; onSaved: () => void }) {
+  const [t, setT] = useState(tanggal);
+  const [j, setJ] = useState(jam);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function save() {
+    setPending(true);
+    setError(null);
+    try {
+      await api.patch(`/api/shipments/${encodeURIComponent(awb)}`, { tanggalDibuat: t, jamDibuat: j });
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menyimpan.");
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+      <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+        <h2 className="text-lg font-semibold text-slate-900">Edit Tanggal Order</h2>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="block text-xs font-medium text-slate-600">Tanggal (WIB)<input type="date" value={t} onChange={(e) => setT(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+          <label className="block text-xs font-medium text-slate-600">Jam (WIB)<input type="time" value={j} onChange={(e) => setJ(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+        </div>
+        <p className="mt-2 text-[11px] text-slate-400">ETA/KPI tidak berubah (SLA dihitung dari Di-Pickup).</p>
+        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-slate-600">Batal</button>
+          <button type="button" disabled={pending || !t || !j} onClick={save} className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50">{pending ? "Menyimpan…" : "Simpan"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function fitAwbToOnePage(): () => void {
   const mql = window.matchMedia("print");
   const fit = () => {

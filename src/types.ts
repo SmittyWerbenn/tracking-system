@@ -282,6 +282,9 @@ export interface TrackingUpdateFormData {
 }
 
 export interface UpdateShipmentInfoData {
+  /** Superadmin/Admin only: Tanggal (YYYY-MM-DD) & Jam (HH:mm) order, WIB. Syncs the "Order Dibuat" log; ETA/KPI unchanged. */
+  tanggalDibuat?: string;
+  jamDibuat?: string;
   /** Sent only by Superadmin/Admin; an empty string clears the note. */
   internalNotes?: string;
   pengirim: PersonInfo;

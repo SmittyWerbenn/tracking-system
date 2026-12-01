@@ -579,6 +579,7 @@ export function ShipmentProvider({ children }: { children: ReactNode }) {
         kotaAsal: data.kotaAsal,
         alamatTujuan: data.alamatTujuan,
         kotaTujuan: data.kotaTujuan,
+        ...(data.tanggalDibuat && data.jamDibuat ? { tanggalDibuat: data.tanggalDibuat, jamDibuat: data.jamDibuat } : {}),
         ...(data.internalNotes !== undefined ? { internalNotes: data.internalNotes.trim() } : {}),
         ...(data.layanan ? { layanan: data.layanan } : {}),
         ...(data.deskripsiBarang !== undefined ? { deskripsiBarang: data.deskripsiBarang } : {}),

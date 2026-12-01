@@ -12,6 +12,7 @@ import { wibNow } from "../wib";
 import { TIMELINE_EVENT_TYPES, eventTypeToShipmentStatus, isForwardTransition, timelineOrderSql, type TimelineEventType } from "../status";
 import { effectiveSlaDays, etaFromPickup, firstPickupDate } from "../sla";
 import { loadHolidays } from "../holidays";
+import { syncOrderDate } from "../shipmentStateSync";
 import { cancelPolicy, creatorRoleOf, pickupEvidenceSql } from "../cancellation";
 import { holdPolicy } from "../hold";
 import { resolveArmada } from "../armada";
@@ -650,6 +651,7 @@ export function registerShipmentRoutes(router: Router) {
     const actor = requireAuth(ctx);
     const isClient = actor.role === "Client";
     if (!isClient) requirePermission(ctx, "shipments.update_info");
+    const body = await parseJsonBody(ctx.request);
     const shipment = await ctx.env.DB.prepare(
       `SELECT status, tanggal_dibuat, sla_value, packing_kayu, wooden_packing_colli, asuransi, estimasi_tiba, layanan, customer_id, jumlah_koli, armada_type, truck_id, vehicle_plate, driver_name FROM shipments WHERE awb = ? AND deleted_at IS NULL`,
     )
@@ -662,10 +664,11 @@ export function registerShipmentRoutes(router: Router) {
         throw Errors.unprocessable("Data pengiriman hanya bisa diubah selama status masih Dalam Persiapan.");
       }
     } else if (shipment.status === "Selesai / Terkirim" || shipment.status === "Dibatalkan") {
-      throw Errors.unprocessable("Pengiriman yang sudah Selesai/Terkirim atau Dibatalkan tidak bisa diubah lagi.");
+      // Superadmin/Admin may still correct only the order date on a Closed (Selesai) shipment.
+      const onlyOrderDate = shipment.status === "Selesai / Terkirim" && Object.keys(body).length > 0 && Object.keys(body).every((k) => k === "tanggalDibuat" || k === "jamDibuat");
+      if (!onlyOrderDate) throw Errors.unprocessable("Pengiriman yang sudah Selesai/Terkirim atau Dibatalkan tidak bisa diubah lagi.");
     }
 
-    const body = await parseJsonBody(ctx.request);
     const pengirimNama = reqString(body, "pengirimNama", { max: 100 });
     const pengirimTelepon = reqString(body, "pengirimTelepon", { max: 30 });
     const pengirimEmail = reqEmail(body, "pengirimEmail");
@@ -836,9 +839,34 @@ export function registerShipmentRoutes(router: Router) {
       sets.push("estimasi_tiba=?");
       values.push(newEta);
     }
+    // Tanggal & Jam Order (WIB): Superadmin/Admin only. Synced to the "Order Dibuat" log; ETA/KPI untouched (anchored on Di-Pickup).
+    let orderChange: { from: string; to: string; tgl: string; jm: string } | null = null;
+    if (has("tanggalDibuat") || has("jamDibuat")) {
+      if (actor.role !== "Superadmin" && actor.role !== "Admin") throw Errors.forbidden("Hanya Superadmin dan Admin yang dapat mengubah Tanggal Order.");
+      const cur = await ctx.env.DB.prepare(`SELECT tanggal_dibuat, jam_dibuat FROM shipments WHERE awb = ?`).bind(params.awb).first<{ tanggal_dibuat: string; jam_dibuat: string }>();
+      const tgl = has("tanggalDibuat") ? reqString(body, "tanggalDibuat") : cur?.tanggal_dibuat ?? "";
+      const jm = has("jamDibuat") ? reqString(body, "jamDibuat") : cur?.jam_dibuat ?? "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) throw Errors.badRequest('Field "tanggalDibuat" harus berformat YYYY-MM-DD.');
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(jm)) throw Errors.badRequest('Field "jamDibuat" harus berformat HH:mm.');
+      if (tgl !== cur?.tanggal_dibuat || jm !== cur?.jam_dibuat) {
+        orderChange = { from: `${cur?.tanggal_dibuat} ${cur?.jam_dibuat}`, to: `${tgl} ${jm}`, tgl, jm };
+      }
+    }
     values.push(params.awb);
 
     await ctx.env.DB.prepare(`UPDATE shipments SET ${sets.join(", ")} WHERE awb=?`).bind(...values).run();
+
+    if (orderChange) {
+      const oc = orderChange;
+      await syncOrderDate(ctx.env, params.awb, oc.tgl, oc.jm);
+      await writeAuditLog(ctx.env, actor, {
+        action: "EDIT_ORDER_DATE",
+        actionLabel: "EDIT ORDER DATE",
+        module: "Shipment",
+        awb: params.awb,
+        description: `Tanggal Order diubah: ${oc.from} -> ${oc.to} WIB. ETA/KPI tidak berubah.`,
+      });
+    }
 
     await writeAuditLog(ctx.env, actor, {
       action: "UPDATE_SHIPMENT_INFO",

@@ -94,6 +94,11 @@ body {
     display: none !important;
   }
 
+  /* Long unbroken text (koli lists, addresses, emails) must wrap, not clip. */
+  p, td, dd, li {
+    overflow-wrap: anywhere;
+  }
+
   /* "Keterangan Internal" (resi vendor/subkon, catatan ops) is confidential:
    * it must never reach a printed resi or a "Save as PDF", on any page. */
   [data-internal-note] {

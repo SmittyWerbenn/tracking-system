@@ -67,7 +67,8 @@ export function EditTimelineEventModal({ event, onSave, namaPenerima: initialPen
     }
   }
   // Transfer Unit moved the truck; an LTL stage log keeps its stage (delete + re-log to change it).
-  const typeLocked = event.type === "Transfer Unit" || event.type === "Selesai / Terkirim" || !!event.ltlStage;
+  const isOrderLog = event.type === "Barang Diterima";
+  const typeLocked = isOrderLog || event.type === "Transfer Unit" || event.type === "Selesai / Terkirim" || !!event.ltlStage;
   const ltlLabel = getLtlStage(event.ltlStage)?.label;
 
   async function submit(e: FormEvent) {
@@ -97,7 +98,7 @@ export function EditTimelineEventModal({ event, onSave, namaPenerima: initialPen
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
       <form onSubmit={submit} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-        <h2 className="text-lg font-semibold text-slate-900">Edit Log Tracking</h2>
+        <h2 className="text-lg font-semibold text-slate-900">{isOrderLog ? "Edit Tanggal Order (Order Dibuat)" : "Edit Log Tracking"}</h2>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block sm:col-span-2">
             <span className="mb-1.5 block text-xs font-medium text-slate-600">Status</span>
@@ -108,7 +109,7 @@ export function EditTimelineEventModal({ event, onSave, namaPenerima: initialPen
                 </option>
               ))}
             </select>
-            {typeLocked && <span className="mt-1.5 block text-[11px] text-slate-400">Status log ini tidak dapat diganti (hapus lalu catat ulang bila salah).</span>}
+            {typeLocked && <span className="mt-1.5 block text-[11px] text-slate-400">{isOrderLog ? "Mengubah tanggal & jam order tidak mengubah ETA/KPI (SLA tetap dihitung dari Di-Pickup)." : "Status log ini tidak dapat diganti (hapus lalu catat ulang bila salah)."}</span>}
           </label>
           <label className="block sm:col-span-2">
             <span className="mb-1.5 block text-xs font-medium text-slate-600">Kota / Lokasi</span>

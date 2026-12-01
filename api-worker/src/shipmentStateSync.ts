@@ -156,3 +156,13 @@ export async function reconcileAllShipments(env: Env, actorId: string | null): P
   }
   return out;
 }
+
+/** Order date/time (WIB) is the single source for both shipments.tanggal_dibuat/jam_dibuat/created_at and the "Order Dibuat" log
+ * (type "Barang Diterima"). Never touches sla_value / estimasi_tiba: SLA stays anchored on Di-Pickup. */
+export async function syncOrderDate(env: Env, awb: string, tanggal: string, jam: string): Promise<void> {
+  const createdAt = new Date(`${tanggal}T${jam}:00+07:00`).toISOString();
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE shipments SET tanggal_dibuat = ?, jam_dibuat = ?, created_at = ? WHERE awb = ?`).bind(tanggal, jam, createdAt, awb),
+    env.DB.prepare(`UPDATE shipment_timeline_events SET tanggal = ?, jam = ? WHERE awb = ? AND type = 'Barang Diterima'`).bind(tanggal, jam, awb),
+  ]);
+}

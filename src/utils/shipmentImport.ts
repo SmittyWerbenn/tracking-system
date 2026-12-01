@@ -1,7 +1,6 @@
 import type { LayananPengiriman } from "../types";
 import { downloadCsv, normalizeHeader } from "./csv";
 import type { FleetEntry } from "../types";
-import { pairFleets, splitList } from "./fleets";
 
 export { parseCsvText } from "./csv";
 
@@ -27,12 +26,12 @@ export const BULK_TEMPLATE_HEADERS = [
   "Koli Diasuransi",
   "Nilai Asuransi (Rp)",
   "DO Balik (Ya/Tidak)",
-  "Plat Nomor (Opsional)",
-  "Nama Driver (Opsional)",
-  "Plat Nomor 2 (Opsional, alternatif)",
-  "Driver 2 (Opsional, alternatif)",
-  "Plat Nomor 3 (Opsional, alternatif)",
-  "Driver 3 (Opsional, alternatif)",
+  "Plat Nomor 1 (Opsional)",
+  "Driver 1 (Opsional)",
+  "Plat Nomor 2 (Opsional)",
+  "Driver 2 (Opsional)",
+  "Plat Nomor 3 (Opsional)",
+  "Driver 3 (Opsional)",
 ] as const;
 
 export interface BulkRowInput {
@@ -114,7 +113,14 @@ const HEADER_ALIASES: [string, keyof BulkRowInput][] = [
   [normalizeHeader("Driver 2"), "driver2"],
   [normalizeHeader("Plat Nomor 3"), "platNomor3"],
   [normalizeHeader("Driver 3"), "driver3"],
-  [normalizeHeader("Plat Nomor 2 (Opsional)"), "platNomor2"],
+  [normalizeHeader("Plat Nomor 2 (Opsional, alternatif)"), "platNomor2"],
+  [normalizeHeader("Driver 2 (Opsional, alternatif)"), "driver2"],
+  [normalizeHeader("Plat Nomor 3 (Opsional, alternatif)"), "platNomor3"],
+  [normalizeHeader("Driver 3 (Opsional, alternatif)"), "driver3"],
+  [normalizeHeader("Plat Nomor 1"), "nomorPolisiTruck"],
+  [normalizeHeader("Driver 1"), "namaDriver"],
+  [normalizeHeader("Nama Driver (Opsional)"), "namaDriver"],
+  [normalizeHeader("Plat Nomor (Opsional)"), "nomorPolisiTruck"],
   [normalizeHeader("Driver 2 (Opsional)"), "driver2"],
   [normalizeHeader("Plat Nomor 3 (Opsional)"), "platNomor3"],
   [normalizeHeader("Driver 3 (Opsional)"), "driver3"],
@@ -219,8 +225,8 @@ const TEMPLATE_SAMPLE: BulkRowInput = {
   beratKg: "10",
   jumlahKoli: "1",
   deskripsiBarang: "Contoh isi paket, 1 dus (10kg)",
-  nomorPolisiTruck: "B 1234 XY; B 5678 ZZ",
-  namaDriver: "Budi; Andi",
+  nomorPolisiTruck: "B 1234 XY",
+  namaDriver: "Budi",
   platNomor2: "",
   driver2: "",
   platNomor3: "",
@@ -238,23 +244,16 @@ export function bulkTemplateSampleRow(): string[] {
   return FIELD_ORDER.map((field) => TEMPLATE_SAMPLE[field]);
 }
 
-/** All armadas of an import row: Plat Nomor / Nama Driver (comma or semicolon lists, paired by position) followed by the optional Plat/Driver 2 and 3 columns. */
+/** All armadas of an import row: Plat Nomor / Driver 1, 2 and 3 (one value per cell, paired by number); empty pairs are dropped. */
 export function parseRowFleets(row: Pick<BulkRowInput, "nomorPolisiTruck" | "namaDriver" | "platNomor2" | "driver2" | "platNomor3" | "driver3">): FleetEntry[] {
-  const base = pairFleets(splitList(row.nomorPolisiTruck), splitList(row.namaDriver));
-  const extra = pairFleets([row.platNomor2, row.platNomor3].map(squash), [row.driver2, row.driver3].map(squash));
-  // Merge, then drop repeats: same plate (case/space-insensitive) or, for plate-less rows, the same driver.
-  const seenPlate = new Set<string>();
-  const seenDriver = new Set<string>();
-  const out: FleetEntry[] = [];
-  for (const f of [...base, ...extra]) {
-    const pk = f.plate.toUpperCase().replace(/\s+/g, "");
-    const dk = f.driver.toLowerCase();
-    if (pk ? seenPlate.has(pk) : !!dk && seenDriver.has(dk)) continue;
-    if (pk) seenPlate.add(pk);
-    if (dk) seenDriver.add(dk);
-    out.push(f);
-  }
-  return out;
+  const pairs: [string, string][] = [
+    [row.nomorPolisiTruck, row.namaDriver],
+    [row.platNomor2, row.driver2],
+    [row.platNomor3, row.driver3],
+  ];
+  return pairs
+    .map(([p, d]) => ({ plate: squash(p).toUpperCase(), driver: squash(d) }))
+    .filter((f) => f.plate || f.driver);
 }
 
 const squash = (v: string) => (v ?? "").replace(/\s+/g, " ").trim();

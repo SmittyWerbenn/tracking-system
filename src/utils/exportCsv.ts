@@ -17,7 +17,8 @@ function safeCell(value: string): string {
 /** Quotes cells containing commas, quotes or line breaks (so lists like "62949,62951" stay in one cell).
  * Line breaks are flattened to a space first so every shipment stays on a single spreadsheet row. */
 function csvEscape(value: string): string {
-  const flat = safeCell(value).replace(/\r?\n+/g, " ");
+  const isTextForced = /^="\d+"$/.test(value);
+  const flat = (isTextForced ? value : safeCell(value)).replace(/\r?\n+/g, " ");
   if (/[",\r\n]/.test(flat)) {
     return `"${flat.replace(/"/g, '""')}"`;
   }
@@ -29,22 +30,32 @@ function internalNotesText(s: Shipment): string {
   return (s.internalNotes ?? "").trim() || "-";
 }
 
-/** tanggal: "2026-09-20" -> "20-09-2026" */
+/** Dates are exported as ISO "YYYY-MM-DD" so Excel / Google Sheets / LibreOffice always parse them as real dates
+ * (never swapping day and month), keeping every row right-aligned and sortable. */
 function formatTanggalDDMMYYYY(tanggal: string): string {
-  const [y, m, d] = tanggal.split("-");
+  const [y, m, d] = tanggal.slice(0, 10).split("-");
   if (!y || !m || !d) return tanggal;
-  return `${d}-${m}-${y}`;
+  return `${y}-${m}-${d}`;
 }
+
+/** Digit-only identifiers (reference, AWB, client id) are forced to text so leading zeros / long numbers survive. */
+function asText(v: string | undefined | null): string {
+  const t = (v ?? "").trim();
+  return /^\d+$/.test(t) ? `="${t}"` : t;
+}
+
+/** Empty marker for optional numeric/date cells ("-" would turn the whole column into text). */
+const blankIfDash = (v: string | number | null | undefined): string | number => (v == null || v === "-" ? "" : v);
 
 function lastUpdateText(s: Shipment): string {
   const last = s.timeline[s.timeline.length - 1];
-  if (!last) return "-";
+  if (!last) return "";
   return `${formatTanggalDDMMYYYY(last.tanggal)} ${last.jam}`;
 }
 
 function receivedAtText(s: Shipment): string {
-  if (!s.pod) return "-";
-  return `${formatTanggalDDMMYYYY(s.pod.tanggal)} ${s.pod.jam}:00`;
+  if (!s.pod) return "";
+  return `${formatTanggalDDMMYYYY(s.pod.tanggal)} ${s.pod.jam}`;
 }
 
 const COLUMNS = [
@@ -116,7 +127,7 @@ export function kpiPercentageText(s: Shipment): string {
   return `${Math.round((target / Math.max(1, actual)) * 100)}%`;
 }
 
-/** Status Kendala: every Kendala tracking log, oldest first, as "[dd-mm-yyyy] keterangan" joined by "; ". Empty when none. */
+/** Status Kendala: every Kendala tracking log, oldest first, as "[yyyy-mm-dd] keterangan" joined by "; ". Empty when none. */
 function kendalaText(s: Shipment): string {
   return (s.kendala ?? [])
     .map((k) => `[${formatTanggalDDMMYYYY(k.tanggal)}] ${k.keterangan?.trim() || k.lokasi?.trim() || "Kendala"}`)
@@ -134,11 +145,11 @@ export function exportShipmentsCsv(
 ) {
   const keep = <T,>(cells: readonly T[]): T[] => (includeInternalNotes ? [...cells] : cells.filter((_, i) => i !== INTERNAL_COLUMN));
   const rows = shipments.map((s) => keep([
-    s.reference ?? "-",
-    s.awb,
-    s.customerId ?? "-",
+    s.reference ? asText(s.reference) : "-",
+    asText(s.awb),
+    s.customerId ? asText(s.customerId) : "-",
     formatTanggalDDMMYYYY(s.tanggalDibuat),
-    pickupDateOf(s) ? formatTanggalDDMMYYYY(pickupDateOf(s)!.slice(0, 10)) : "-",
+    pickupDateOf(s) ? formatTanggalDDMMYYYY(pickupDateOf(s)!.slice(0, 10)) : "",
     s.pengirim.nama,
     s.penerima.nama,
     s.kotaAsal,
@@ -147,17 +158,17 @@ export function exportShipmentsCsv(
     s.beratKg,
     s.jumlahKoli,
     s.asuransi ? "Ya" : "Tidak",
-    s.asuransi ? (s.koliAsuransi ?? "-") : "-",
-    s.asuransi ? (s.nilaiAsuransi ?? "-") : "-",
+    blankIfDash(s.asuransi ? s.koliAsuransi : null),
+    blankIfDash(s.asuransi ? s.nilaiAsuransi : null),
     !s.requiresDoBalik ? "Tidak" : s.doBalikStatus === "returned" ? "Ya (Sudah Kembali)" : "Ya (Belum Kembali)",
-    (() => { const e = effectiveEta(s); return e ? formatTanggalDDMMYYYY(e) : pickupDateOf(s) ? "-" : "Menunggu Pickup"; })(),
+    (() => { const e = effectiveEta(s); return e ? formatTanggalDDMMYYYY(e) : ""; })(),
     s.pod?.namaPenerima ?? "-",
     receivedAtText(s),
     stripKeteranganMeta(s.deskripsiBarang),
     s.lastKeterangan?.trim() || "-",
     internalNotesText(s),
     s.status,
-    kpiPercentageText(s),
+    blankIfDash(kpiPercentageText(s)),
     kendalaText(s),
     s.truck.nomorUnit,
     s.truck.driver ?? "-",
@@ -205,7 +216,7 @@ export function exportDriverShipmentsCsv(shipments: DriverShipmentSummary[], fil
     s.layanan,
     String(s.beratKg),
     String(s.jumlahKoli),
-    s.estimasiTiba ? formatTanggalDDMMYYYY(s.estimasiTiba) : "Menunggu Pickup",
+    s.estimasiTiba ? formatTanggalDDMMYYYY(s.estimasiTiba) : "",
     s.truckNomorUnit ?? "-",
   ]);
   downloadCsv(filename, DRIVER_COLUMNS, rows);

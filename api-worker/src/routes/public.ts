@@ -38,6 +38,10 @@ function shipmentSummary(row: Record<string, unknown>) {
     truckJenis: row.truck_jenis ?? null,
     truckDriverNama: row.truck_driver_nama ?? null,
     estimasiTiba: row.estimasi_tiba,
+    // Same source-of-truth columns the admin mapper (routes/shipments.ts) reads.
+    packingKayu: !!row.packing_kayu,
+    asuransi: !!row.asuransi,
+    hasTransit: !!row.has_transit,
   };
 }
 
@@ -90,7 +94,7 @@ export function registerPublicRoutes(router: Router) {
       pod: pod ?? null,
       files: files.results ?? [],
       hasFeedback: !!feedbackExists,
-    });
+    }, { "Cache-Control": "no-store" });
   });
 
   // Nomor Bantuan (CS/admin contact) - configurable by Superadmin under

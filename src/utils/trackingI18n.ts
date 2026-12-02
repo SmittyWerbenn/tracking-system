@@ -58,6 +58,7 @@ const KETERANGAN_TEMPLATES: [string, string][] = [
   ["Pengantaran (dooring) Terjadwal", "Scheduled Dooring Delivery"],
   ["Cargo menuju area hub tujuan", "Cargo is on the way to destination hub area"],
   // Sea / ferry legs of inter-island shipments (transitPresets.ts) + older wordings already logged
+  ["Cargo menuju pelabuhan", "Cargo is on the way to the port"],
   ["Cargo tiba di pelabuhan muat, menunggu jadwal keberangkatan kapal", "Cargo arrived at port of loading, awaiting vessel departure schedule"],
   ["Proses muat cargo ke dalam kapal (loading)", "Cargo loading onto vessel in progress"],
   ["Kapal telah berangkat menuju pelabuhan tujuan", "Vessel has departed toward port of destination"],

@@ -13,6 +13,7 @@ export interface TransitPreset {
 
 export const TRANSIT_PRESETS: TransitPreset[] = [
   { id: "hub", text: "Cargo menuju area hub tujuan", lokasi: "destination" },
+  { id: "to-port", text: "Cargo menuju pelabuhan", lokasi: "Pelabuhan" },
   { id: "port-wait", text: "Cargo tiba di pelabuhan muat, menunggu jadwal keberangkatan kapal", lokasi: "Pelabuhan" },
   { id: "loading", text: "Proses muat cargo ke dalam kapal (loading)", lokasi: "Pelabuhan" },
   { id: "departed", text: "Kapal telah berangkat menuju pelabuhan tujuan", lokasi: "Laut" },

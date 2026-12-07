@@ -31,7 +31,7 @@ const DEFAULT_KETERANGAN: Partial<Record<TimelineEventType, string>> = {
   Penarikan: "Paket ditarik kembali ke gudang asal.",
 };
 
-const POD_EDIT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+const POD_EDIT_WINDOW_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** "Keterangan Internal": private to GMS operations. Everyone else (Client, Mitra, Driver, customer-linked Viewer) never receives it. */
 const INTERNAL_NOTE_ROLES = new Set(["Superadmin", "Admin"]);
@@ -1286,8 +1286,8 @@ export function registerShipmentRoutes(router: Router) {
     }
 
     const deliveredAtMs = new Date(pod.delivered_at).getTime();
-    if (Date.now() - deliveredAtMs > POD_EDIT_WINDOW_MS) {
-      throw Errors.unprocessable("Batas waktu 30 hari untuk mengganti foto POD sudah lewat.");
+    if (actor.role !== "Superadmin" && Date.now() - deliveredAtMs > POD_EDIT_WINDOW_MS) {
+      throw Errors.unprocessable("Batas waktu 60 hari untuk mengganti foto POD sudah lewat.");
     }
 
     const body = await parseJsonBody(ctx.request);

@@ -197,12 +197,13 @@ function UpdateTrackingForm() {
   const locked = delivered && isTrackingLocked(shipment, !isMitra);
   // Data Pengiriman is read-only once the shipment is closed (delivered or cancelled); the API rejects edits too.
   const infoClosed = delivered || shipment.status === "Dibatalkan";
-  const POD_EDIT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+  const POD_EDIT_WINDOW_MS = 60 * 24 * 60 * 60 * 1000;
   const deliveredEvent = [...shipment.timeline].reverse().find((e) => e.type === "Selesai / Terkirim");
   const deliveredAtMs = deliveredEvent?.inputAt ? new Date(deliveredEvent.inputAt).getTime() : null;
   const podEditDeadlineMs = deliveredAtMs !== null ? deliveredAtMs + POD_EDIT_WINDOW_MS : null;
   const nowMs = new Date().getTime();
-  const canEditPodPhoto = Boolean(shipment.pod && podEditDeadlineMs !== null && nowMs < podEditDeadlineMs);
+  const isSuperadmin = profile?.role === "Superadmin"; // Superadmin: ganti foto tanpa batas waktu
+  const canEditPodPhoto = Boolean(shipment.pod && (isSuperadmin || (podEditDeadlineMs !== null && nowMs < podEditDeadlineMs)));
   const podEditDaysLeft =
     podEditDeadlineMs !== null ? Math.max(0, Math.ceil((podEditDeadlineMs - nowMs) / (24 * 60 * 60 * 1000))) : 0;
   const deliveredAtLabel = deliveredEvent ? formatTanggalJam(deliveredEvent.tanggal, deliveredEvent.jam) : null;
@@ -709,9 +710,11 @@ function UpdateTrackingForm() {
               <p className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-800">
                 <ImagePlus size={16} className="text-blue-900" /> Foto Bukti Serah Terima
               </p>
-              {canEditPodPhoto ? (
+              {canEditPodPhoto && isSuperadmin ? (
+                <p className="mb-4 text-xs text-slate-500">Superadmin dapat mengganti foto tanpa batas waktu.</p>
+              ) : canEditPodPhoto ? (
                 <p className="mb-4 text-xs text-slate-500">
-                  Bisa diganti dalam 30 hari sejak pengiriman selesai
+                  Bisa diganti dalam 60 hari sejak pengiriman selesai
                   {deliveredAtLabel && (
                     <>
                       {" "}
@@ -722,7 +725,7 @@ function UpdateTrackingForm() {
                 </p>
               ) : (
                 <p className="mb-4 text-xs text-slate-500">
-                  Batas waktu 30 hari untuk mengganti foto sudah lewat
+                  Batas waktu 60 hari untuk mengganti foto sudah lewat
                   {deliveredAtLabel && (
                     <>
                       {" "}

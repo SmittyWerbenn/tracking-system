@@ -292,7 +292,10 @@ export default function ShipmentDetail() {
           <ForceDeleteShipmentButton shipment={shipment} onDeleted={() => navigate(adminPath("/pengiriman"), { replace: true })} />
         </div>
       </div>
-      <DoBalikPanel shipment={shipment} canConfirm={profile?.role === "Superadmin" || profile?.role === "Admin"} onDone={reload} />
+      {/* Banner DO Balik: hanya Admin & Superadmin GMS. */}
+      {(profile?.role === "Superadmin" || profile?.role === "Admin") && (
+        <DoBalikPanel shipment={shipment} canConfirm onDone={reload} />
+      )}
       {profile?.role !== "Mitra" && <HoldInfo shipment={shipment} />}
       {profile?.role !== "Mitra" && <CancellationInfo shipment={shipment} />}
 

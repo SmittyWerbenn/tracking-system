@@ -146,7 +146,8 @@ export function registerTrackingHistoryRoutes(router: Router) {
     if (isOrderLog) await syncOrderDate(ctx.env, params.awb, tanggal, jam);
 
     // Editing the hand-over log keeps the Proof of Delivery card (shipment_pod) in step with it.
-    if (ev.type === DELIVERED) {
+    // POD Kembali also has type DELIVERED but is not the hand-over: it must never overwrite the POD card.
+    if (ev.type === DELIVERED && ev.ltl_stage !== "POD_RETURNED") {
       const nama = optString(body, "namaPenerima");
       await ctx.env.DB.prepare(
         `UPDATE shipment_pod SET tanggal = ?, jam = ?, lokasi = ?, nama_penerima = COALESCE(?, nama_penerima), catatan = ?, updated_at = ? WHERE awb = ?`,

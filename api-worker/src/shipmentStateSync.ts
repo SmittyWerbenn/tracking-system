@@ -118,7 +118,8 @@ export async function recalculateFromHistories(env: Env, awb: string, actorId: s
   let podCleared = false;
   const pod = await db.prepare(`SELECT tanggal, jam, lokasi, catatan FROM shipment_pod WHERE awb = ?`).bind(awb).first<{ tanggal: string; jam: string; lokasi: string; catatan: string | null }>();
   if (pod) {
-    const delivered = [...live].reverse().find((e) => e.type === DELIVERED);
+    // POD Kembali shares type DELIVERED but is the paperwork step after the hand-over: the POD card follows the Terkirim log only.
+    const delivered = [...live].reverse().find((e) => e.type === DELIVERED && e.ltl_stage !== "POD_RETURNED");
     if (!delivered) {
       const files = await db.prepare(`SELECT object_key FROM files WHERE entity_type IN ('pod_barang','pod_surat_jalan') AND entity_id = ?`).bind(awb).all<{ object_key: string }>();
       await db.batch([

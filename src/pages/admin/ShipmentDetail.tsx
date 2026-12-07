@@ -228,6 +228,9 @@ export default function ShipmentDetail() {
   const canEditAlamat = isAdminRole
     ? shipment.status !== "Selesai / Terkirim" && shipment.status !== "Dibatalkan"
     : profile?.role === "Client" && (shipment.status === "Dalam Persiapan" || shipment.status === "Hold");
+  const pickupEvent = (shipment.timeline ?? []).find((e) => e.ltlStage === "PICKED_UP" || (e.type === "Di pickup" && !e.ltlStage));
+  const pickupTanggal = pickupEvent?.tanggal?.slice(0, 10) ?? shipment.pickupAt?.slice(0, 10);
+  const pickupJam = pickupEvent?.jam;
   // Final statuses are locked server-side (assign-mitra rejects them) - the
   // Mitra card must not offer an action the API will refuse.
   const isFinalStatus = shipment.status === "Selesai / Terkirim" || shipment.status === "Dibatalkan";
@@ -628,9 +631,9 @@ export default function ShipmentDetail() {
 
             <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3">
               <div className="min-w-0 break-words">
-                <p className="text-xs text-slate-400">Tanggal Dibuat</p>
+                <p className="text-xs text-slate-400">Tanggal Pickup</p>
                 <p className="flex items-center gap-1.5 font-medium text-slate-700">
-                  {formatTanggalPanjang(shipment.tanggalDibuat)}
+                  {pickupTanggal ? formatTanggalPanjang(pickupTanggal) : "-"}
                   {profile?.role === "Superadmin" || profile?.role === "Admin" ? (
                     <button type="button" onClick={() => (canEditAlamat ? setEditOpen(true) : setOrderDateOpen(true))} title="Edit Tanggal Order" aria-label="Edit Tanggal Order" className="print:hidden text-slate-400 hover:text-brand-600">
                       <Pencil size={13} />
@@ -639,8 +642,8 @@ export default function ShipmentDetail() {
                 </p>
               </div>
               <div className="min-w-0 break-words">
-                <p className="text-xs text-slate-400">Jam Dibuat</p>
-                <p className="font-medium text-slate-700">{shipment.jamDibuat} WIB</p>
+                <p className="text-xs text-slate-400">Jam Pickup</p>
+                <p className="font-medium text-slate-700">{pickupJam ? `${pickupJam} WIB` : "-"}</p>
               </div>
               {/* Status notifikasi email = info internal sistem: tampil di layar, tidak ikut tercetak / PDF. */}
               <div className="print:hidden">

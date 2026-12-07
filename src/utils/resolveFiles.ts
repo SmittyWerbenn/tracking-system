@@ -26,7 +26,7 @@ export async function resolveFileEntries(files: FileRef[], isPublic = false): Pr
       try {
         const path = isPublic ? `/api/public/files/${f.id}` : `/api/files/${f.id}`;
         const { url } = await api.get<{ url: string }>(path, { auth: !isPublic });
-        return { id: f.id, key: `${f.entity_type}:${f.entity_id}`, url, slot: f.slot ?? null };
+        return { id: f.id, key: `${f.entity_type}:${f.entity_id}`, url, slot: f.slot ?? null } as ResolvedFile;
       } catch {
         return null;
       }

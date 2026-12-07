@@ -434,13 +434,13 @@ export function BulkShipmentImport() {
             <tr className="border-b border-slate-200 bg-slate-100 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">
               <th className="px-2.5 py-1.5"></th>
               <th className="px-2.5 py-1.5 text-blue-800">Order</th>
-              <th colSpan={3} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">
+              <th colSpan={5} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">
                 Pengirim
               </th>
-              <th colSpan={3} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">
+              <th colSpan={5} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">
                 Penerima
               </th>
-              <th colSpan={9} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">
+              <th colSpan={5} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">
                 Detail Pengiriman
               </th>
               <th className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">Target Pengiriman</th>
@@ -459,11 +459,11 @@ export function BulkShipmentImport() {
               <th className="border-l border-slate-200 px-2.5 py-2.5">Nama</th>
               <th className="px-2.5 py-2.5">No HP</th>
               <th className="px-2.5 py-2.5">Email</th>
+              <th className="px-2.5 py-2.5">Kota Asal</th>
+              <th className="px-2.5 py-2.5">Alamat Asal</th>
               <th className="border-l border-slate-200 px-2.5 py-2.5">Nama</th>
               <th className="px-2.5 py-2.5">No HP</th>
               <th className="px-2.5 py-2.5">Email</th>
-              <th className="border-l border-slate-200 px-2.5 py-2.5">Kota Asal</th>
-              <th className="px-2.5 py-2.5">Alamat Asal</th>
               <th className="px-2.5 py-2.5">Kota Tujuan</th>
               <th className="px-2.5 py-2.5">Alamat Tujuan</th>
               <th className="px-2.5 py-2.5">Layanan</th>
@@ -553,6 +553,23 @@ export function BulkShipmentImport() {
                     placeholder="email@x.com"
                   />
                 </td>
+                <td className="px-2.5 py-2">
+                  <input
+                    className={cellInputClass}
+                    value={row.kotaAsal}
+                    onChange={(e) => updateRow(row.id, "kotaAsal", e.target.value)}
+                    placeholder="Ketik kota"
+                    autoComplete="off"
+                  />
+                </td>
+                <td className="px-2.5 py-2">
+                  <input
+                    className={cellInputClass}
+                    value={row.alamatAsal}
+                    onChange={(e) => updateRow(row.id, "alamatAsal", e.target.value)}
+                    placeholder="Jl. ..."
+                  />
+                </td>
                 <td className="border-l border-slate-100 px-2.5 py-2">
                   <input
                     className={cellInputClass}
@@ -575,23 +592,6 @@ export function BulkShipmentImport() {
                     value={row.penerimaEmail}
                     onChange={(e) => updateRow(row.id, "penerimaEmail", e.target.value)}
                     placeholder="email@x.com"
-                  />
-                </td>
-                <td className="border-l border-slate-100 px-2.5 py-2">
-                  <input
-                    className={cellInputClass}
-                    value={row.kotaAsal}
-                    onChange={(e) => updateRow(row.id, "kotaAsal", e.target.value)}
-                    placeholder="Ketik kota"
-                    autoComplete="off"
-                  />
-                </td>
-                <td className="px-2.5 py-2">
-                  <input
-                    className={cellInputClass}
-                    value={row.alamatAsal}
-                    onChange={(e) => updateRow(row.id, "alamatAsal", e.target.value)}
-                    placeholder="Jl. ..."
                   />
                 </td>
                 <td className="px-2.5 py-2">

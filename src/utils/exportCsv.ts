@@ -18,7 +18,7 @@ function safeCell(value: string): string {
 /** Quotes cells containing commas, quotes or line breaks (so lists like "62949,62951" stay in one cell).
  * Line breaks are flattened to a space first so every shipment stays on a single spreadsheet row. */
 function csvEscape(value: string): string {
-  const isTextForced = /^="[\d :]+"$/.test(value);
+  const isTextForced = /^="[\d :,;\- ]+"$/.test(value);
   const flat = (isTextForced ? value : safeCell(value)).replace(/\r?\n+/g, " ");
   if (/[",\r\n]/.test(flat)) {
     return `"${flat.replace(/"/g, '""')}"`;
@@ -48,6 +48,13 @@ function dateCell(text: string): string {
 function asText(v: string | undefined | null): string {
   const t = (v ?? "").trim();
   return /^\d+$/.test(t) ? `="${t}"` : t;
+}
+
+/** Koli lists ("62949,62951") are forced to text so Excel never reads the comma as a thousands separator and merges them into one number. Empty / "-" stay empty. */
+function koliListCell(v: string | number | null | undefined): string {
+  const t = String(v ?? "").trim();
+  if (!t || t === "-") return "";
+  return /^[\d :,;\- ]+$/.test(t) ? `="${t}"` : t;
 }
 
 /** Empty marker for optional numeric/date cells ("-" would turn the whole column into text). */
@@ -164,9 +171,9 @@ export function exportShipmentsCsv(
     s.layanan,
     s.beratKg,
     s.jumlahKoli,
-    s.woodenPackingColli?.trim() ? asText(s.woodenPackingColli.trim()) : "",
+    koliListCell(s.woodenPackingColli),
     s.asuransi ? "Ya" : "Tidak",
-    blankIfDash(s.asuransi ? s.koliAsuransi : null),
+    koliListCell(s.asuransi ? s.koliAsuransi : null),
     blankIfDash(s.asuransi ? s.nilaiAsuransi : null),
     !s.requiresDoBalik ? "Tidak" : s.doBalikStatus === "returned" ? "Ya (Sudah Kembali)" : "Ya (Belum Kembali)",
     (() => { const e = effectiveEta(s); return e ? dateCell(formatTanggalDDMMYYYY(e)) : ""; })(),

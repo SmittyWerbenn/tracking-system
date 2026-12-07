@@ -237,6 +237,8 @@ const STATUS_LABEL: Record<string, string> = {
 
 /** Detail-page card: who created the order, why it can/can't be cancelled, and the latest cancellation request. */
 export function CancellationInfo({ shipment }: { shipment: Props["shipment"] }) {
+  const { profile } = useAuth();
+  const hideCreator = profile?.role === "Viewer"; // Viewer tidak melihat "Dibuat Oleh"
   const req = shipment.cancellation;
   const note = shipment.cancel?.blockedReason;
   const creator = shipment.createdByName
@@ -244,14 +246,16 @@ export function CancellationInfo({ shipment }: { shipment: Props["shipment"] }) 
     : shipment.createdByRole === "Client"
       ? "Client"
       : "-";
-  if (!req && !note && !shipment.createdByName) return null;
+  if (!req && !note && (hideCreator || !shipment.createdByName)) return null;
   return (
     <div className="no-print mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-        <p>
-          <span className="text-xs text-slate-500">Dibuat Oleh </span>
-          <span className="font-medium text-slate-800">{creator}</span>
-        </p>
+        {!hideCreator && (
+          <p>
+            <span className="text-xs text-slate-500">Dibuat Oleh </span>
+            <span className="font-medium text-slate-800">{creator}</span>
+          </p>
+        )}
         {req && (
           <p>
             <span className="text-xs text-slate-500">Request Pembatalan </span>

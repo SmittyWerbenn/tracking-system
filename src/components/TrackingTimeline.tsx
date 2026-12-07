@@ -13,12 +13,14 @@ interface TrackingTimelineProps {
   /** Admin portal only: shows an edit / delete button on logs that may be corrected. */
   onEdit?: (event: TimelineEvent) => void;
   onDelete?: (event: TimelineEvent) => void;
+  /** Tracking publik: foto dokumentasi tidak ditampilkan. */
+  hidePhotos?: boolean;
 }
 
 /** System milestones (initial "Order Dibuat", delivery, cancellation) are never editable or deletable. */
 const PROTECTED_EVENT_TYPES = new Set(["Barang Diterima", "Dibatalkan"]);
 
-export function TrackingTimeline({ events, onEdit, onDelete }: TrackingTimelineProps) {
+export function TrackingTimeline({ events, onEdit, onDelete, hidePhotos }: TrackingTimelineProps) {
   const { t, language } = useLanguage();
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
   // Newest date/time on the top row, oldest at the bottom - for every layanan, LTL included.
@@ -128,7 +130,7 @@ export function TrackingTimeline({ events, onEdit, onDelete }: TrackingTimelineP
                   <p className="mt-1 break-words text-sm leading-relaxed text-slate-500">{translateKeterangan(event.keterangan, language)}</p>
                 )}
 
-                {event.foto && event.foto.length > 0 && (
+                {!hidePhotos && event.foto && event.foto.length > 0 && (
                   <div className="mt-2.5 flex gap-2 overflow-x-auto">
                     {event.foto.map((src, i) => (
                       <PhotoThumb

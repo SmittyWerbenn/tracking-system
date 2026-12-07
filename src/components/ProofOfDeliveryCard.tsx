@@ -5,7 +5,7 @@ import type { ProofOfDelivery } from "../types";
 import { formatJam, formatTanggalPanjang } from "../utils/format";
 import { ImageLightbox, PhotoThumb } from "./ImageLightbox";
 
-export function ProofOfDeliveryCard({ pod }: { pod: ProofOfDelivery }) {
+export function ProofOfDeliveryCard({ pod, publicView = false }: { pod: ProofOfDelivery; publicView?: boolean }) {
   const { t, language } = useLanguage();
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
@@ -41,11 +41,11 @@ export function ProofOfDeliveryCard({ pod }: { pod: ProofOfDelivery }) {
           </div>
         </dl>
 
-        {pod.catatan && (
+        {!publicView && pod.catatan && (
           <p className="mt-3 rounded-lg bg-white p-3 text-sm text-slate-600">{pod.catatan}</p>
         )}
 
-        {pod.fotoBarang && (
+        {!publicView && pod.fotoBarang && (
           <div className="mt-4">
             <p className="mb-1.5 text-xs text-slate-500">{t.pod.itemPhoto}</p>
             <PhotoThumb

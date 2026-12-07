@@ -284,12 +284,12 @@ export default function TrackingResult() {
           ltlIndex={isLtlShipment(shipment) ? ltlIndexOf(shipment) : undefined}
         />
       </div>
-      {isLtlShipment(shipment) && <LtlSummary shipment={shipment} className="mt-5" />}
+      {isLtlShipment(shipment) && <LtlSummary shipment={shipment} className="mt-5" publicView />}
 
       {/* POD if delivered - shown prominently near top */}
       {isDelivered && shipment.pod && (
         <div className="mt-5">
-          <ProofOfDeliveryCard pod={shipment.pod} />
+          <ProofOfDeliveryCard pod={shipment.pod} publicView />
         </div>
       )}
 
@@ -298,7 +298,7 @@ export default function TrackingResult() {
         <h2 className="mb-4 text-base sm:text-lg font-semibold uppercase tracking-wide text-slate-500">
           {t.trackingResult.journeyHeading}
         </h2>
-        <TrackingTimeline events={shipment.timeline} />
+        <TrackingTimeline events={shipment.timeline} hidePhotos />
       </div>
 
       {isDelivered && (

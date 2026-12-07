@@ -3,15 +3,15 @@ import type { Shipment } from "../types";
 
 /** LTL header summary: No. Resi, Origin, Destination, Service plus the handling attributes (Packing Kayu, Insurance, DO Balik)
  * at a glance. These are attributes of the shipment, not steps of its tracking pipeline. */
-export function LtlSummary({ shipment, className = "" }: { shipment: Shipment; className?: string }) {
+export function LtlSummary({ shipment, className = "", publicView = false }: { shipment: Shipment; className?: string; publicView?: boolean }) {
   const en = useLanguage().language === "en";
   const items: { label: string; value: string; mono?: boolean; tone?: "yes" | "no" }[] = [
     { label: en ? "AWB No." : "No. Resi", value: shipment.awb, mono: true },
     { label: en ? "Origin" : "Asal", value: shipment.kotaAsal },
     { label: en ? "Destination" : "Tujuan", value: shipment.kotaTujuan },
     { label: en ? "Service" : "Layanan", value: shipment.layanan },
-    { label: en ? "Handling" : "Penanganan", value: shipment.packingKayu ? (en ? "Wooden Packing" : "Packing Kayu") : en ? "Standard" : "Standar" },
-    { label: en ? "Insurance" : "Asuransi", value: shipment.asuransi ? (en ? "YES" : "YA") : en ? "NO" : "TIDAK", tone: shipment.asuransi ? "yes" : "no" },
+    ...(publicView ? [] : [{ label: en ? "Handling" : "Penanganan", value: shipment.packingKayu ? (en ? "Wooden Packing" : "Packing Kayu") : en ? "Standard" : "Standar" },
+    { label: en ? "Insurance" : "Asuransi", value: shipment.asuransi ? (en ? "YES" : "YA") : en ? "NO" : "TIDAK", tone: shipment.asuransi ? "yes" as const : "no" as const }]),
   ];
   // DO Balik is internal: the public tracking API does not send it, so the badge only shows in the portal.
   if (shipment.requiresDoBalik !== undefined) {

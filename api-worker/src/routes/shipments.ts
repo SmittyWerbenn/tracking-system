@@ -13,6 +13,7 @@ import { TIMELINE_EVENT_TYPES, eventTypeToShipmentStatus, isForwardTransition, t
 import { effectiveSlaDays, etaFromPickup, firstPickupDate } from "../sla";
 import { loadHolidays } from "../holidays";
 import { syncOrderDate } from "../shipmentStateSync";
+import { deleteObjectsQuietly } from "../recycle";
 import { cancelPolicy, creatorRoleOf, pickupEvidenceSql } from "../cancellation";
 import { holdPolicy } from "../hold";
 import { resolveArmada, parseFleetsJson } from "../armada";
@@ -187,6 +188,42 @@ const ON_PROCESS_EXCLUDED_STATUSES = [
   "POD_RETURNED", "POD Kembali",
   "CLOSED", "CANCELLED", "DIBATALKAN", "Dibatalkan",
 ];
+
+/** Shared guard for changing POD photos: POD must exist, Driver/Mitra only on their own assignment (and not once Closed),
+ * and the edit window (60 days; Superadmin unlimited) must still be open. */
+async function assertPodPhotoAccess(ctx: Ctx, actor: { id: string; role: string; mitraId?: string | null }, awb: string): Promise<void> {
+    const pod = await ctx.env.DB.prepare(`SELECT delivered_at FROM shipment_pod WHERE awb = ?`).bind(awb).first<{
+      delivered_at: string;
+    }>();
+    if (!pod) throw Errors.notFound("POD untuk AWB ini belum ada.");
+
+    // Anti-IDOR: a Driver / Mitra may only touch the POD of their own assignment (same rule as POST /timeline).
+    if (actor.role === "Driver" || actor.role === "Mitra") {
+      const sh = await ctx.env.DB.prepare(`SELECT truck_id, mitra_id FROM shipments WHERE awb = ? AND deleted_at IS NULL`)
+        .bind(awb)
+        .first<{ truck_id: string | null; mitra_id: string | null }>();
+      if (!sh) throw Errors.notFound("AWB tidak ditemukan.");
+      if (actor.role === "Mitra") {
+        if (sh.mitra_id !== actor.mitraId) throw Errors.forbidden("Pengiriman ini bukan tugas Mitra Anda.");
+      } else {
+        const owns = await ctx.env.DB.prepare(`SELECT 1 FROM trucks t JOIN drivers d ON d.id = t.driver_id WHERE t.id = ? AND d.user_id = ?`)
+          .bind(sh.truck_id, actor.id)
+          .first();
+        if (!owns) throw Errors.forbidden("Pengiriman ini bukan tugas Anda.");
+      }
+      // Closed (POD Kembali): only Superadmin / Admin may still change POD material.
+      const closed = await ctx.env.DB.prepare(`SELECT 1 FROM shipment_timeline_events WHERE awb = ? AND ltl_stage = 'POD_RETURNED' LIMIT 1`)
+        .bind(awb)
+        .first();
+      if (closed) throw Errors.forbidden("Pengiriman ini sudah Closed (POD Kembali). Hanya Superadmin dan Admin yang dapat mengubah foto POD.");
+    }
+
+    const deliveredAtMs = new Date(pod.delivered_at).getTime();
+    if (actor.role !== "Superadmin" && Date.now() - deliveredAtMs > POD_EDIT_WINDOW_MS) {
+      throw Errors.unprocessable("Batas waktu 60 hari untuk mengganti foto POD sudah lewat.");
+    }
+
+}
 
 export function registerShipmentRoutes(router: Router) {
   router.get("/api/shipments", async (ctx: Ctx) => {
@@ -599,7 +636,7 @@ export function registerShipmentRoutes(router: Router) {
       .all();
 
     const files = await ctx.env.DB.prepare(
-      `SELECT id, entity_type, entity_id FROM files WHERE (entity_type IN ('shipment_photo','shipment_surat_jalan','pod_barang','pod_surat_jalan') AND entity_id = ?)
+      `SELECT id, entity_type, entity_id, slot FROM files WHERE (entity_type IN ('shipment_photo','shipment_surat_jalan','pod_barang','pod_surat_jalan') AND entity_id = ?)
          OR (entity_type = 'timeline_photo' AND entity_id IN (SELECT id FROM shipment_timeline_events WHERE awb = ?))
          ORDER BY created_at DESC`,
     )
@@ -1259,36 +1296,7 @@ export function registerShipmentRoutes(router: Router) {
 
   router.patch("/api/shipments/:awb/pod-photo", async (ctx: Ctx, params) => {
     const actor = requirePermission(ctx, "tracking.update");
-    const pod = await ctx.env.DB.prepare(`SELECT delivered_at FROM shipment_pod WHERE awb = ?`).bind(params.awb).first<{
-      delivered_at: string;
-    }>();
-    if (!pod) throw Errors.notFound("POD untuk AWB ini belum ada.");
-
-    // Anti-IDOR: a Driver / Mitra may only touch the POD of their own assignment (same rule as POST /timeline).
-    if (actor.role === "Driver" || actor.role === "Mitra") {
-      const sh = await ctx.env.DB.prepare(`SELECT truck_id, mitra_id FROM shipments WHERE awb = ? AND deleted_at IS NULL`)
-        .bind(params.awb)
-        .first<{ truck_id: string | null; mitra_id: string | null }>();
-      if (!sh) throw Errors.notFound("AWB tidak ditemukan.");
-      if (actor.role === "Mitra") {
-        if (sh.mitra_id !== actor.mitraId) throw Errors.forbidden("Pengiriman ini bukan tugas Mitra Anda.");
-      } else {
-        const owns = await ctx.env.DB.prepare(`SELECT 1 FROM trucks t JOIN drivers d ON d.id = t.driver_id WHERE t.id = ? AND d.user_id = ?`)
-          .bind(sh.truck_id, actor.id)
-          .first();
-        if (!owns) throw Errors.forbidden("Pengiriman ini bukan tugas Anda.");
-      }
-      // Closed (POD Kembali): only Superadmin / Admin may still change POD material.
-      const closed = await ctx.env.DB.prepare(`SELECT 1 FROM shipment_timeline_events WHERE awb = ? AND ltl_stage = 'POD_RETURNED' LIMIT 1`)
-        .bind(params.awb)
-        .first();
-      if (closed) throw Errors.forbidden("Pengiriman ini sudah Closed (POD Kembali). Hanya Superadmin dan Admin yang dapat mengubah foto POD.");
-    }
-
-    const deliveredAtMs = new Date(pod.delivered_at).getTime();
-    if (actor.role !== "Superadmin" && Date.now() - deliveredAtMs > POD_EDIT_WINDOW_MS) {
-      throw Errors.unprocessable("Batas waktu 60 hari untuk mengganti foto POD sudah lewat.");
-    }
+    await assertPodPhotoAccess(ctx, actor, params.awb);
 
     const body = await parseJsonBody(ctx.request);
     const fotoFileId = optString(body, "fotoFileId");
@@ -1318,6 +1326,52 @@ export function registerShipmentRoutes(router: Router) {
         : "Foto barang diterima (bukti serah terima) diganti.",
     });
 
+    return ok({ updated: true });
+  });
+
+  // Foto Bukti Serah Terima (PATCH): the admin screen saves the final state of both groups at once ("Simpan Perubahan").
+  // Each array has up to 3 file ids, position = Foto 1..3 (null / missing = empty slot). Files not listed are removed.
+  router.patch("/api/shipments/:awb/pod-photos", async (ctx: Ctx, params) => {
+    const actor = requirePermission(ctx, "tracking.update");
+    await assertPodPhotoAccess(ctx, actor, params.awb);
+    const body = (await parseJsonBody(ctx.request)) as Record<string, unknown>;
+    const groups: { key: "barang" | "suratJalan"; type: "pod_barang" | "pod_surat_jalan" }[] = [
+      { key: "barang", type: "pod_barang" },
+      { key: "suratJalan", type: "pod_surat_jalan" },
+    ];
+    const stmts: D1PreparedStatement[] = [];
+    const removeKeys: string[] = [];
+    for (const g of groups) {
+      const raw = body[g.key];
+      if (raw === undefined) continue; // group not sent: leave untouched
+      if (!Array.isArray(raw) || raw.length > 3) throw Errors.badRequest(`Field "${g.key}" harus berupa array maksimal 3 foto.`);
+      const ids = raw.map((v) => (typeof v === "string" && v.trim() ? v.trim() : null));
+      const keep = ids.filter((v): v is string => !!v);
+      if (new Set(keep).size !== keep.length) throw Errors.badRequest("Foto yang sama tidak boleh dipakai dua kali.");
+      for (const id of keep) {
+        const f = await ctx.env.DB.prepare(`SELECT uploaded_by, entity_id FROM files WHERE id = ? AND entity_type = ?`).bind(id, g.type).first<{ uploaded_by: string | null; entity_id: string }>();
+        // Only the actor's own fresh upload or a photo that already belongs to this AWB - never another user's file.
+        if (!f || (f.uploaded_by !== actor.id && f.entity_id !== params.awb)) throw Errors.badRequest("Foto tidak valid. Upload ulang foto lalu coba lagi.");
+      }
+      const existing = ((await ctx.env.DB.prepare(`SELECT id, object_key FROM files WHERE entity_type = ? AND entity_id = ?`).bind(g.type, params.awb).all<{ id: string; object_key: string }>()).results ?? []);
+      for (const f of existing) if (!keep.includes(f.id)) {
+        stmts.push(ctx.env.DB.prepare(`DELETE FROM files WHERE id = ?`).bind(f.id));
+        removeKeys.push(f.object_key);
+      }
+      ids.forEach((id, i) => {
+        if (id) stmts.push(ctx.env.DB.prepare(`UPDATE files SET entity_id = ?, slot = ? WHERE id = ? AND entity_type = ?`).bind(params.awb, i + 1, id, g.type));
+      });
+    }
+    stmts.push(ctx.env.DB.prepare(`UPDATE shipment_pod SET updated_at = ? WHERE awb = ?`).bind(new Date().toISOString(), params.awb));
+    await ctx.env.DB.batch(stmts);
+    if (removeKeys.length) await deleteObjectsQuietly(ctx.env, removeKeys);
+    await writeAuditLog(ctx.env, actor, {
+      action: "UPDATE_POD_PHOTO",
+      actionLabel: "UPDATE POD PHOTO",
+      module: "Shipment",
+      awb: params.awb,
+      description: "Foto bukti serah terima (foto barang / surat jalan) diperbarui.",
+    });
     return ok({ updated: true });
   });
 

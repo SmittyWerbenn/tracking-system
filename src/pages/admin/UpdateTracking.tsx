@@ -15,6 +15,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { LocationTextInput } from "../../components/LocationTextInput";
 import { PhotoPickerBox } from "../../components/PhotoPickerBox";
+import { PodPhotoEditor } from "../../components/PodPhotoEditor";
 import { shipmentFleets } from "../../utils/fleets";
 import { ArmadaFields, armadaFleetsPayload, type ArmadaValue } from "../../components/ArmadaFields";
 import { SearchableSelect } from "../../components/SearchableSelect";
@@ -47,7 +48,7 @@ export default function UpdateTracking() {
 
 function UpdateTrackingForm() {
   const { awb } = useParams<{ awb: string }>();
-  const { getByAwb, addTrackingUpdate, updateShipmentInfo, updatePodPhoto } = useShipments();
+  const { getByAwb, addTrackingUpdate, updateShipmentInfo, savePodPhotos } = useShipments();
   const { activeNames: activeLayanan, refresh: refreshLayanan } = useLayanan();
   const { trucksWithDriver } = useFleet();
   const { profile } = useAuth();
@@ -115,10 +116,6 @@ function UpdateTrackingForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editInfoOpen]);
 
-  const [podBarangError, setPodBarangError] = useState<string | null>(null);
-  const [podBarangSaved, setPodBarangSaved] = useState(false);
-  const [podSuratJalanError, setPodSuratJalanError] = useState<string | null>(null);
-  const [podSuratJalanSaved, setPodSuratJalanSaved] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -208,30 +205,6 @@ function UpdateTrackingForm() {
     podEditDeadlineMs !== null ? Math.max(0, Math.ceil((podEditDeadlineMs - nowMs) / (24 * 60 * 60 * 1000))) : 0;
   const deliveredAtLabel = deliveredEvent ? formatTanggalJam(deliveredEvent.tanggal, deliveredEvent.jam) : null;
 
-  function handlePodPhotoChange(slot: "barang" | "suratJalan") {
-    const setError = slot === "barang" ? setPodBarangError : setPodSuratJalanError;
-    const setSaved = slot === "barang" ? setPodBarangSaved : setPodSuratJalanSaved;
-    return (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const sizeError = checkPhotoSize(file);
-      if (sizeError) {
-        setError(sizeError);
-        return;
-      }
-      setError(null);
-      setSaved(false);
-      compressImage(file)
-        .then(async (dataUrl) => {
-          await updatePodPhoto(shipment!.awb, slot, dataUrl);
-          const refreshed = await getByAwb(shipment!.awb);
-          if (refreshed) setShipment(refreshed);
-          setSaved(true);
-          setTimeout(() => setSaved(false), 2500);
-        })
-        .catch(() => setError("Gagal memproses foto. Coba foto lain."));
-    };
-  }
   const truckOptions = trucksWithDriver.map((t) => ({
     value: t.id,
     label: `${t.nomorUnit} - ${t.jenis}`,
@@ -737,59 +710,17 @@ function UpdateTrackingForm() {
                 </p>
               )}
 
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                <div>
-                  <p className="mb-2 text-xs font-semibold text-slate-600">Foto Barang Diterima</p>
-                  <div className="flex flex-wrap items-center gap-4">
-                    {shipment.pod.fotoBarang ? (
-                      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200">
-                        <img
-                          src={shipment.pod.fotoBarang}
-                          alt="Foto barang diterima"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-300 text-center text-[10px] text-slate-400">
-                        Belum ada foto
-                      </div>
-                    )}
-                    {canEditPodPhoto && <PhotoPickerBox onChange={handlePodPhotoChange("barang")} />}
-                  </div>
-                  {podBarangError && <p className="mt-3 text-xs font-medium text-red-600">{podBarangError}</p>}
-                  {podBarangSaved && (
-                    <div className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-700">
-                      <CheckCircle2 size={16} /> Foto berhasil diperbarui.
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <p className="mb-2 text-xs font-semibold text-slate-600">Foto Surat Jalan</p>
-                  <div className="flex flex-wrap items-center gap-4">
-                    {shipment.pod.fotoSuratJalan ? (
-                      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200">
-                        <img
-                          src={shipment.pod.fotoSuratJalan}
-                          alt="Foto surat jalan"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-300 text-center text-[10px] text-slate-400">
-                        Belum ada foto
-                      </div>
-                    )}
-                    {canEditPodPhoto && <PhotoPickerBox onChange={handlePodPhotoChange("suratJalan")} />}
-                  </div>
-                  {podSuratJalanError && <p className="mt-3 text-xs font-medium text-red-600">{podSuratJalanError}</p>}
-                  {podSuratJalanSaved && (
-                    <div className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-700">
-                      <CheckCircle2 size={16} /> Foto berhasil diperbarui.
-                    </div>
-                  )}
-                </div>
-              </div>
+              <PodPhotoEditor
+                barang={shipment.pod.fotoBarangSlots}
+                suratJalan={shipment.pod.fotoSuratJalanSlots}
+                canEdit={canEditPodPhoto}
+                hideCamera={isSuperadmin || profile?.role === "Admin"}
+                onSave={async (photos) => {
+                  await savePodPhotos(shipment.awb, photos);
+                  const refreshed = await getByAwb(shipment.awb);
+                  if (refreshed) setShipment(refreshed);
+                }}
+              />
             </div>
           )}
         </>

@@ -72,6 +72,9 @@ export interface ProofOfDelivery {
   lokasi: string;
   fotoBarang?: string;
   fotoSuratJalan: string;
+  /** Foto Bukti Serah Terima: 3 positions (Foto 1..3), null = empty. Admin detail only. */
+  fotoBarangSlots?: ({ id: string; url: string } | null)[];
+  fotoSuratJalanSlots?: ({ id: string; url: string } | null)[];
   namaPenerima: string;
   catatan?: string;
 }

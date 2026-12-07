@@ -7,7 +7,9 @@ import { ImageLightbox, PhotoThumb } from "./ImageLightbox";
 
 export function ProofOfDeliveryCard({ pod, publicView = false }: { pod: ProofOfDelivery; publicView?: boolean }) {
   const { t, language } = useLanguage();
-  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const photos = (pod.fotoBarangSlots ?? []).filter((p): p is { id: string; url: string } => !!p).map((p) => p.url);
+  if (photos.length === 0 && pod.fotoBarang) photos.push(pod.fotoBarang);
 
   return (
     <div className="overflow-hidden rounded-xl border border-emerald-200 bg-emerald-50">
@@ -45,23 +47,22 @@ export function ProofOfDeliveryCard({ pod, publicView = false }: { pod: ProofOfD
           <p className="mt-3 rounded-lg bg-white p-3 text-sm text-slate-600">{pod.catatan}</p>
         )}
 
-        {!publicView && pod.fotoBarang && (
+        {!publicView && photos.length > 0 && (
           <div className="mt-4">
             <p className="mb-1.5 text-xs text-slate-500">{t.pod.itemPhoto}</p>
-            <PhotoThumb
-              src={pod.fotoBarang}
-              alt={t.pod.itemPhoto}
-              className="h-28 w-28"
-              onClick={() => setLightboxOpen(true)}
-            />
+            <div className="flex flex-wrap gap-2">
+              {photos.map((src, i) => (
+                <PhotoThumb key={src} src={src} alt={`${t.pod.itemPhoto} ${i + 1}`} className="h-28 w-28" onClick={() => setLightboxSrc(src)} />
+              ))}
+            </div>
           </div>
         )}
       </div>
 
       <ImageLightbox
-        src={lightboxOpen ? (pod.fotoBarang ?? null) : null}
+        src={lightboxSrc}
         caption={t.pod.itemPhoto}
-        onClose={() => setLightboxOpen(false)}
+        onClose={() => setLightboxSrc(null)}
       />
     </div>
   );

@@ -4,6 +4,8 @@ export interface FileRef {
   id: string;
   entity_type: string;
   entity_id: string;
+  /** POD photos only: position 1..3 (null for other files / legacy rows). */
+  slot?: number | null;
 }
 
 /** Resolves a list of file metadata refs (as returned alongside a shipment
@@ -14,6 +16,7 @@ export interface ResolvedFile {
   id: string;
   key: string;
   url: string;
+  slot?: number | null;
 }
 
 /** Like resolveFileUrls but keeps each file's id (needed to delete a single photo). Unresolvable files are skipped. */
@@ -23,7 +26,7 @@ export async function resolveFileEntries(files: FileRef[], isPublic = false): Pr
       try {
         const path = isPublic ? `/api/public/files/${f.id}` : `/api/files/${f.id}`;
         const { url } = await api.get<{ url: string }>(path, { auth: !isPublic });
-        return { id: f.id, key: `${f.entity_type}:${f.entity_id}`, url };
+        return { id: f.id, key: `${f.entity_type}:${f.entity_id}`, url, slot: f.slot ?? null };
       } catch {
         return null;
       }
@@ -40,4 +43,23 @@ export async function resolveFileUrls(files: FileRef[], isPublic = false): Promi
     map.set(r.key, arr);
   }
   return map;
+}
+
+/** A saved Foto Bukti Serah Terima photo (id is needed to keep / remove it on save). */
+export interface PodPhoto {
+  id: string;
+  url: string;
+}
+
+/** 3 positions (Foto 1..3) from the resolved files of one POD group (newest-first, as the API returns them).
+ * Files with slot 1..3 sit at their position; when none has a slot (legacy / fresh hand-over upload), the newest is Foto 1. */
+export function podPhotoSlots(entries: { id: string; url: string; slot?: number | null }[]): (PodPhoto | null)[] {
+  const out: (PodPhoto | null)[] = [null, null, null];
+  const slotted = entries.filter((e) => e.slot && e.slot >= 1 && e.slot <= 3);
+  if (slotted.length === 0) {
+    if (entries[0]) out[0] = { id: entries[0].id, url: entries[0].url };
+    return out;
+  }
+  for (const e of slotted) out[(e.slot as number) - 1] = { id: e.id, url: e.url };
+  return out;
 }

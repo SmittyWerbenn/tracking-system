@@ -10,7 +10,7 @@ import type {
   UpdateShipmentInfoData,
 } from "../types";
 import { api, ApiError, uploadFile } from "../utils/apiClient";
-import { resolveFileEntries, type FileRef } from "../utils/resolveFiles";
+import { resolveFileEntries, podPhotoSlots, type FileRef } from "../utils/resolveFiles";
 import { sendAdminDeliveryEmail } from "../utils/sendEmail";
 import { adminResiUrl } from "../utils/urls";
 import { useAuth } from "./AuthContext";
@@ -318,6 +318,8 @@ interface ShipmentContextValue {
   /** Client only: asks GMS to restore a cancelled order (does not change the order). */
   requestRecovery: (awb: string, alasan?: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   updatePodPhoto: (awb: string, slot: "barang" | "suratJalan", fotoDataUrl: string | undefined) => Promise<void>;
+  /** Foto Bukti Serah Terima: saves both groups (3 positions each). Item = existing file id, new data URL, or null (empty / removed). */
+  savePodPhotos: (awb: string, photos: { barang: PodPhotoDraft[]; suratJalan: PodPhotoDraft[] }) => Promise<void>;
   fetchPendingClaims: () => Promise<PendingClaim[]>;
   /** `seen` = the driver/unit the admin was looking at; the API refuses if either changed since. */
   confirmClaim: (awb: string, seen?: ClaimSeen) => Promise<{ ok: true } | { ok: false; error: string }>;
@@ -326,6 +328,9 @@ interface ShipmentContextValue {
   /** Forward/assign (mitraId) or unassign (null) a shipment to a Mitra. */
   assignMitra: (awb: string, mitraId: string | null) => Promise<{ ok: true } | { ok: false; error: string }>;
 }
+
+/** One position of Foto Bukti Serah Terima while editing: an existing file (id), a newly picked photo (dataUrl) or empty. */
+export type PodPhotoDraft = { id?: string; dataUrl?: string } | null;
 
 const ShipmentContext = createContext<ShipmentContextValue | null>(null);
 
@@ -380,6 +385,8 @@ export function ShipmentProvider({ children }: { children: ReactNode }) {
       const fotoSuratJalanUrls = urlMap.get(`shipment_surat_jalan:${res.shipment.awb}`) ?? [];
       const podBarangUrls = urlMap.get(`pod_barang:${res.shipment.awb}`) ?? [];
       const podSuratJalanUrls = urlMap.get(`pod_surat_jalan:${res.shipment.awb}`) ?? [];
+      const podBarangSlots = podPhotoSlots(entries.filter((r) => r.key === `pod_barang:${res.shipment.awb}`));
+      const podSuratJalanSlots = podPhotoSlots(entries.filter((r) => r.key === `pod_surat_jalan:${res.shipment.awb}`));
 
       const timeline = res.timeline.map((row) =>
         toTimelineEvent(
@@ -402,8 +409,10 @@ export function ShipmentProvider({ children }: { children: ReactNode }) {
               lokasi: res.pod.lokasi,
               namaPenerima: res.pod.nama_penerima,
               catatan: res.pod.catatan ?? undefined,
-              fotoBarang: podBarangUrls[0],
-              fotoSuratJalan: podSuratJalanUrls[0] ?? "",
+              fotoBarang: podBarangSlots[0]?.url ?? podBarangUrls[0],
+              fotoSuratJalan: podSuratJalanSlots[0]?.url ?? podSuratJalanUrls[0] ?? "",
+              fotoBarangSlots: podBarangSlots,
+              fotoSuratJalanSlots: podSuratJalanSlots,
             }
           : undefined,
       };
@@ -646,6 +655,21 @@ export function ShipmentProvider({ children }: { children: ReactNode }) {
     await api.patch(`/api/shipments/${encodeURIComponent(awb)}/pod-photo`, { fotoFileId: uploaded.id, slot });
   }
 
+  async function savePodPhotos(awb: string, photos: { barang: PodPhotoDraft[]; suratJalan: PodPhotoDraft[] }) {
+    const resolve = async (list: PodPhotoDraft[], entityType: "pod_barang" | "pod_surat_jalan") =>
+      Promise.all(
+        list.map(async (d) => {
+          if (!d) return null;
+          if (d.id) return d.id;
+          if (d.dataUrl) return (await uploadFile(d.dataUrl, entityType, awb)).id;
+          return null;
+        }),
+      );
+    const barang = await resolve(photos.barang, "pod_barang");
+    const suratJalan = await resolve(photos.suratJalan, "pod_surat_jalan");
+    await api.patch(`/api/shipments/${encodeURIComponent(awb)}/pod-photos`, { barang, suratJalan });
+  }
+
   async function fetchPendingClaims(): Promise<PendingClaim[]> {
     const res = await api.get<{ items: PendingClaim[] }>("/api/shipments/claims/pending");
     return res.items;
@@ -709,6 +733,7 @@ export function ShipmentProvider({ children }: { children: ReactNode }) {
         updateShipmentAlamat,
         requestRecovery,
         updatePodPhoto,
+        savePodPhotos,
         fetchPendingClaims,
         confirmClaim,
         rejectClaim,

@@ -52,9 +52,11 @@ const NON_MITRA_ROLES: UserRole[] = ["Superadmin", "Admin", "Driver", "Viewer", 
 // Superadmin + Admin (GMS-Admin) - the existing gate for these items, kept
 // identical after the menu regroup (moved menus never gain access).
 const ADMIN_ONLY_ROLES: UserRole[] = ["Superadmin", "Admin"];
-// Menu Rate Publish & Master Layanan: Superadmin, Admin, Viewer, Client
-// (view-only for the last two) - unchanged from before the regroup.
-const PUBLISHED_VIEW_ROLES: UserRole[] = ["Superadmin", "Admin", "Viewer", "Client"];
+// Menu Rate Publish & Master Layanan: Superadmin, Admin, Client
+// (view-only for Client) - unchanged from before the regroup.
+const PUBLISHED_VIEW_ROLES: UserRole[] = ["Superadmin", "Admin", "Client"];
+// Master Armada & Kota: semua role kecuali Mitra dan Viewer (menu Master Data disembunyikan untuk Viewer).
+const MASTER_DATA_ROLES: UserRole[] = ["Superadmin", "Admin", "Driver", "Client"];
 
 /**
  * Portal Admin navigation. Ordered exactly as the agreed structure:
@@ -87,8 +89,8 @@ function getNavGroups(role: UserRole): { title: string; items: NavItem[] }[] {
     {
       title: "Master Data",
       items: [
-        { to: adminPath("/armada"), label: "Master Armada", icon: Truck, end: false, roles: NON_MITRA_ROLES },
-        { to: adminPath("/kota"), label: "Kota & Titik Transit", icon: MapPinned, end: true, roles: NON_MITRA_ROLES },
+        { to: adminPath("/armada"), label: "Master Armada", icon: Truck, end: false, roles: MASTER_DATA_ROLES },
+        { to: adminPath("/kota"), label: "Kota & Titik Transit", icon: MapPinned, end: true, roles: MASTER_DATA_ROLES },
         { to: adminPath("/rate-publish"), label: "Rate Publish", icon: Tags, end: true, roles: PUBLISHED_VIEW_ROLES },
         { to: adminPath("/layanan"), label: "Master Layanan", icon: Layers, end: true, roles: PUBLISHED_VIEW_ROLES },
       ],

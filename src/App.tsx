@@ -154,7 +154,7 @@ export default function App() {
               <Route path={adminPath("/update-tracking/:awb")} element={<RequireTrackingUpdater><UpdateTracking /></RequireTrackingUpdater>} />
               <Route path={adminPath("/armada")} element={<RequireNotMitra><FleetList /></RequireNotMitra>} />
               <Route path={adminPath("/armada/:id")} element={<RequireNotMitra><TruckHistory /></RequireNotMitra>} />
-              <Route path={adminPath("/kota")} element={<RequireAuth><LocationList /></RequireAuth>} />
+              <Route path={adminPath("/kota")} element={<RequireNotMitra><LocationList /></RequireNotMitra>} />
               <Route path={adminPath("/customer")} element={<RequireAdmin><CustomerList /></RequireAdmin>} />
               <Route path={adminPath("/mitra")} element={<RequireAdmin><MitraList /></RequireAdmin>} />
               <Route path={adminPath("/layanan")} element={<RequireLayananView><LayananList /></RequireLayananView>} />

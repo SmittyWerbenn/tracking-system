@@ -53,8 +53,7 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** For pages a Mitra account must not open (Master Armada): everyone else who is logged in qualifies;
- * a Mitra is bounced to the Dashboard. The API refuses the same data to Mitra as well. */
+/** Master Armada: Mitra dan Viewer dialihkan ke Dashboard; role lain yang login boleh. */
 export function RequireNotMitra({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading, profile } = useAuth();
   const location = useLocation();
@@ -65,7 +64,7 @@ export function RequireNotMitra({ children }: { children: ReactNode }) {
   }
   const redirect = driverRedirect(profile);
   if (redirect) return redirect;
-  if (profile?.role === "Mitra") return <Navigate to={adminPath("/")} replace />;
+  if (profile?.role === "Mitra" || profile?.role === "Viewer") return <Navigate to={adminPath("/")} replace />;
 
   return <>{children}</>;
 }
@@ -164,7 +163,6 @@ export function RequireRatePublish({ children }: { children: ReactNode }) {
   if (
     profile?.role !== "Superadmin" &&
     profile?.role !== "Admin" &&
-    profile?.role !== "Viewer" &&
     profile?.role !== "Client"
   ) {
     return <Navigate to={adminPath("/")} replace />;
@@ -190,7 +188,6 @@ export function RequireLayananView({ children }: { children: ReactNode }) {
   if (
     profile?.role !== "Superadmin" &&
     profile?.role !== "Admin" &&
-    profile?.role !== "Viewer" &&
     profile?.role !== "Client"
   ) {
     return <Navigate to={adminPath("/")} replace />;

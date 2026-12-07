@@ -642,7 +642,7 @@ export default function ShipmentDetail() {
                 </p>
               </div>
               <div className="min-w-0 break-words">
-                <p className="text-xs text-slate-400">Jam Pickup</p>
+                <p className="text-xs text-slate-400">Waktu Pickup</p>
                 <p className="font-medium text-slate-700">{pickupJam ? `${pickupJam} WIB` : "-"}</p>
               </div>
               {/* Status notifikasi email = info internal sistem: tampil di layar, tidak ikut tercetak / PDF. */}

@@ -251,7 +251,7 @@ export default function ShipmentDetail() {
       </button>
 
       <div id="awb-print-area" className="awb-print-area">
-      <div className="flex flex-wrap items-start justify-between gap-4 print:block">
+      <div className="flex flex-wrap items-start justify-between gap-4 print:flex-nowrap print:gap-3">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
             Detail Resi / AWB
@@ -291,6 +291,11 @@ export default function ShipmentDetail() {
           <CancelOrderActions shipment={shipment} onDone={reload} variant="full" />
           <ForceDeleteShipmentButton shipment={shipment} onDeleted={() => navigate(adminPath("/pengiriman"), { replace: true })} />
         </div>
+        {/* Cetak / PDF: QR tracking kecil di pojok kanan atas (di layar QR ada di kolom kanan). */}
+        <div className="hidden shrink-0 flex-col items-center gap-0.5 print:flex">
+          <QRCode data={trackingUrl} size={78} className="print:p-1" />
+          <p className="text-[8px] leading-tight text-slate-400">Scan untuk tracking</p>
+        </div>
       </div>
       {/* Banner DO Balik: hanya Admin & Superadmin GMS. */}
       {(profile?.role === "Superadmin" || profile?.role === "Admin") && (
@@ -299,8 +304,8 @@ export default function ShipmentDetail() {
       {profile?.role !== "Mitra" && <HoldInfo shipment={shipment} />}
       {profile?.role !== "Mitra" && <CancellationInfo shipment={shipment} />}
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3 print:mt-4 print:grid-cols-3 print:gap-4">
-        <div className="space-y-6 lg:col-span-2 print:col-span-2 print:space-y-4">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3 print:mt-2 print:grid-cols-1 print:gap-2">
+        <div className="space-y-6 lg:col-span-2 print:col-span-1 print:space-y-2">
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 print:shadow-none">
             {canEditAlamat && (
               <div className="mb-4 flex justify-end no-print print:hidden">
@@ -336,7 +341,7 @@ export default function ShipmentDetail() {
               </div>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3 lg:grid-cols-4 print:grid-cols-3">
+            <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3 lg:grid-cols-4 print:grid-cols-6 print:gap-x-3 print:gap-y-1.5">
               {shipment.reference && (
                 <div className="min-w-0 break-words">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Referensi</p>
@@ -380,7 +385,7 @@ export default function ShipmentDetail() {
                   {shipment.asuransi ? "Ya" : "Tidak"}
                 </p>
               </div>
-              <div className="min-w-0 break-words">
+              <div className="min-w-0 break-words print:col-span-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">DO Balik</p>
                 <p className="text-sm font-medium text-slate-800">
                   {shipment.requiresDoBalik ? (
@@ -712,7 +717,7 @@ export default function ShipmentDetail() {
               </a>
             </div>
           )}
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center shadow-sm print:shadow-none">
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center shadow-sm print:hidden">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
               QR Tracking
             </p>

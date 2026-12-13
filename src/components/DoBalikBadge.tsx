@@ -10,7 +10,7 @@ export function DoBalikBadge({ shipment, className = "" }: { shipment: DoBalikIn
   return (
     <span
       title={returned ? "DO Balik sudah diterima kembali" : "Wajib DO Balik: dokumen Surat Jalan / DO asli harus dikembalikan"}
-      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-wide ${
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-wide ${
         returned ? "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300" : "bg-orange-500 text-white ring-1 ring-orange-600"
       } ${className}`}
     >

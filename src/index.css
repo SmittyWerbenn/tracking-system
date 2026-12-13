@@ -146,8 +146,25 @@ body {
   .awb-print-area .p-5,
   .awb-print-area .p-4,
   .awb-print-area .sm\:p-6 {
-    padding: 0.75rem !important;
+    padding: 0.6rem 0.75rem !important;
   }
+  /* Compact resi: small print type and tight gaps so a normal AWB takes about half an A4 page.
+   * Nothing is clipped - a long Deskripsi Barang simply makes the card taller. */
+  .awb-print-area .text-2xl { font-size: 17px !important; line-height: 1.2 !important; }
+  .awb-print-area .text-base { font-size: 11px !important; line-height: 1.3 !important; }
+  .awb-print-area .text-sm { font-size: 10.5px !important; line-height: 1.35 !important; }
+  .awb-print-area .text-xs,
+  .awb-print-area .text-\[11px\] { font-size: 8.5px !important; line-height: 1.3 !important; }
+  .awb-print-area .mt-6,
+  .awb-print-area .mt-5 { margin-top: 0.45rem !important; }
+  .awb-print-area .mt-2,
+  .awb-print-area .mt-3 { margin-top: 0.2rem !important; }
+  .awb-print-area .mb-2 { margin-bottom: 0.15rem !important; }
+  .awb-print-area .pt-5 { padding-top: 0.45rem !important; }
+  .awb-print-area .gap-6 { gap: 0.75rem !important; }
+  .awb-print-area .gap-4 { gap: 0.35rem 0.75rem !important; }
+  .awb-print-area .px-4.py-1\.5 { padding: 0.15rem 0.6rem !important; }
+  .awb-print-area svg.lucide { width: 10px; height: 10px; }
 
   * {
     -webkit-print-color-adjust: exact !important;

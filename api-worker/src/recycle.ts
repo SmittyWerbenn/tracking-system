@@ -183,7 +183,7 @@ const user: EntityDef = {
     if (row.snapshot.role === "Superadmin") {
       const others = await count(
         env,
-        `SELECT COUNT(*) AS c FROM users WHERE role = 'Superadmin' AND aktif = 1 AND deleted_at IS NULL AND id != ?`,
+        `SELECT COUNT(*) AS c FROM users WHERE role = 'Superadmin' AND aktif = 1 AND deleted_at IS NULL AND hidden = 0 AND id != ?`,
         row.id,
       );
       if (others === 0) return "Superadmin terakhir tidak dapat dihapus.";

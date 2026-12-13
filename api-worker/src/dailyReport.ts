@@ -241,6 +241,7 @@ async function fetchRecipients(env: Env): Promise<ReportRecipient[]> {
      WHERE role IN ('Superadmin', 'Admin')
        AND aktif = 1
        AND deleted_at IS NULL
+       AND hidden = 0
        AND email IS NOT NULL AND email != ''`,
   ).all<{ email: string; nama: string }>();
   // De-duplicate by email (case-insensitive) and validate format.

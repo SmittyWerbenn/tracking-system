@@ -34,7 +34,7 @@ export function registerUserRoutes(router: Router) {
   // selesai/terkirim" email.
   router.get("/api/admin-emails", async (ctx: Ctx) => {
     requireAuth(ctx);
-    const rows = await ctx.env.DB.prepare(`SELECT nama, email FROM users WHERE role = 'Admin' AND aktif = 1 AND deleted_at IS NULL`).all();
+    const rows = await ctx.env.DB.prepare(`SELECT nama, email FROM users WHERE role = 'Admin' AND aktif = 1 AND deleted_at IS NULL AND hidden = 0`).all();
     return ok({ items: rows.results });
   });
 
@@ -54,7 +54,7 @@ export function registerUserRoutes(router: Router) {
     const { page, limit, offset } = parsePagination(url);
     const q = url.searchParams;
 
-    const where: string[] = ["u.deleted_at IS NULL"];
+    const where: string[] = ["u.deleted_at IS NULL", "u.hidden = 0"];
     const params: unknown[] = [];
     const like = (value: string) => `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 

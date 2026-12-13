@@ -280,14 +280,14 @@ export default function ShipmentDetail() {
           <button
             onClick={() => printResi("internal")}
             title="Resi lengkap untuk internal GMS"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100"
           >
             <Download size={15} /> Resi Internal
           </button>
           <button
             onClick={() => printResi("external")}
             title="Resi tanpa ETA, telepon & alamat pengirim (kota pengirim tetap tampil)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100"
           >
             <Download size={15} /> Resi External
           </button>

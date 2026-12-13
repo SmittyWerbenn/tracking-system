@@ -5,6 +5,7 @@ import { requirePermission, requireAuth } from "../authMiddleware";
 import { newId } from "../crypto";
 import { putObject, presignGet, validateUpload, deleteObject } from "../storage";
 import { writeAuditLog } from "../audit";
+import { isLtlLayanan } from "../ltl";
 
 const ALLOWED_ENTITY_TYPES = new Set([
   "user_avatar",
@@ -90,6 +91,12 @@ export function registerFileRoutes(router: Router) {
           : ship.customer_id === actor.customerId
         : false;
       if (!allowed) throw Errors.forbidden("Anda tidak punya akses ke file ini.");
+    }
+
+    // LTL is never shown to Driver accounts - its photos neither.
+    if (actor.role === "Driver" && row.entity_id && row.uploaded_by !== actor.id) {
+      const ship = await ctx.env.DB.prepare(`SELECT layanan FROM shipments WHERE awb = ?`).bind(row.entity_id).first<{ layanan: string | null }>();
+      if (ship && isLtlLayanan(ship.layanan)) throw Errors.forbidden("Anda tidak punya akses ke file ini.");
     }
 
     const url = await presignGet(ctx.env, row.object_key);

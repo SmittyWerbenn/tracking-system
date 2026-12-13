@@ -86,6 +86,11 @@ export function isLtlLayanan(layanan: string | null | undefined): boolean {
   return /^ltl(\s|$)/i.test((layanan ?? "").trim());
 }
 
+/** SQL twin of isLtlLayanan (true when the row is NOT LTL), for filtering in queries. */
+export function notLtlSql(column = "layanan"): string {
+  return `NOT (UPPER(TRIM(COALESCE(${column}, ''))) = 'LTL' OR UPPER(TRIM(COALESCE(${column}, ''))) LIKE 'LTL %')`;
+}
+
 /** Current code for a stored `ltl_stage` (old 25-stage codes included); undefined when it is not an LTL status. */
 export function normalizeLtlStage(code: string | null | undefined): LtlStageCode | undefined {
   if (!code) return undefined;

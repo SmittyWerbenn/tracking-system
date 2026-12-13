@@ -9,7 +9,6 @@ import {
   Navigation,
   Package,
   Pencil,
-  Printer,
   Truck,
   User,
   XCircle,
@@ -18,7 +17,8 @@ import { effectiveSlaDays } from "../../utils/sla";
 import { DoBalikBadge } from "../../components/DoBalikBadge";
 import { DoBalikPanel } from "../../components/DoBalikPanel";
 import { ForceDeleteShipmentButton } from "../../components/ForceDeleteShipmentButton";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AdminLayout } from "../../components/layout/AdminLayout";
 import { QRCode } from "../../components/QRCode";
@@ -105,17 +105,28 @@ export default function ShipmentDetail() {
   // The print / "Save as PDF" dialog suggests document.title as the file name:
   // "{AWB} - {Nama Penerima} _ Gms Logistics" while printing (Cetak Resi,
   // Download Resi and Ctrl+P alike), the normal tab title again afterwards.
+  // Resi External (for parties outside GMS) hides ETA / Estimasi Tiba and the
+  // sender's phone, email and address - only the sender's name and city remain.
+  // Ctrl+P prints the Internal version; the External button switches the page
+  // to external mode just for that print, then back after printing.
+  const [resiType, setResiType] = useState<"internal" | "external">("internal");
+  const resiTypeRef = useRef<"internal" | "external">("internal");
   const printTitle = shipment ? resiFilename(shipment.awb, shipment.penerima.nama) : null;
   useEffect(() => {
     if (!printTitle) return;
     let previousTitle: string | null = null;
     const before = () => {
-      if (previousTitle === null) previousTitle = document.title === printTitle ? null : document.title;
-      document.title = printTitle;
+      const title = `${printTitle} (${resiTypeRef.current === "external" ? "External" : "Internal"})`;
+      if (previousTitle === null) previousTitle = document.title === title ? null : document.title;
+      document.title = title;
     };
     const after = () => {
       if (previousTitle !== null) document.title = previousTitle;
       previousTitle = null;
+      if (resiTypeRef.current !== "internal") {
+        resiTypeRef.current = "internal";
+        setResiType("internal");
+      }
     };
     window.addEventListener("beforeprint", before);
     window.addEventListener("afterprint", after);
@@ -237,9 +248,12 @@ export default function ShipmentDetail() {
   const isHold = shipment.status === "Hold";
 
   // The file name comes from document.title, set by the beforeprint effect above.
-  function printResi() {
+  function printResi(type: "internal" | "external") {
+    resiTypeRef.current = type;
+    flushSync(() => setResiType(type));
     window.print();
   }
+  const isExternal = resiType === "external";
 
   return (
     <AdminLayout>
@@ -264,16 +278,18 @@ export default function ShipmentDetail() {
         <div className="flex flex-wrap gap-2 no-print">
           <RefreshButton onClick={handleRefresh} refreshing={refreshing} />
           <button
-            onClick={printResi}
+            onClick={() => printResi("internal")}
+            title="Resi lengkap untuk internal GMS"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            <Printer size={15} /> Cetak Resi
+            <Download size={15} /> Resi Internal
           </button>
           <button
-            onClick={printResi}
+            onClick={() => printResi("external")}
+            title="Resi tanpa ETA, telepon & alamat pengirim (kota pengirim tetap tampil)"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            <Download size={15} /> Download Resi
+            <Download size={15} /> Resi External
           </button>
           <Link
             to={adminPath(`/resi/${shipment.awb}/email`)}
@@ -324,9 +340,11 @@ export default function ShipmentDetail() {
                   <User size={13} /> Pengirim
                 </p>
                 <p className="text-sm font-medium text-slate-900 break-words">{shipment.pengirim.nama}</p>
-                <p className="text-sm text-slate-500 break-words">{shipment.pengirim.telepon}</p>
-                <p className="text-sm text-slate-500 break-words">{shipment.pengirim.email}</p>
-                <p className="mt-2 text-sm text-slate-600 break-words whitespace-pre-line">{shipment.alamatAsal}</p>
+                <div className={isExternal ? "print:hidden" : undefined}>
+                  <p className="text-sm text-slate-500 break-words">{shipment.pengirim.telepon}</p>
+                  <p className="text-sm text-slate-500 break-words">{shipment.pengirim.email}</p>
+                  <p className="mt-2 text-sm text-slate-600 break-words whitespace-pre-line">{shipment.alamatAsal}</p>
+                </div>
                 <p className="text-sm font-medium text-slate-700 break-words whitespace-pre-line">{shipment.kotaAsal}</p>
               </div>
               <div className="min-w-0">
@@ -368,12 +386,12 @@ export default function ShipmentDetail() {
                 <p className="text-sm font-medium text-slate-800">{shipment.jumlahKoli} Koli</p>
               </div>
               {shipment.slaValue != null && (
-                <div className="min-w-0 break-words">
+                <div className={`min-w-0 break-words ${isExternal ? "print:hidden" : ""}`}>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">ETA</p>
                   <p className="text-sm font-medium text-slate-800">{effectiveSlaDays(shipment.slaValue, shipment)} Hari Kerja</p>
                 </div>
               )}
-              <div className="min-w-0 break-words">
+              <div className={`min-w-0 break-words ${isExternal ? "print:hidden" : ""}`}>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Estimasi Tiba</p>
                 <p className="text-sm font-medium text-slate-800">
                   {shipment.estimasiTiba ? formatTanggalPanjang(shipment.estimasiTiba) : "Menunggu Pickup"}

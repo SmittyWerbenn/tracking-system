@@ -466,7 +466,7 @@ export default function ShipmentDetail() {
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Koli Diasuransi</p>
                     <p className="text-sm font-medium text-slate-800">{shipment.koliAsuransi ? String(shipment.koliAsuransi).replace(/,(?!\s)/g, ", ") : "-"}</p>
                   </div>
-                  <div className="min-w-0 break-words">
+                  <div className={`min-w-0 break-words ${isExternal ? "print:hidden" : ""}`}>
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Nilai Asuransi</p>
                     <p className="text-sm font-medium text-slate-800">
                       Rp{shipment.nilaiAsuransi?.toLocaleString("id-ID") ?? "-"}

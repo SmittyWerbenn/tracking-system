@@ -109,14 +109,17 @@ export default function ShipmentDetail() {
   // sender's phone, email and address - only the sender's name and city remain.
   // Ctrl+P prints the Internal version; the External button switches the page
   // to external mode just for that print, then back after printing.
-  const [resiType, setResiType] = useState<"internal" | "external">("internal");
-  const resiTypeRef = useRef<"internal" | "external">("internal");
+  // POD downloads (status Selesai / Terkirim): "POD Photo" = Resi External +
+  // foto barang serah terima, "Photo & Signature" = Resi External + foto surat
+  // jalan (bertanda tangan); the photos print on their own page after the resi.
+  const [resiType, setResiType] = useState<PrintMode>("internal");
+  const resiTypeRef = useRef<PrintMode>("internal");
   const printTitle = shipment ? resiFilename(shipment.awb, shipment.penerima.nama) : null;
   useEffect(() => {
     if (!printTitle) return;
     let previousTitle: string | null = null;
     const before = () => {
-      const title = `${printTitle} (${resiTypeRef.current === "external" ? "External" : "Internal"})`;
+      const title = `${printTitle} (${PRINT_MODE_LABEL[resiTypeRef.current]})`;
       if (previousTitle === null) previousTitle = document.title === title ? null : document.title;
       document.title = title;
     };
@@ -248,12 +251,24 @@ export default function ShipmentDetail() {
   const isHold = shipment.status === "Hold";
 
   // The file name comes from document.title, set by the beforeprint effect above.
-  function printResi(type: "internal" | "external") {
+  async function printResi(type: PrintMode) {
     resiTypeRef.current = type;
     flushSync(() => setResiType(type));
+    // POD photos must be fully loaded, or the print shows empty boxes.
+    if (type === "pod-barang" || type === "pod-surat-jalan") {
+      const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(`[data-pod-print="${type}"] img`));
+      await Promise.all(imgs.map((img) => (img.complete ? Promise.resolve() : img.decode().catch(() => {}))));
+    }
     window.print();
   }
-  const isExternal = resiType === "external";
+  const isExternal = resiType !== "internal";
+  const podSlotUrls = (slots: ({ url: string } | null)[] | undefined, fallback?: string) => {
+    const urls = (slots ?? []).filter((x): x is { url: string } => !!x?.url).map((x) => x.url);
+    return urls.length ? urls : fallback ? [fallback] : [];
+  };
+  const isTerkirim = shipment.status === "Selesai / Terkirim";
+  const podBarangUrls = isTerkirim ? podSlotUrls(shipment.pod?.fotoBarangSlots, shipment.pod?.fotoBarang) : [];
+  const podSuratJalanUrls = isTerkirim ? podSlotUrls(shipment.pod?.fotoSuratJalanSlots, shipment.pod?.fotoSuratJalan) : [];
 
   return (
     <AdminLayout>
@@ -291,6 +306,24 @@ export default function ShipmentDetail() {
           >
             <Download size={15} /> Resi External
           </button>
+          {podBarangUrls.length > 0 && (
+            <button
+              onClick={() => printResi("pod-barang")}
+              title="Resi External + foto barang saat diterima"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-3.5 py-2 text-sm font-medium text-sky-800 hover:bg-sky-100"
+            >
+              <Download size={15} /> POD Photo
+            </button>
+          )}
+          {podSuratJalanUrls.length > 0 && (
+            <button
+              onClick={() => printResi("pod-surat-jalan")}
+              title="Resi External + foto surat jalan bertanda tangan"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3.5 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100"
+            >
+              <Download size={15} /> Photo &amp; Signature
+            </button>
+          )}
           <Link
             to={adminPath(`/resi/${shipment.awb}/email`)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -757,6 +790,11 @@ export default function ShipmentDetail() {
       </div>
       </div>
 
+      {/* POD photo pages: always in the DOM (hidden) so the images are preloaded,
+          printed only for the matching download button. */}
+      <PodPrintPage mode="pod-barang" active={resiType === "pod-barang"} awb={shipment.awb} title="POD Photo - Foto Barang" urls={podBarangUrls} />
+      <PodPrintPage mode="pod-surat-jalan" active={resiType === "pod-surat-jalan"} awb={shipment.awb} title="Photo & Signature - Foto Surat Jalan" urls={podSuratJalanUrls} />
+
       {claimDialog && shipment.claimStatus === "pending" && (
         <ClaimDecisionModal
           mode={claimDialog}
@@ -773,6 +811,35 @@ export default function ShipmentDetail() {
       {orderDateOpen && <OrderDateModal awb={shipment.awb} tanggal={shipment.tanggalDibuat} jam={shipment.jamDibuat} onClose={() => setOrderDateOpen(false)} onSaved={() => reload()} />}
       {editOpen && <EditShipmentModal shipment={shipment} onClose={() => setEditOpen(false)} onSaved={() => reload()} />}
     </AdminLayout>
+  );
+}
+
+type PrintMode = "internal" | "external" | "pod-barang" | "pod-surat-jalan";
+const PRINT_MODE_LABEL: Record<PrintMode, string> = {
+  internal: "Internal",
+  external: "External",
+  "pod-barang": "POD Photo",
+  "pod-surat-jalan": "Photo & Signature",
+};
+
+function PodPrintPage({ mode, active, awb, title, urls }: { mode: PrintMode; active: boolean; awb: string; title: string; urls: string[] }) {
+  if (urls.length === 0) return null;
+  const single = urls.length === 1;
+  return (
+    <div data-pod-print={mode} className={`pod-print-page hidden ${active ? "print:block" : ""}`}>
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p>
+      <p className="mb-3 font-mono text-lg font-bold text-slate-900">{awb}</p>
+      <div className={`grid gap-3 ${single ? "grid-cols-1" : "grid-cols-2"}`}>
+        {urls.map((url, i) => (
+          <img
+            key={url}
+            src={url}
+            alt={`${title} ${i + 1}`}
+            className={`w-full rounded border border-slate-200 object-contain ${single ? "max-h-[230mm]" : "max-h-[120mm]"}`}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 

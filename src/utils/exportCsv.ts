@@ -82,6 +82,7 @@ const COLUMNS = [
   "Penerima",
   "Tujuan",
   "Service",
+  "Min (Kg)",
   "Berat Final (Kg)",
   "Total Koli",
   "Koli Packing Kayu",
@@ -169,6 +170,7 @@ export function exportShipmentsCsv(
     s.penerima.nama,
     s.kotaTujuan,
     s.layanan,
+    "", // Min (Kg): kolom disediakan, angka dikosongkan dulu
     s.beratKg,
     s.jumlahKoli,
     koliListCell(s.woodenPackingColli),

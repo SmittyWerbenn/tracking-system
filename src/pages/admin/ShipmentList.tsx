@@ -240,19 +240,13 @@ export default function ShipmentList() {
   const [exporting, setExporting] = useState(false);
   async function handleExport() {
     if (listMeta.total === 0) return;
-    const slug = clientFilter
-      ? `-${clientFilter === NO_CLIENT ? "tanpa-client" : clientFilter.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`
-      : "";
     setExporting(true);
     try {
       // Ringkas = the file handed to clients: no Keterangan Internal. Detail = internal archive.
       const detail = viewMode === "detail";
       const all = await fetchAllShipments(filterParams);
-      // Prefix filename with Client code when the export covers exactly one client.
-      const ids = new Set(all.map((x) => x.customerId ?? ""));
-      const rawCode = clientFilter && clientFilter !== NO_CLIENT ? clientFilter : ids.size === 1 ? [...ids][0] : "";
-      const code = rawCode.replace(/[^A-Za-z0-9_-]/g, "_");
-      exportShipmentsCsv(all, `${code ? `${code}_` : ""}data-pengiriman${slug}${detail ? "-detail" : ""}-${todayISO()}.csv`, { includeInternalNotes: detail });
+      // File name: "Gms Logistics_data-pengiriman-YYYY-MM-DD.csv" (same for every filter / view).
+      exportShipmentsCsv(all, `Gms Logistics_data-pengiriman-${todayISO()}.csv`, { includeInternalNotes: detail });
     } finally {
       setExporting(false);
     }

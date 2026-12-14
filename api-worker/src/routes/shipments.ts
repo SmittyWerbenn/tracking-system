@@ -17,7 +17,8 @@ import { deleteObjectsQuietly } from "../recycle";
 import { cancelPolicy, creatorRoleOf, pickupEvidenceSql } from "../cancellation";
 import { holdPolicy } from "../hold";
 import { resolveArmada, parseFleetsJson } from "../armada";
-import { isLtlLayanan, notLtlSql, getLtlStage, currentLtlIndex, canLogLtlStage, LTL_STAGES, LTL_STAGE_CODES, LTL_FINAL_INDEX, renderLtlDescription } from "../ltl";
+import { isDriverHiddenLayanan, driverVisibleLayananSql } from "../driverScope";
+import { isLtlLayanan, getLtlStage, currentLtlIndex, canLogLtlStage, LTL_STAGES, LTL_STAGE_CODES, LTL_FINAL_INDEX, renderLtlDescription } from "../ltl";
 
 /** Default timeline description per status, used when a tracking update is submitted without keterangan. */
 const DEFAULT_KETERANGAN: Partial<Record<TimelineEventType, string>> = {
@@ -203,7 +204,7 @@ async function assertPodPhotoAccess(ctx: Ctx, actor: { id: string; role: string;
         .bind(awb)
         .first<{ truck_id: string | null; mitra_id: string | null; layanan: string | null }>();
       if (!sh) throw Errors.notFound("AWB tidak ditemukan.");
-      if (actor.role === "Driver" && isLtlLayanan(sh.layanan)) throw Errors.notFound("AWB tidak ditemukan.");
+      if (actor.role === "Driver" && isDriverHiddenLayanan(sh.layanan)) throw Errors.notFound("AWB tidak ditemukan.");
       if (actor.role === "Mitra") {
         if (sh.mitra_id !== actor.mitraId) throw Errors.forbidden("Pengiriman ini bukan tugas Mitra Anda.");
       } else {
@@ -256,8 +257,8 @@ export function registerShipmentRoutes(router: Router) {
     }
     // Hold orders are not operational yet: Driver/Mitra never receive them (filtered in SQL, before pagination).
     if (actor.role === "Driver" || actor.role === "Mitra") where.push("s.status != 'Hold'");
-    // LTL is never shown to Driver accounts (see routes/driver.ts).
-    if (actor.role === "Driver") where.push(notLtlSql("s.layanan"));
+    // LTL / LCL / Air Express are never shown to Driver accounts (see driverScope.ts).
+    if (actor.role === "Driver") where.push(driverVisibleLayananSql("s.layanan"));
     // Cancelled orders are "data batal order" - a separate bucket, not part
     // of the everyday Data Pengiriman view. They're excluded from the
     // default ("Semua") list for every role, including Superadmin/Admin/
@@ -614,7 +615,7 @@ export function registerShipmentRoutes(router: Router) {
       throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
     }
     if ((actor.role === "Driver" || actor.role === "Mitra") && row.status === "Hold") throw Errors.notFound("AWB tidak ditemukan.");
-    if (actor.role === "Driver" && isLtlLayanan(row.layanan as string | null)) throw Errors.notFound("AWB tidak ditemukan.");
+    if (actor.role === "Driver" && isDriverHiddenLayanan(row.layanan as string | null)) throw Errors.notFound("AWB tidak ditemukan.");
 
     const timeline = await ctx.env.DB.prepare(
       `SELECT e.*, t.nomor_unit as truck_nomor_unit, d.nama as truck_driver_nama,
@@ -661,7 +662,7 @@ export function registerShipmentRoutes(router: Router) {
     )
     .bind(params.awb)
     .first<{ status: string; customer_id: string | null; mitra_id: string | null; layanan: string | null }>();
-    if (row && actor.role === "Driver" && isLtlLayanan(row.layanan)) throw Errors.notFound("AWB tidak ditemukan.");
+    if (row && actor.role === "Driver" && isDriverHiddenLayanan(row.layanan)) throw Errors.notFound("AWB tidak ditemukan.");
     if (!row) throw Errors.notFound("AWB tidak ditemukan.");
     if ((actor.role === "Viewer" || actor.role === "Driver" || actor.role === "Mitra") && row.status === "Dibatalkan") {
     throw Errors.notFound("AWB tidak ditemukan.");
@@ -1051,7 +1052,7 @@ export function registerShipmentRoutes(router: Router) {
     >();
     if (!shipment) throw Errors.notFound("AWB tidak ditemukan.");
     const isLtl = isLtlLayanan(String(shipment.layanan));
-    if (isLtl && actor.role === "Driver") throw Errors.notFound("AWB tidak ditemukan.");
+    if (actor.role === "Driver" && isDriverHiddenLayanan(shipment.layanan as string | null)) throw Errors.notFound("AWB tidak ditemukan.");
     const ltlFlags = { packingKayu: !!shipment.packing_kayu, asuransi: !!shipment.asuransi };
     if (shipment.status === "Dibatalkan") {
       throw Errors.unprocessable("Pengiriman ini sudah Selesai/Terkirim atau Dibatalkan, dan terkunci.");

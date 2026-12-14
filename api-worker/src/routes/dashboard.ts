@@ -2,7 +2,7 @@ import type { Router } from "../router";
 import type { Ctx } from "../types";
 import { ok } from "../http";
 import { requirePermission } from "../authMiddleware";
-import { notLtlSql } from "../ltl";
+import { driverVisibleLayananSql } from "../driverScope";
 
 export function registerDashboardRoutes(router: Router) {
   router.get("/api/dashboard/stats", async (ctx: Ctx) => {
@@ -24,8 +24,8 @@ export function registerDashboardRoutes(router: Router) {
     // counted or listed for Viewer/Driver/Mitra, even in aggregate stats.
     const hideCancelled = actor.role === "Viewer" || actor.role === "Driver" || actor.role === "Mitra";
     const cancelWhere = (hideCancelled ? `AND status != 'Dibatalkan'` : "") + (actor.role === "Driver" || actor.role === "Mitra" ? ` AND status != 'Hold'` : "")
-      // LTL is never shown to Driver accounts (see routes/driver.ts).
-      + (actor.role === "Driver" ? ` AND ${notLtlSql()}` : "");
+      // LTL / LCL / Air Express are never shown to Driver accounts (see driverScope.ts).
+      + (actor.role === "Driver" ? ` AND ${driverVisibleLayananSql()}` : "");
 
     // Average rating: scoped for Client/Viewer/Mitra, global for others.
     const ratingWhere = custScope
@@ -43,7 +43,7 @@ export function registerDashboardRoutes(router: Router) {
         .bind(...custBind())
         .first<{ c: number }>(),
       ctx.env.DB.prepare(
-        `SELECT COUNT(*) as c FROM shipments WHERE deleted_at IS NULL AND status NOT IN ('Selesai / Terkirim', 'Dibatalkan', 'Hold') AND updated_at < ? ${custWhere}${actor.role === "Driver" ? ` AND ${notLtlSql()}` : ""}`,
+        `SELECT COUNT(*) as c FROM shipments WHERE deleted_at IS NULL AND status NOT IN ('Selesai / Terkirim', 'Dibatalkan', 'Hold') AND updated_at < ? ${custWhere}${actor.role === "Driver" ? ` AND ${driverVisibleLayananSql()}` : ""}`,
       )
         .bind(...custBind(stagnantCutoff))
         .first<{ c: number }>(),

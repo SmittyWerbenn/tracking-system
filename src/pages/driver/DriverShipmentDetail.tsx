@@ -13,7 +13,7 @@ import {
   Truck,
   User,
   X,
-  FileText,
+  Type,
 } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -602,7 +602,7 @@ export default function DriverShipmentDetail() {
                               : "border-slate-400 bg-slate-100 text-slate-700 hover:bg-slate-200"
                           }`}
                         >
-                          <FileText size={15} className="mt-0.5 shrink-0 opacity-60" aria-hidden />
+                          <Type size={15} className="mt-0.5 shrink-0 opacity-60" aria-hidden />
                           <span>{reason}</span>
                         </button>
                       ))}

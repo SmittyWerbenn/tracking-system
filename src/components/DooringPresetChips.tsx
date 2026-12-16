@@ -19,7 +19,7 @@ export function DooringPresetChips({ onPick }: { onPick: (keterangan: string) =>
             key={t}
             type="button"
             onClick={() => onPick(t)}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-[15px] font-medium leading-snug text-slate-700 hover:border-blue-400 hover:text-blue-700"
+            className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-left text-[15px] font-medium leading-snug text-slate-700 hover:border-blue-400 hover:bg-slate-200 hover:text-blue-700"
           >
             {t}
           </button>

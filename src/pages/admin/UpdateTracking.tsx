@@ -805,13 +805,13 @@ function UpdateTrackingForm() {
                 <TransitPresetChips shipment={shipment} onPick={(k, l) => { setKeterangan(k); if (lokasiIsSuggestion(lokasi, shipment)) setLokasi(l); }} />
               )}
               {choice.ltlStage !== "DOORING_SCHEDULED" && choiceDefaults(choice, shipment, namaPenerima || shipment.penerima.nama).presets.length > 0 && (
-                <div className="mb-2 flex flex-wrap gap-1.5">
+                <div className="mb-2 flex flex-wrap gap-2">
                   {choiceDefaults(choice, shipment, namaPenerima || shipment.penerima.nama).presets.map((p) => (
                     <button
                       key={p}
                       type="button"
                       onClick={() => setKeterangan(p)}
-                      className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-blue-400 hover:text-blue-700"
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-[15px] font-medium leading-snug text-slate-700 hover:border-blue-400 hover:text-blue-700"
                     >
                       {p}
                     </button>

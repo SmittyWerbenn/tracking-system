@@ -595,7 +595,7 @@ export default function DriverShipmentDetail() {
                           key={reason}
                           type="button"
                           onClick={() => setStatusKeterangan(reason)}
-                          className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
+                          className={`rounded-full border px-3.5 py-2 text-sm font-medium ${
                             statusKeterangan === reason
                               ? "border-red-500 bg-red-50 text-red-700"
                               : "border-slate-300 text-slate-600 hover:bg-slate-50"

@@ -100,7 +100,6 @@ export default function ShipmentDetail() {
   // (phones lay the print out differently than desktops): when the print
   // layout is taller than the printable A4 area, scale it down to fit.
   // Information is never hidden - only shrunk.
-  useEffect(() => fitAwbToOnePage(), []);
 
   // The print / "Save as PDF" dialog suggests document.title as the file name:
   // "{AWB} - {Nama Penerima} _ Gms Logistics" while printing (Cetak Resi,
@@ -850,11 +849,6 @@ function PodPrintPage({ mode, active, awb, title, urls }: { mode: PrintMode; act
   );
 }
 
-/** Printable height of an A4 page (297mm - 2 x 10mm margin) in CSS px. */
-const A4_PRINTABLE_HEIGHT_PX = ((297 - 20) / 25.4) * 96;
-
-/** While the browser is in print mode, zooms #awb-print-area down so its
- * height fits one page; resets afterwards. Returns the cleanup function. */
 /** Superadmin/Admin: edit Tanggal & Jam Order on a Closed shipment (full Edit Resi is locked then). ETA/KPI unchanged. */
 function OrderDateModal({ awb, tanggal, jam, onClose, onSaved }: { awb: string; tanggal: string; jam: string; onClose: () => void; onSaved: () => void }) {
   const [t, setT] = useState(tanggal);
@@ -891,27 +885,4 @@ function OrderDateModal({ awb, tanggal, jam, onClose, onSaved }: { awb: string; 
       </div>
     </div>
   );
-}
-
-function fitAwbToOnePage(): () => void {
-  const mql = window.matchMedia("print");
-  const fit = () => {
-    const el = document.getElementById("awb-print-area");
-    if (!el) return;
-    el.style.zoom = "";
-    if (!mql.matches) return;
-    // Space already used above the area (back button is no-print; nothing else).
-    const height = el.getBoundingClientRect().height;
-    if (height > A4_PRINTABLE_HEIGHT_PX) el.style.zoom = String(Math.max(0.4, (A4_PRINTABLE_HEIGHT_PX / height) * 0.97));
-  };
-  const reset = () => {
-    const el = document.getElementById("awb-print-area");
-    if (el) el.style.zoom = "";
-  };
-  mql.addEventListener("change", fit);
-  window.addEventListener("afterprint", reset);
-  return () => {
-    mql.removeEventListener("change", fit);
-    window.removeEventListener("afterprint", reset);
-  };
 }

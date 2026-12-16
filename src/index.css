@@ -134,9 +134,11 @@ body {
     break-inside: avoid;
     page-break-inside: avoid;
   }
+  /* Resi takes half an A4 page (277mm printable / 2); long text simply grows it downward (no shrink-to-fit). */
   .awb-print-area {
     max-width: 100%;
     overflow: visible;
+    min-height: 138mm;
   }
   /* Compact spacing so the whole AWB fits one page without hiding anything. */
   .awb-print-area .space-y-6 > :not(:last-child),

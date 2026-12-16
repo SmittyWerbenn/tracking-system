@@ -51,6 +51,8 @@ const KENDALA_REASONS = [
   "Jalan Tidak Dapat Dilalui",
   "Penerima Menolak Barang",
   "Barang Bermasalah",
+  "Penerima tidak ditempat, kurir hubungi penerima dan jadwalkan ulang",
+  "Pengiriman tertunda karena akses jalan terputus akibat banjir / longsor",
 ];
 
 const SELESAI_STATUS = "Selesai / Terkirim";

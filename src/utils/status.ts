@@ -200,7 +200,10 @@ export function getPipelineRank(status: ShipmentStatus | TimelineEventType): num
 export function getAllowedNextEvents(currentStatus: ShipmentStatus): TimelineEventType[] {
   const currentRank = getPipelineRank(currentStatus);
   return TIMELINE_EVENT_OPTIONS.filter(
-    (opt) => opt !== "Barang Diterima" && getPipelineRank(opt) >= currentRank,
+    (opt) =>
+      opt !== "Barang Diterima" &&
+      // Kendala stays selectable until the shipment is delivered (Terkirim).
+      (getPipelineRank(opt) >= currentRank || (opt === "Kendala" && currentStatus !== "Selesai / Terkirim")),
   );
 }
 

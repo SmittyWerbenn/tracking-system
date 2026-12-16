@@ -9,7 +9,10 @@ export const KETERANGAN_PRESETS: Partial<Record<TimelineEventType, string[]>> = 
   "Dalam Perjalanan": ["Paket sedang dalam perjalanan ke penerima."],
   "Tiba di Tujuan": ["Paket telah tiba di kota tujuan."],
   "Selesai / Terkirim": ["Paket telah diterima.", "Paket telah diterima oleh {penerima}"],
-  Kendala: [],
+  Kendala: [
+    "Penerima tidak ditempat, kurir hubungi penerima dan jadwalkan ulang",
+    "Pengiriman tertunda karena akses jalan terputus akibat banjir / longsor",
+  ],
   "Transfer Unit": ["Paket dipindahkan ke unit armada lain."],
   "Re-route": ["Paket dialihkan ke rute lain."],
   Penarikan: ["Paket ditarik kembali ke gudang asal."],

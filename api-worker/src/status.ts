@@ -69,6 +69,8 @@ export function eventTypeToShipmentStatus(type: TimelineEventType): ShipmentStat
 
 export function isForwardTransition(currentStatus: string, nextType: TimelineEventType): boolean {
   if (nextType === "Barang Diterima") return false;
+  // Kendala can be reported at any point until the hand-over (Selesai / Terkirim is locked by the caller).
+  if (nextType === "Kendala") return currentStatus !== "Selesai / Terkirim";
   return pipelineRank(nextType) >= pipelineRank(currentStatus);
 }
 

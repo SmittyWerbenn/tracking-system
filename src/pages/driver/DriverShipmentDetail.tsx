@@ -13,6 +13,7 @@ import {
   Truck,
   User,
   X,
+  FileText,
 } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -595,13 +596,14 @@ export default function DriverShipmentDetail() {
                           key={reason}
                           type="button"
                           onClick={() => setStatusKeterangan(reason)}
-                          className={`rounded-full border px-3.5 py-2 text-sm font-medium ${
+                          className={`inline-flex items-start gap-1.5 rounded-xl border px-3.5 py-2 text-left text-sm font-medium shadow-sm ${
                             statusKeterangan === reason
                               ? "border-red-500 bg-red-50 text-red-700"
-                              : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+                              : "border-slate-400 bg-slate-100 text-slate-700 hover:bg-slate-200"
                           }`}
                         >
-                          {reason}
+                          <FileText size={15} className="mt-0.5 shrink-0 opacity-60" aria-hidden />
+                          <span>{reason}</span>
                         </button>
                       ))}
                     </div>

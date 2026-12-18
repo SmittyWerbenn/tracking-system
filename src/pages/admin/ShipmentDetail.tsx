@@ -36,6 +36,7 @@ import { shipmentFleets } from "../../utils/fleets";
 import { adminPath, trackingUrl as publicTrackingUrl } from "../../utils/urls";
 import { CancelOrderActions, CancellationInfo } from "../../components/CancelOrderActions";
 import { HoldInfo, HoldOrderActions } from "../../components/HoldOrderActions";
+import gmsLogoMark from "../../assets/icon-mark.png";
 
 /** Last row of driver_position_reports (raw DB shape) - the driver portal's
  * "Perbarui Posisi" button writes this, the detail page only reads it. */
@@ -279,7 +280,16 @@ export default function ShipmentDetail() {
       </button>
 
       <div id="awb-print-area" className="awb-print-area">
-      <div className="flex flex-wrap items-start justify-between gap-4 print:flex-nowrap print:gap-3">
+      <div className="relative flex flex-wrap items-start justify-between gap-4 print:flex-nowrap print:gap-3">
+        {/* Cetak / PDF: kop eAWB di tengah atas. */}
+        <div className="pointer-events-none absolute left-1/2 top-0 hidden -translate-x-1/2 flex-col items-center text-center print:flex">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-500">eAWB</p>
+          <div className="mt-1 flex items-center gap-1.5">
+            <img src={gmsLogoMark} alt="" className="h-6 w-6 object-contain" />
+            <span className="text-[15px] font-bold leading-none text-slate-900">GMS Logistics</span>
+          </div>
+          <p className="mt-1 text-[10px] font-medium text-slate-600">PT Gangsar Mitra Suatama</p>
+        </div>
         <div className="flex items-start gap-3">
           {/* QR berisi nomor AWB saja (tanpa link web) - untuk scan di gudang / serah terima. */}
           <div className="flex shrink-0 flex-col items-center gap-0.5">
@@ -447,7 +457,7 @@ export default function ShipmentDetail() {
                 <p className="text-sm font-medium text-slate-800">
                   {shipment.requiresDoBalik ? (
                     <span className="inline-flex items-center gap-2">
-                      {shipment.doBalikStatus === "returned" ? "YA (Sudah Kembali)" : "YA (Wajib Kembali)"}
+                      {shipment.doBalikStatus === "returned" ? "YA (Sudah Kembali)" : "YA"}
                       <DoBalikBadge shipment={shipment} />
                     </span>
                   ) : (
@@ -694,7 +704,7 @@ export default function ShipmentDetail() {
             </>
             )}
 
-            <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3">
+            <div className={`mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3 ${!pickupTanggal && !pickupJam ? "print:hidden" : ""}`}>
               <div className="min-w-0 break-words">
                 <p className="text-xs text-slate-400">Tanggal Pickup</p>
                 <p className="flex items-center gap-1.5 font-medium text-slate-700">

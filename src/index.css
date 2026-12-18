@@ -140,6 +140,11 @@ body {
     overflow: visible;
     min-height: 138mm;
   }
+  /* Garis pemisah antar bagian resi: tebal & jelas di kertas. */
+  .awb-print-area .border-t {
+    border-top-width: 2px !important;
+    border-top-color: #64748b !important;
+  }
   /* Compact spacing so the whole AWB fits one page without hiding anything. */
   .awb-print-area .space-y-6 > :not(:last-child),
   .awb-print-area .space-y-4 > :not(:last-child) {

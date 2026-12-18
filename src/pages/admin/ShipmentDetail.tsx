@@ -283,7 +283,7 @@ export default function ShipmentDetail() {
       <div className="relative flex flex-wrap items-start justify-between gap-4 print:flex-nowrap print:gap-3">
         {/* Cetak / PDF: kop eAWB di tengah atas. */}
         <div className="pointer-events-none absolute left-1/2 top-0 hidden -translate-x-1/2 flex-col items-center text-center print:flex">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-500">eAWB</p>
+          <p className="text-[9px] font-semibold tracking-[0.2em] text-slate-500">eAWB</p>
           <div className="mt-1 flex items-center gap-1.5">
             <img src={gmsLogoMark} alt="" className="h-6 w-6 object-contain" />
             <span className="text-[15px] font-bold leading-none text-slate-900">GMS Logistics</span>

@@ -76,7 +76,7 @@ export function QuickSearchAwb({ to, autoFocus, focusSignal, className = "" }: P
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60 border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
         >
           {pending ? <Loader2 size={14} className="animate-spin" /> : null} Cari
         </button>

@@ -62,7 +62,7 @@ export function ManualAwbModal({ onClose, onSubmit }: { onClose: () => void; onS
           <button
             type="submit"
             disabled={empty}
-            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-900 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
           >
             <Search size={16} /> Cari AWB
           </button>

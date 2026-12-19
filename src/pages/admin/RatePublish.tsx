@@ -409,8 +409,8 @@ export default function RatePublish() {
             </p>
             {editError && <p className="mt-3 text-sm font-medium text-red-600">{editError}</p>}
             <div className="mt-5 flex justify-end gap-2.5">
-              <button type="button" onClick={() => setEditing(null)} disabled={editBusy} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60">Batal</button>
-              <button type="button" onClick={() => void saveEdit()} disabled={editBusy} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">
+              <button type="button" onClick={() => setEditing(null)} disabled={editBusy} className="rounded-lg px-4 py-2.5 text-sm font-medium disabled:opacity-60 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100">Batal</button>
+              <button type="button" onClick={() => void saveEdit()} disabled={editBusy} className="inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100">
                 {editBusy && <Loader2 size={15} className="animate-spin" />} Simpan Perubahan
               </button>
             </div>
@@ -469,12 +469,12 @@ export default function RatePublish() {
             )}
             {bulkError && <p className="mt-2 text-sm font-medium text-red-600">{bulkError}</p>}
             <div className="mt-4 flex justify-end gap-2.5">
-              <button type="button" onClick={() => setPreview(null)} disabled={commitBusy} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60">Batal</button>
+              <button type="button" onClick={() => setPreview(null)} disabled={commitBusy} className="rounded-lg px-4 py-2.5 text-sm font-medium disabled:opacity-60 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100">Batal</button>
               <button
                 type="button"
                 onClick={() => void commitBulk()}
                 disabled={commitBusy || preview.summary.error > 0 || preview.summary.update === 0}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-50 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
               >
                 {commitBusy && <Loader2 size={15} className="animate-spin" />} Konfirmasi Update
               </button>

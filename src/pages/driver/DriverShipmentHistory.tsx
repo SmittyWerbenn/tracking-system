@@ -141,14 +141,14 @@ export default function DriverShipmentHistory() {
         <div className="flex items-center gap-2 sm:ml-auto">
           <button
             onClick={() => void list.fetchAll().then((all) => exportDriverShipmentsCsv(all, buildExportFilename(profile?.nama ?? "", "csv")))}
-            className="inline-flex items-center gap-1.5 rounded-lg border-2 border-blue-900 bg-white px-3.5 py-2 text-sm font-semibold text-blue-900 hover:bg-blue-50"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
           >
             <Download size={15} /> Unduh Excel
           </button>
           <button
             onClick={handleDownloadPdf}
             disabled={pdfLoading}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold disabled:opacity-60 border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
           >
             <FileText size={15} /> {pdfLoading ? "Menyiapkan..." : "Unduh PDF"}
           </button>

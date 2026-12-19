@@ -69,7 +69,7 @@ export default function HolidaysPage() {
           <span className="block text-slate-600">Nama hari libur</span>
           <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
         </label>
-        <button disabled={busy} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+        <button disabled={busy} className="rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50 border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">
           {busy ? "Menyimpan..." : "Tambah"}
         </button>
       </form>

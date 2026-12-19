@@ -35,7 +35,7 @@ export function HoldOrderActions({ shipment, onDone, variant = "icon" }: Props) 
       className={
         variant === "icon"
           ? actionClass("hold", true)
-          : "inline-flex items-center gap-1.5 rounded-lg border-2 border-orange-600 bg-white px-3.5 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-50"
+          : "inline-flex items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-3.5 py-2 text-sm font-semibold text-orange-800 hover:bg-orange-100"
       }
     >
       {icon} {label}

@@ -146,14 +146,14 @@ export function DeleteButton({ entityType, id, details, onDone }: Props) {
               <button
                 type="button"
                 onClick={() => setStage(null)}
-                className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                className="rounded-lg px-4 py-2.5 text-sm font-medium border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={() => setStage(choice === "soft" ? "confirm-soft" : "confirm-permanent")}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
+                className="inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
               >
                 Lanjutkan
               </button>

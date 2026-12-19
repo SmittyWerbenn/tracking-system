@@ -273,14 +273,14 @@ export default function ShipmentList() {
             onClick={handleRefresh}
             disabled={refreshing}
             title="Muat ulang data"
-            className="inline-flex items-center gap-1.5 rounded-lg border-2 border-blue-900 bg-white px-3.5 py-2 text-sm font-semibold text-blue-900 shadow-sm hover:bg-blue-50 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold disabled:opacity-60 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
           >
             <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} /> Refresh
           </button>
           {canCreateShipment && (
             <Link
               to={adminPath("/pengiriman/baru")}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+              className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
             >
               Buat Pengiriman
             </Link>
@@ -336,7 +336,7 @@ export default function ShipmentList() {
                       setClaimError(null);
                       setClaimDialog({ mode: "reject", claim: c });
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
                   >
                     <XCircle size={13} /> Tolak
                   </button>
@@ -347,7 +347,7 @@ export default function ShipmentList() {
                       setClaimError(null);
                       setClaimDialog({ mode: "confirm", claim: c });
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
                   >
                     {claimActionAwb === c.awb ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
                     Konfirmasi
@@ -466,7 +466,7 @@ export default function ShipmentList() {
           type="button"
           onClick={handleExport}
           disabled={listMeta.total === 0 || exporting}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold disabled:opacity-50 border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
         >
           {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Export CSV
         </button>
@@ -477,7 +477,7 @@ export default function ShipmentList() {
               type="button"
               onClick={() => setViewMode("ringkas")}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold ${
-                viewMode === "ringkas" ? "bg-blue-900 text-white" : "text-slate-500 hover:text-slate-800"
+                viewMode === "ringkas" ? "bg-blue-100 text-blue-900" : "text-slate-500 hover:text-slate-800"
               }`}
             >
               <LayoutList size={13} /> Ringkas
@@ -486,7 +486,7 @@ export default function ShipmentList() {
               type="button"
               onClick={() => setViewMode("detail")}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold ${
-                viewMode === "detail" ? "bg-blue-900 text-white" : "text-slate-500 hover:text-slate-800"
+                viewMode === "detail" ? "bg-blue-100 text-blue-900" : "text-slate-500 hover:text-slate-800"
               }`}
             >
               <ListTree size={13} /> Detail
@@ -728,7 +728,7 @@ export default function ShipmentList() {
               <button
                 type="button"
                 onClick={() => setRecoveryTargetAwb(null)}
-                className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                className="rounded-lg px-4 py-2.5 text-sm font-medium border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
               >
                 Batal
               </button>
@@ -736,7 +736,7 @@ export default function ShipmentList() {
                 type="button"
                 disabled={recoveryPending}
                 onClick={handleRequestRecovery}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
               >
                 {recoveryPending ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
                 Ajukan Request

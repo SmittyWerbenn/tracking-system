@@ -42,7 +42,7 @@ export class ErrorBoundary extends Component<Props, State> {
           </div>
           <button
             onClick={() => window.location.reload()}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+            className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
           >
             <RotateCcw size={15} />
             Muat Ulang

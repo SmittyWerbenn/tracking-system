@@ -362,7 +362,7 @@ export default function ShipmentDetail() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2 no-print">
-          <RefreshButton onClick={handleRefresh} refreshing={refreshing} />
+          <RefreshButton onClick={handleRefresh} refreshing={refreshing} soft />
           <div className="inline-flex overflow-hidden rounded-lg border border-slate-300 text-sm font-medium" role="group" aria-label="Versi resi">
             {(["internal", "external"] as const).map((v) => (
               <button
@@ -371,7 +371,7 @@ export default function ShipmentDetail() {
                 onClick={() => setResiVariant(v)}
                 aria-pressed={resiVariant === v}
                 title={v === "internal" ? "Resi lengkap untuk internal GMS" : "Resi tanpa ETA, telepon & alamat pengirim (kota pengirim tetap tampil)"}
-                className={`px-3 py-2 ${resiVariant === v ? (v === "internal" ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900") : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                className={`px-3 py-2 ${resiVariant === v ? (v === "internal" ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900") : v === "internal" ? "bg-amber-50/60 text-amber-800/70 hover:bg-amber-50" : "bg-emerald-50/60 text-emerald-800/70 hover:bg-emerald-50"}`}
               >
                 {v === "internal" ? "Internal" : "External"}
               </button>
@@ -381,7 +381,7 @@ export default function ShipmentDetail() {
             onClick={() => makeResiPdf("print", resiVariant)}
             disabled={!!pdfBusy}
             title={`Cetak Resi ${PRINT_MODE_LABEL[resiVariant]} (lebar A4, tinggi mengikuti isi)`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
           >
             {pdfBusy === `print-${resiVariant}` ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />} Cetak Resi
           </button>
@@ -398,7 +398,7 @@ export default function ShipmentDetail() {
               onClick={() => makeResiPdf("download", "pod-barang")}
               disabled={!!pdfBusy}
               title="PDF: Resi External + foto barang saat diterima"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-3.5 py-2 text-sm font-medium text-sky-800 hover:bg-sky-100 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300 bg-cyan-50 px-3.5 py-2 text-sm font-medium text-cyan-800 hover:bg-cyan-100 disabled:opacity-60"
             >
               {busyIcon("download-pod-barang")} POD Photo
             </button>
@@ -419,7 +419,7 @@ export default function ShipmentDetail() {
               onClick={copyResiLink}
               disabled={linkState === "busy"}
               title="Salin link PDF resi permanen (bisa dibuka tanpa login)"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-pink-300 bg-pink-50 px-3.5 py-2 text-sm font-medium text-pink-800 hover:bg-pink-100 disabled:opacity-60"
             >
               {linkState === "busy" ? <Loader2 size={15} className="animate-spin" /> : linkState === "copied" ? <Check size={15} className="text-emerald-600" /> : <Link2 size={15} />}
               {linkState === "copied" ? "Link Disalin" : "Salin Link Resi"}
@@ -427,13 +427,13 @@ export default function ShipmentDetail() {
           )}
           <Link
             to={adminPath(`/resi/${shipment.awb}/email`)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-3.5 py-2 text-sm font-medium text-orange-800 hover:bg-orange-100"
           >
             <Mail size={15} /> Kirim Email
           </Link>
           <Link
             to={adminPath(`/tracking/${shipment.awb}`)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3.5 py-2 text-sm font-medium text-teal-800 hover:bg-teal-100"
           >
             <MapPin size={15} /> Lihat Tracking
           </Link>
@@ -462,7 +462,7 @@ export default function ShipmentDetail() {
                 <button
                   type="button"
                   onClick={() => setEditOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
                 >
                   <Pencil size={13} /> Edit Data
                 </button>
@@ -637,7 +637,7 @@ export default function ShipmentDetail() {
                           setClaimActionError(null);
                           setClaimDialog("reject");
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
                       >
                         <XCircle size={13} /> Tolak
                       </button>
@@ -648,7 +648,7 @@ export default function ShipmentDetail() {
                           setClaimActionError(null);
                           setClaimDialog("confirm");
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
                       >
                         {claimActionPending ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
                         Konfirmasi
@@ -697,7 +697,7 @@ export default function ShipmentDetail() {
                       type="button"
                       disabled={claimActionPending}
                       onClick={handleUnassignDriver}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 no-print"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 no-print border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
                     >
                       {claimActionPending ? <Loader2 size={13} className="animate-spin" /> : null}
                       Batalkan Penugasan
@@ -744,7 +744,7 @@ export default function ShipmentDetail() {
                     type="button"
                     disabled={mitraPending || isHold || mitraSelect === (shipment.mitraId ?? "")}
                     onClick={handleAssignMitra}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
                   >
                     {mitraPending ? <Loader2 size={13} className="animate-spin" /> : null}
                     Teruskan ke Mitra
@@ -754,7 +754,7 @@ export default function ShipmentDetail() {
                       type="button"
                       disabled={mitraPending || isHold}
                       onClick={handleUnassignMitra}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
                     >
                       Batalkan Penugasan
                     </button>
@@ -968,7 +968,7 @@ function OrderDateModal({ awb, tanggal, jam, onClose, onSaved }: { awb: string; 
         {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-slate-600">Batal</button>
-          <button type="button" disabled={pending || !t || !j} onClick={save} className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50">{pending ? "Menyimpan…" : "Simpan"}</button>
+          <button type="button" disabled={pending || !t || !j} onClick={save} className="rounded-lg px-3 py-2 text-sm disabled:opacity-50 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100">{pending ? "Menyimpan…" : "Simpan"}</button>
         </div>
       </div>
     </div>

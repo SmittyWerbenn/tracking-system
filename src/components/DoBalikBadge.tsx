@@ -42,7 +42,7 @@ export function DoBalikAlertModal({ awb, onClose }: { awb: string; onClose: () =
           <button
             autoFocus
             onClick={onClose}
-            className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-600"
+            className="rounded-lg px-6 py-2.5 text-sm font-semibold border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100"
           >
             Mengerti
           </button>

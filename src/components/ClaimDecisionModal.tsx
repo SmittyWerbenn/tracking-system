@@ -68,8 +68,8 @@ export function ClaimDecisionModal({
             type="button"
             disabled={pending}
             onClick={onSubmit}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-3 text-sm font-semibold text-white disabled:opacity-60 ${
-              confirm ? "bg-blue-900 hover:bg-blue-800" : "bg-rose-600 hover:bg-rose-700"
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-4 py-3 text-sm font-semibold disabled:opacity-60 ${
+              confirm ? "border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100" : "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
             }`}
           >
             {pending ? <Loader2 size={15} className="animate-spin" /> : confirm ? <CheckCircle2 size={15} /> : <XCircle size={15} />}

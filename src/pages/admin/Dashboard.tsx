@@ -118,7 +118,7 @@ export default function Dashboard() {
           {canCreateShipment && (
             <Link
               to={adminPath("/pengiriman/baru")}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800"
+              className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
             >
               <PackagePlus size={17} />
               Buat Pengiriman

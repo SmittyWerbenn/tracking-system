@@ -651,7 +651,7 @@ function UpdateTrackingForm() {
                 <div className="mt-5 flex justify-end">
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+                    className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
                   >
                     <Save size={15} /> Simpan Perubahan
                   </button>
@@ -673,7 +673,7 @@ function UpdateTrackingForm() {
             </p>
             <Link
               to={`/tracking/${shipment.awb}`}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
             >
               <MapPin size={15} /> Lihat Tracking
             </Link>
@@ -812,7 +812,7 @@ function UpdateTrackingForm() {
                       key={p}
                       type="button"
                       onClick={() => setKeterangan(p)}
-                      className="inline-flex items-start gap-2 rounded-xl border border-slate-400 bg-slate-100 px-3 py-2 text-left text-[15px] font-medium leading-snug text-slate-700 shadow-sm hover:border-blue-500 hover:bg-slate-200 hover:text-blue-700"
+                      className="inline-flex items-start gap-2 rounded-xl px-3 py-2 text-left text-[15px] font-medium leading-snug border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                     >
                       <Type size={16} className="mt-0.5 shrink-0 text-slate-500" aria-hidden />
                       <span>{p}</span>
@@ -1046,7 +1046,7 @@ function UpdateTrackingForm() {
                   <button
                     type="button"
                     onClick={handleSaveExtras}
-                    className="inline-flex items-center gap-2 rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-900 hover:bg-blue-50"
+                    className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
                   >
                     <Save size={15} /> Simpan Asuransi &amp; DO Balik
                   </button>
@@ -1074,7 +1074,7 @@ function UpdateTrackingForm() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
             >
               <Send size={15} /> Simpan Update
             </button>

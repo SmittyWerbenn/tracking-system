@@ -432,7 +432,7 @@ export function BulkLocationImport({ existingAreas = [], onImported }: { /** "ar
             type="button"
             onClick={handleSubmitAll}
             disabled={submitting || validCount === 0}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
           >
             {submitting ? <Loader2 size={16} className="animate-spin" /> : <MapPinned size={16} />}
             Simpan {validCount > 0 ? validCount : ""} Titik

@@ -38,9 +38,9 @@ export function CancelOrderActions({ shipment, onDone, variant = "icon" }: Props
 
   const btn = (label: string, onClick: () => void, tone: "rose" | "blue" | "amber", icon: ReactNode) => {
     const toneCls = {
-      rose: "text-rose-600 hover:bg-rose-50 border-rose-600",
-      blue: "text-blue-800 hover:bg-blue-50 border-blue-800",
-      amber: "text-amber-800 hover:bg-amber-50 border-amber-600",
+      rose: "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100",
+      blue: "border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100",
+      amber: "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100",
     }[tone];
     return (
       <button
@@ -50,7 +50,7 @@ export function CancelOrderActions({ shipment, onDone, variant = "icon" }: Props
         className={
           variant === "icon"
             ? actionClass(tone === "rose" ? "danger" : tone === "blue" ? "view" : "warn", true)
-            : `inline-flex items-center gap-1.5 rounded-lg border-2 bg-white px-3.5 py-2 text-sm font-semibold ${toneCls}`
+            : `inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-semibold ${toneCls}`
         }
       >
         {icon} {label}
@@ -205,13 +205,13 @@ function DecisionModal({
         </label>
         {error && <p className="mt-3 text-sm font-medium text-red-600">{error}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-2.5">
-          <button type="button" onClick={onClose} disabled={!!busy} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60">
+          <button type="button" onClick={onClose} disabled={!!busy} className="rounded-lg px-4 py-2.5 text-sm font-medium disabled:opacity-60 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100">
             Tutup
           </button>
-          <button type="button" onClick={() => decide("reject")} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-slate-700 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60">
+          <button type="button" onClick={() => decide("reject")} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60">
             {busy === "reject" ? <Loader2 size={15} className="animate-spin" /> : <X size={15} />} Tolak Pembatalan
           </button>
-          <button type="button" onClick={() => decide("approve")} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60">
+          <button type="button" onClick={() => decide("approve")} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-60 border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100">
             {busy === "approve" ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Terima & Batalkan Order
           </button>
         </div>

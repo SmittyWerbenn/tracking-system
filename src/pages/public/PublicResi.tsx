@@ -112,7 +112,7 @@ export default function PublicResi() {
               ? "Link resi ini tidak valid atau resinya sudah dihapus. Silakan hubungi pengirim atau CS GMS Logistics."
               : errorMsg}
           </p>
-          <Link to="/tracking" className="mt-5 inline-block rounded-lg bg-gms-navy px-4 py-2 text-sm font-semibold text-white">
+          <Link to="/tracking" className="mt-5 inline-block rounded-lg bg-gms-navy px-4 py-2 text-sm font-semibold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100">
             Lacak Pengiriman
           </Link>
         </div>
@@ -146,7 +146,7 @@ export default function PublicResi() {
             type="button"
             onClick={() => makePdf("download")}
             disabled={!!busy}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-gms-navy px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gms-navy px-3.5 py-2 text-sm font-semibold hover:opacity-90 disabled:opacity-60 border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
           >
             {busy === "download" ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Download PDF
           </button>

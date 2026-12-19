@@ -195,7 +195,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       <header className={`no-print sticky top-0 z-30 flex h-16 items-center justify-between border-b border-t-4 border-slate-200 ${profile ? ROLE_BAR_CLASS[profile.role] : ""} bg-white px-4 sm:px-6`}>
         <div className="flex min-w-0 items-center gap-3">
           <button
-            className="shrink-0 rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+            className="shrink-0 rounded-md p-2 lg:hidden border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
             onClick={() => setMobileOpen((v) => !v)}
             aria-label="Buka menu"
           >
@@ -217,7 +217,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               onClick={tour.start}
               data-tour="header-panduan"
               title="Panduan"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
             >
               <CircleHelp size={18} />
               <span className="hidden md:inline">Panduan</span>
@@ -244,7 +244,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           <button
             onClick={() => setLogoutOpen(true)}
             title="Logout"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 sm:px-3 sm:text-sm"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 sm:px-3 sm:text-sm border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
           >
             <LogOut size={15} />
             Logout

@@ -45,7 +45,7 @@ export function NotificationBell() {
         onClick={toggleOpen}
         title="Notifikasi"
         aria-label="Notifikasi"
-        className="relative rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+        className="relative rounded-md p-2 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
       >
         <Bell size={18} />
         {unreadCount > 0 && (

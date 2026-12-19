@@ -19,7 +19,7 @@ function pageWindow(page: number, last: number): (number | "…")[] {
 const navBase =
   "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40";
 const nav = `${navBase} border-slate-300 bg-white text-slate-600 hover:bg-slate-50`;
-const navActive = `${navBase} border-blue-900 bg-blue-900 text-white`;
+const navActive = `${navBase} border-blue-300 bg-blue-100 text-blue-900`;
 
 /** Shared footer for every server-paged table/list. Hidden when there is no data. */
 export function Pagination({

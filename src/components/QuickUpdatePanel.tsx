@@ -209,7 +209,7 @@ export function QuickUpdatePanel({ shipment, onSaved }: Props) {
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
         >
           {pending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Simpan Update
         </button>

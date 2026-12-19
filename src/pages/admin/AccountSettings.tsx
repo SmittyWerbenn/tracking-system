@@ -187,7 +187,7 @@ export default function AccountSettings() {
           <button
             type="submit"
             disabled={savingProfile}
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800 disabled:opacity-60"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
           >
             <Save size={15} />
             Simpan Perubahan
@@ -255,7 +255,7 @@ export default function AccountSettings() {
           <button
             type="submit"
             disabled={changingPassword}
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800 disabled:opacity-60"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
           >
             <KeyRound size={15} />
             Ubah Password

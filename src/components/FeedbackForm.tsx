@@ -86,7 +86,7 @@ export function FeedbackForm({ awb, customerName }: { awb: string; customerName:
         type="button"
         onClick={handleSubmit}
         disabled={rating === 0 || submitting}
-        className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-900 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg px-6 py-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
       >
         {t.feedback.submitButton}
       </button>

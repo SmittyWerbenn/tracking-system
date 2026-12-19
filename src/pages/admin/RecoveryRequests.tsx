@@ -203,7 +203,7 @@ export default function RecoveryRequests() {
         </MasterFilterSelect>
         <input type="date" aria-label="Dari tanggal request" value={draft.from} onChange={(e) => patch({ from: e.target.value })} className={dateInputClass} />
         <input type="date" aria-label="Sampai tanggal request" value={draft.to} onChange={(e) => patch({ to: e.target.value })} className={dateInputClass} />
-        <button type="submit" className="h-10 rounded-lg bg-blue-900 px-4 text-sm font-semibold text-white hover:bg-blue-800">
+        <button type="submit" className="h-10 rounded-lg px-4 text-sm font-semibold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100">
           Cari
         </button>
         {(hasFilter || JSON.stringify(draft) !== JSON.stringify(EMPTY)) && (
@@ -385,14 +385,14 @@ export default function RecoveryRequests() {
                           setRejectReason("");
                           setRejectTarget(detail.request);
                         }}
-                        className="rounded-lg border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                        className="rounded-lg px-4 py-2 text-sm font-semibold border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
                       >
                         Tolak
                       </button>
                       <button
                         type="button"
                         onClick={() => setApproveTarget(detail.request)}
-                        className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                        className="rounded-lg px-4 py-2 text-sm font-semibold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
                       >
                         Konfirmasi
                       </button>
@@ -419,14 +419,14 @@ export default function RecoveryRequests() {
               </p>
             )}
             <div className="mt-5 flex justify-end gap-2.5">
-              <button type="button" onClick={() => setApproveTarget(null)} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
+              <button type="button" onClick={() => setApproveTarget(null)} className="rounded-lg px-4 py-2.5 text-sm font-medium border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100">
                 Batal
               </button>
               <button
                 type="button"
                 disabled={actionPending}
                 onClick={approve}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
               >
                 {actionPending ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
                 Pulihkan Order
@@ -460,14 +460,14 @@ export default function RecoveryRequests() {
               </p>
             )}
             <div className="mt-5 flex justify-end gap-2.5">
-              <button type="button" onClick={() => setRejectTarget(null)} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
+              <button type="button" onClick={() => setRejectTarget(null)} className="rounded-lg px-4 py-2.5 text-sm font-medium border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100">
                 Batal
               </button>
               <button
                 type="button"
                 disabled={actionPending || !rejectReason.trim()}
                 onClick={reject}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
               >
                 {actionPending ? <Loader2 size={15} className="animate-spin" /> : <XCircle size={15} />}
                 Tolak Request

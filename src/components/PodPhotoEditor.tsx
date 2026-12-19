@@ -128,7 +128,7 @@ export function PodPhotoEditor({
             type="button"
             onClick={save}
             disabled={!dirty || saving}
-            className="rounded-lg bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
           >
             {saving ? "Menyimpan..." : "Simpan Perubahan"}
           </button>

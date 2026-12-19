@@ -81,7 +81,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
         href={wa}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+        className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
       >
         <MessageCircle size={14} /> {L.cs}
       </a>
@@ -120,20 +120,20 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
       </div>
 
       <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3 text-sm">
-        <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white px-3 py-2 text-slate-700 shadow-sm">{L.hello}</div>
+        <div className="ml-auto max-w-[85%] rounded-2xl rounded-tr-sm bg-white px-3 py-2 text-slate-700 shadow-sm">{L.hello}</div>
         {state.messages.map((m, i) =>
           m.role === "user" ? (
-            <div key={i} className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-blue-900 px-3 py-2 text-white">
+            <div key={i} className="mr-auto max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tl-sm bg-blue-100 px-3 py-2 text-blue-950">
               {m.content}
             </div>
           ) : (
-            <div key={i} data-testid="chat-bot-msg" className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tl-sm bg-white px-3 py-2 text-slate-700 shadow-sm">
+            <div key={i} data-testid="chat-bot-msg" className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-white px-3 py-2 text-slate-700 shadow-sm">
               {m.content}
               {m.fallback && <div>{csButton(wa)}</div>}
             </div>
           ),
         )}
-        {busy && <div className="w-fit rounded-2xl bg-white px-3 py-2 text-xs text-slate-400 shadow-sm">{L.thinking}</div>}
+        {busy && <div className="ml-auto w-fit rounded-2xl bg-white px-3 py-2 text-xs text-slate-400 shadow-sm">{L.thinking}</div>}
         {error && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
       </div>
 
@@ -158,7 +158,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
             type="submit"
             disabled={busy || !input.trim()}
             aria-label={L.send}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-900 text-white disabled:opacity-40"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 disabled:opacity-40"
           >
             <Send size={16} />
           </button>

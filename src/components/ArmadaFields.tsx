@@ -120,7 +120,7 @@ export function ArmadaFields({
                 aria-checked={value.armadaType === k}
                 // Switching type drops the other type's input so nothing stale is submitted.
                 onClick={() => (value.armadaType === k ? undefined : onChange({ armadaType: k, truckId: "", vehiclePlate: "", driverName: "", extraFleets: [] }))}
-                className={`rounded-md px-4 py-1.5 transition-colors ${value.armadaType === k ? "bg-blue-900 text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                className={`rounded-md px-4 py-1.5 transition-colors ${value.armadaType === k ? "bg-blue-100 text-blue-900" : "text-slate-600 hover:bg-slate-50"}`}
               >
                 {label}
               </button>

@@ -203,7 +203,7 @@ export default function RecycleBin() {
         </MasterFilterSelect>
         <input type="date" aria-label="Dihapus dari tanggal" value={draft.from} onChange={(e) => patch({ from: e.target.value })} className={dateInputClass} />
         <input type="date" aria-label="Dihapus sampai tanggal" value={draft.to} onChange={(e) => patch({ to: e.target.value })} className={dateInputClass} />
-        <button type="submit" className="h-10 rounded-lg bg-blue-900 px-4 text-sm font-semibold text-white hover:bg-blue-800">
+        <button type="submit" className="h-10 rounded-lg px-4 text-sm font-semibold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100">
           Cari
         </button>
         {(hasFilter || JSON.stringify(draft) !== JSON.stringify(EMPTY)) && (
@@ -216,7 +216,7 @@ export default function RecycleBin() {
       {selectedItems.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm">
           <span className="font-medium text-blue-900">{selectedItems.length} data dipilih</span>
-          <button type="button" onClick={() => setAction({ kind: "restore", items: selectedItems })} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+          <button type="button" onClick={() => setAction({ kind: "restore", items: selectedItems })} className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100">
             <RotateCcw size={13} /> Restore Terpilih
           </button>
           <button type="button" onClick={() => setSelected(new Set())} className="text-xs font-medium text-slate-500 hover:text-slate-800">
@@ -365,7 +365,7 @@ export default function RecycleBin() {
                 )}
                 {detail.status === "IN_BIN" && (
                   <div className="mt-5 flex flex-wrap justify-end gap-2">
-                    <button type="button" onClick={() => setAction({ kind: "restore", items: [detail] })} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                    <button type="button" onClick={() => setAction({ kind: "restore", items: [detail] })} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100">
                       <RotateCcw size={15} /> Restore
                     </button>
                   </div>

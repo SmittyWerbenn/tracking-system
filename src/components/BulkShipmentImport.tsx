@@ -800,7 +800,7 @@ export function BulkShipmentImport() {
             type="button"
             onClick={handleSubmitAll}
             disabled={submitting || validCount === 0}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
           >
             {submitting ? <Loader2 size={16} className="animate-spin" /> : <Package size={16} />}
             Buat {validCount > 0 ? validCount : ""} Pengiriman

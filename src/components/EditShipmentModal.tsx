@@ -284,14 +284,14 @@ export function EditShipmentModal({ shipment, onClose, onSaved }: { shipment: Sh
           </p>
         )}
         <div className="mt-5 flex justify-end gap-2.5">
-          <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
+          <button type="button" onClick={onClose} className="rounded-lg px-4 py-2.5 text-sm font-medium border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100">
             Batal
           </button>
           <button
             type="button"
             disabled={pending || !valid}
             onClick={save}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
           >
             {pending && <Loader2 size={15} className="animate-spin" />}
             Simpan Perubahan

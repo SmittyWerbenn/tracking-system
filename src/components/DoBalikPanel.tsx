@@ -38,7 +38,7 @@ export function DoBalikPanel({ shipment, canConfirm, onDone }: { shipment: Shipm
           <button
             onClick={confirm}
             disabled={pending}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
           >
             {pending ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Konfirmasi DO Balik Diterima
           </button>

@@ -133,7 +133,7 @@ export default function TruckHistory() {
                 key={f}
                 onClick={() => setFilter(f)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                  filter === f ? "bg-blue-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  filter === f ? "bg-blue-100 text-blue-900 ring-1 ring-blue-300" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
                 {f}

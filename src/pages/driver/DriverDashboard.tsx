@@ -259,7 +259,7 @@ export default function DriverDashboard() {
         disabled={refreshing}
         aria-busy={refreshing}
         title="Muat ulang data"
-        className="mb-5 flex min-h-[56px] w-full items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2 text-left transition-colors hover:bg-blue-50 active:bg-blue-100/70 disabled:cursor-wait disabled:opacity-80 sm:w-auto sm:min-w-[300px]"
+        className="mb-5 flex min-h-[56px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors disabled:cursor-wait disabled:opacity-80 sm:w-auto sm:min-w-[300px] border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-900">
           <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
@@ -286,14 +286,14 @@ export default function DriverDashboard() {
           type="button"
           onClick={() => setScannerOpen(true)}
           data-tour="driver-scan"
-          className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border-2 border-blue-900 bg-blue-900 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+          className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold border border-violet-300 bg-violet-50 text-violet-800 hover:bg-violet-100"
         >
           <ScanLine size={18} /> Scan AWB
         </button>
         <Link
           to={driverPath("/riwayat")}
           data-tour="driver-riwayat"
-          className="inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-blue-900 bg-white px-2.5 py-3 text-xs font-semibold text-blue-900 shadow-sm hover:bg-blue-50 min-[340px]:text-[13px] min-[360px]:text-sm min-[380px]:px-3.5"
+          className="inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-3 text-xs font-semibold min-[340px]:text-[13px] min-[360px]:text-sm min-[380px]:px-3.5 border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
         >
           <FileSpreadsheet size={16} /> Data Pengiriman
         </Link>
@@ -301,7 +301,7 @@ export default function DriverDashboard() {
           type="button"
           onClick={() => setManualOpen(true)}
           data-tour="driver-manual"
-          className="inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-blue-900 bg-white px-2.5 py-3 text-xs font-semibold text-blue-900 shadow-sm hover:bg-blue-50 min-[340px]:text-[13px] min-[360px]:text-sm min-[380px]:gap-2 min-[380px]:px-3.5"
+          className="inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-3 text-xs font-semibold min-[340px]:text-[13px] min-[360px]:text-sm min-[380px]:gap-2 min-[380px]:px-3.5 border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
         >
           <Keyboard size={18} /> Isi AWB Manual
         </button>
@@ -478,7 +478,7 @@ export default function DriverDashboard() {
               )}
               <button
                 onClick={() => { setCustFilter(null); setTujuanFilter(null); setLayananFilter(null); }}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-200"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
               >
                 <X size={11} /> Reset Semua
               </button>
@@ -702,7 +702,7 @@ function OpenShipmentCard({
           type="button"
           disabled={claiming}
           onClick={onCancel}
-          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold disabled:opacity-60 border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
         >
           {claiming ? <Loader2 size={13} className="animate-spin" /> : null}
           Batalkan Klaim
@@ -713,7 +713,7 @@ function OpenShipmentCard({
             type="button"
             disabled={claiming || !!lockedBy}
             onClick={onClaim}
-            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-violet-600 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:hover:bg-slate-300"
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:hover:bg-slate-300 border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
           >
             {claiming ? <Loader2 size={13} className="animate-spin" /> : <PackageSearch size={13} />}
             Ambil Pesanan

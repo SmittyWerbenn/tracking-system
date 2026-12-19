@@ -368,7 +368,7 @@ export default function DriverShipmentDetail() {
                 href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-900 py-3 text-sm font-semibold text-white hover:bg-blue-800"
+                className="flex w-full items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
               >
                 <Navigation size={16} /> Rute Tujuan
               </a>
@@ -638,7 +638,7 @@ export default function DriverShipmentDetail() {
                 <button
                   type="submit"
                   disabled={!statusType || statusSubmitting}
-                  className="flex items-center justify-center gap-2 rounded-lg bg-blue-900 py-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+                  className="flex items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
                 >
                   {statusSubmitting && <Loader2 size={15} className="animate-spin" />}
                   Simpan Status
@@ -663,7 +663,7 @@ export default function DriverShipmentDetail() {
               type="button"
               onClick={handleReportPosition}
               disabled={reporting}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 py-3 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold disabled:opacity-60 border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
             >
               <MapPin size={16} />
               {reporting ? "Mengambil lokasi..." : "Perbarui Posisi"}

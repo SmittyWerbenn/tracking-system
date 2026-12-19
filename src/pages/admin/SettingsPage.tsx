@@ -178,7 +178,7 @@ export default function SettingsPage({ section = "tracking" }: { section?: Setti
 
             <button
               type="submit"
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
             >
               Simpan Pengaturan
             </button>
@@ -423,7 +423,7 @@ export default function SettingsPage({ section = "tracking" }: { section?: Setti
             <button
               type="submit"
               disabled={contactSaving}
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
             >
               {contactSaving ? "Menyimpan..." : section === "cs" ? "Simpan Informasi CS" : "Simpan Informasi Bantuan"}
             </button>

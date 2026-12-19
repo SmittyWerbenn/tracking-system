@@ -70,7 +70,7 @@ export function MasterDataToolbar({
           <button
             type="button"
             onClick={onAdd}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-900 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+            className="inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
           >
             <Plus size={16} /> {addLabel}
           </button>
@@ -233,7 +233,7 @@ export function MasterEmptyAction({ label, onClick }: { label: string; onClick: 
     <button
       type="button"
       onClick={onClick}
-      className="mt-2 inline-flex items-center gap-2 rounded-lg bg-blue-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+      className="mt-2 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
     >
       <Plus size={15} /> {label}
     </button>

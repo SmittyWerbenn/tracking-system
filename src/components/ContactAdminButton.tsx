@@ -86,7 +86,7 @@ export function ContactAdminButton({
   const btnClass =
     variant === "link"
       ? "inline-flex items-center gap-1 text-xs font-semibold text-blue-800 hover:underline disabled:opacity-60"
-      : "inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60";
+      : "inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-60";
 
   return (
     <>
@@ -140,7 +140,7 @@ export function ContactAdminButton({
                   type="button"
                   onClick={() => setConfirmOpen(false)}
                   disabled={busy}
-                  className="inline-flex flex-1 items-center justify-center rounded-lg bg-pink-100 px-5 py-2.5 text-sm font-semibold text-rose-800 shadow-sm transition-all duration-200 hover:bg-pink-200 disabled:opacity-60"
+                  className="inline-flex flex-1 items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold transition-all duration-200 disabled:opacity-60 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 >
                   Batal
                 </button>
@@ -148,7 +148,7 @@ export function ContactAdminButton({
                   type="button"
                   onClick={handleConfirm}
                   disabled={busy}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0B192C] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#0D1B2A] disabled:opacity-60"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0B192C] px-5 py-2.5 text-sm font-semibold transition-all duration-200 hover:bg-[#0D1B2A] disabled:opacity-60 border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100"
                 >
                   {busy ? <Loader2 size={15} className="animate-spin" /> : <MessageCircle size={15} />}
                   Hubungi Admin

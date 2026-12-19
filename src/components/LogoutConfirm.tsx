@@ -60,7 +60,7 @@ export function LogoutConfirm({
           <button
             type="button"
             onClick={onConfirm}
-            className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700"
+            className="rounded-lg px-4 py-2.5 text-sm font-semibold border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
           >
             Ya, Logout
           </button>

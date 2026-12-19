@@ -40,7 +40,7 @@ export function ForceDeleteShipmentButton({ shipment, onDeleted }: { shipment: P
           setError(null);
           setOpen(true);
         }}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-red-700"
+        className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
       >
         <Trash2 size={15} /> Hapus Permanen
       </button>
@@ -83,7 +83,7 @@ export function ForceDeleteShipmentButton({ shipment, onDeleted }: { shipment: P
                 type="button"
                 disabled={!matches || pending}
                 onClick={confirm}
-                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
               >
                 {pending ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
                 Ya, Hapus Permanen

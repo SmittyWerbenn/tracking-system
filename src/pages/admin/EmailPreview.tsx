@@ -276,7 +276,7 @@ export default function EmailPreview() {
                 <div className="mt-6 text-center">
                   <Link
                     to={`/tracking/${shipment.awb}`}
-                    className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-800"
+                    className="inline-flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-semibold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
                   >
                     <MapPin size={16} />
                     Lacak Kiriman

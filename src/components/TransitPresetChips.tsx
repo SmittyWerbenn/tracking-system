@@ -24,7 +24,7 @@ export function TransitPresetChips({ shipment, onPick }: Props) {
               key={p.id}
               type="button"
               onClick={() => onPick(r.keterangan, r.lokasi)}
-              className="inline-flex items-start gap-2 rounded-xl border border-slate-400 bg-slate-100 px-3 py-2 text-left text-[15px] font-medium leading-snug text-slate-700 shadow-sm hover:border-blue-500 hover:bg-slate-200 hover:text-blue-700"
+              className="inline-flex items-start gap-2 rounded-xl px-3 py-2 text-left text-[15px] font-medium leading-snug border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
             >
               <Type size={16} className="mt-0.5 shrink-0 text-slate-500" aria-hidden />
               <span>{r.keterangan}</span>

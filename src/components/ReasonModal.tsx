@@ -4,10 +4,10 @@ import { useState, type FormEvent, type ReactNode } from "react";
 type Tone = "danger" | "primary" | "warning" | "hold";
 
 const TONE_BUTTON: Record<Tone, string> = {
-  danger: "bg-rose-600 hover:bg-rose-700",
-  warning: "bg-rose-700 hover:bg-rose-800",
-  primary: "bg-emerald-600 hover:bg-emerald-700",
-  hold: "bg-orange-600 hover:bg-orange-700",
+  danger: "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100",
+  warning: "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100",
+  primary: "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100",
+  hold: "border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100",
 };
 
 interface Props {
@@ -71,13 +71,13 @@ export function ReasonModal({ title, children, reasonLabel, placeholder, confirm
           </p>
         )}
         <div className="mt-5 flex justify-end gap-2.5">
-          <button type="button" onClick={onClose} disabled={pending} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60">
+          <button type="button" onClick={onClose} disabled={pending} className="rounded-lg px-4 py-2.5 text-sm font-medium disabled:opacity-60 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100">
             Batal
           </button>
           <button
             type="submit"
             disabled={pending}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${TONE_BUTTON[tone]}`}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-5 py-2.5 text-sm font-semibold disabled:opacity-60 ${TONE_BUTTON[tone]}`}
           >
             {pending && <Loader2 size={15} className="animate-spin" />}
             {confirmLabel}

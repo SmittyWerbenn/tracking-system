@@ -350,7 +350,7 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
           <span>Placeholder:</span>
           {PLACEHOLDERS.map((ph) => (
-            <button key={ph} type="button" onClick={() => insertPlaceholder(ph)} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700 hover:bg-slate-200">
+            <button key={ph} type="button" onClick={() => insertPlaceholder(ph)} className="rounded px-1.5 py-0.5 font-mono border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100">
               {`{${ph}}`}
             </button>
           ))}
@@ -371,7 +371,7 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
             type="button"
             onClick={doPreview}
             disabled={!!busy || !subject.trim() || !body.trim() || unknownPh.length > 0}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
+            className="rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50 border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
           >
             {busy === "preview" ? "Memuat..." : "Pratinjau"}
           </button>
@@ -379,7 +379,7 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
             type="button"
             onClick={save}
             disabled={!!busy || clientErrors.length > 0 || !dirty}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className="rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
           >
             {busy === "save" ? "Menyimpan..." : "Simpan"}
           </button>

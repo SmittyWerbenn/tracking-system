@@ -312,7 +312,7 @@ export default function UserManagementView({ group }: { group: UserGroup }) {
             <button
               type="button"
               onClick={openAdd}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-900 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+              className="inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
             >
               <Plus size={16} /> {isDriverGroup ? "Tambah Driver" : "Tambah User"}
             </button>
@@ -354,14 +354,14 @@ export default function UserManagementView({ group }: { group: UserGroup }) {
         <div className="flex items-center gap-2">
           <button
             type="submit"
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-blue-900 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
           >
             <Search size={15} /> Cari
           </button>
           <button
             type="button"
             onClick={list.reset}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
           >
             <X size={14} /> Reset
           </button>
@@ -549,7 +549,7 @@ export default function UserManagementView({ group }: { group: UserGroup }) {
                 <button
                   type="button"
                   onClick={() => setDetail(null)}
-                  className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                  className="rounded-lg px-4 py-2.5 text-sm font-medium border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 >
                   Tutup
                 </button>
@@ -743,14 +743,14 @@ export default function UserManagementView({ group }: { group: UserGroup }) {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                  className="rounded-lg px-4 py-2.5 text-sm font-medium border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+                  className="rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
                 >
                   {saving ? "Menyimpan..." : "Simpan"}
                 </button>

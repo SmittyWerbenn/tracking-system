@@ -743,7 +743,7 @@ export default function CreateShipment() {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-semibold transition-colors disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
           >
             {submitting ? <Loader2 size={17} className="animate-spin" /> : <Package size={17} />}
             {submitting ? "Menerbitkan Resi..." : "Terbitkan Resi"}
@@ -841,13 +841,13 @@ export default function CreateShipment() {
               <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <button
                   onClick={() => navigate(adminPath(`/resi/${created.awb}`))}
-                  className="rounded-lg px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                  className="rounded-lg px-4 py-2.5 text-sm font-medium border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
                 >
                   Lihat Detail Resi
                 </button>
                 <button
                   onClick={() => navigate(adminPath(`/resi/${created.awb}/email`))}
-                  className="rounded-lg px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                  className="rounded-lg px-4 py-2.5 text-sm font-medium border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
                 >
                   Preview Email
                 </button>

@@ -67,14 +67,14 @@ export function DeactivateModal({ entityLabel, details, note, onConfirm, onClose
           </p>
         )}
         <div className="mt-5 flex flex-wrap justify-end gap-2.5">
-          <button type="button" onClick={onClose} disabled={pending} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60">
+          <button type="button" onClick={onClose} disabled={pending} className="rounded-lg px-4 py-2.5 text-sm font-medium disabled:opacity-60 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100">
             Batal
           </button>
           <button
             type="button"
             onClick={() => void confirm()}
             disabled={pending}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
           >
             {pending && <Loader2 size={15} className="animate-spin" />}
             {pending ? "Menonaktifkan..." : "Ya, Nonaktifkan"}

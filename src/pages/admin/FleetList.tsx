@@ -384,7 +384,7 @@ export default function FleetList() {
             <button
               type="submit"
               disabled={creating || isDuplicateNomorUnit}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
             >
               <Plus size={15} /> Simpan Truck
             </button>
@@ -598,8 +598,8 @@ export default function FleetList() {
             </label>
             {assignError && <p className="mt-3 text-sm font-medium text-red-600">{assignError}</p>}
             <div className="mt-5 flex justify-end gap-2.5">
-              <button type="button" onClick={() => setAssignTarget(null)} disabled={assignBusy} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60">Batal</button>
-              <button type="button" onClick={() => void submitAssign()} disabled={assignBusy} className="rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">Simpan Assignment</button>
+              <button type="button" onClick={() => setAssignTarget(null)} disabled={assignBusy} className="rounded-lg px-4 py-2.5 text-sm font-medium disabled:opacity-60 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100">Batal</button>
+              <button type="button" onClick={() => void submitAssign()} disabled={assignBusy} className="rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100">Simpan Assignment</button>
             </div>
           </div>
         </div>
@@ -732,13 +732,13 @@ export default function FleetList() {
                 <button
                   type="button"
                   onClick={() => setEditModalOpen(false)}
-                  className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                  className="rounded-lg px-4 py-2.5 text-sm font-medium border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+                  className="rounded-lg px-5 py-2.5 text-sm font-semibold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
                 >
                   Simpan
                 </button>

@@ -240,3 +240,49 @@ body {
 }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
+
+/* Tutorial tour (driver.js) */
+.driver-popover.gms-tour {
+  max-width: min(340px, calc(100vw - 24px));
+  border-radius: 12px;
+  padding: 16px;
+  color: #0f172a;
+}
+.driver-popover.gms-tour .driver-popover-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+.driver-popover.gms-tour .driver-popover-description {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #475569;
+}
+.driver-popover.gms-tour .driver-popover-progress-text {
+  font-size: 11px;
+  color: #94a3b8;
+}
+.driver-popover.gms-tour .driver-popover-footer button {
+  min-height: 36px;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: none;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+}
+.driver-popover.gms-tour .driver-popover-footer .driver-popover-next-btn {
+  background: #1e3a8a;
+  border-color: #1e3a8a;
+  color: #fff;
+}
+.driver-popover.gms-tour .driver-popover-footer .gms-tour-skip {
+  border-color: transparent;
+  color: #64748b;
+  margin-right: auto;
+}
+.driver-popover.gms-tour .driver-popover-navigation-btns {
+  flex-wrap: wrap;
+  gap: 6px;
+}

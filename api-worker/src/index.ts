@@ -32,6 +32,7 @@ import { registerClientLogoRoutes } from "./routes/clientlogos";
 import { registerDailyReportRoutes } from "./routes/dailyReport";
 import { runDailyReport, type ReportSlot } from "./dailyReport";
 import { registerClientReportRoutes } from "./routes/clientReports";
+import { registerTourRoutes } from "./routes/tours";
 import { runClientReports } from "./clientReport";
 
 const router = new Router();
@@ -62,6 +63,7 @@ registerRatePublishRoutes(router);
 registerClientLogoRoutes(router);
 registerDailyReportRoutes(router);
 registerClientReportRoutes(router);
+registerTourRoutes(router);
 registerHolidayRoutes(router);
 
 router.get("/api/health", async () => ok({ status: "ok", time: new Date().toISOString() }));

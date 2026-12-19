@@ -285,12 +285,14 @@ export default function DriverDashboard() {
         <button
           type="button"
           onClick={() => setScannerOpen(true)}
+          data-tour="driver-scan"
           className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border-2 border-blue-900 bg-blue-900 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
         >
           <ScanLine size={18} /> Scan AWB
         </button>
         <Link
           to={driverPath("/riwayat")}
+          data-tour="driver-riwayat"
           className="inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-blue-900 bg-white px-2.5 py-3 text-xs font-semibold text-blue-900 shadow-sm hover:bg-blue-50 min-[340px]:text-[13px] min-[360px]:text-sm min-[380px]:px-3.5"
         >
           <FileSpreadsheet size={16} /> Data Pengiriman
@@ -298,6 +300,7 @@ export default function DriverDashboard() {
         <button
           type="button"
           onClick={() => setManualOpen(true)}
+          data-tour="driver-manual"
           className="inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-blue-900 bg-white px-2.5 py-3 text-xs font-semibold text-blue-900 shadow-sm hover:bg-blue-50 min-[340px]:text-[13px] min-[360px]:text-sm min-[380px]:gap-2 min-[380px]:px-3.5"
         >
           <Keyboard size={18} /> Isi AWB Manual
@@ -305,7 +308,7 @@ export default function DriverDashboard() {
       </div>
 
       {trucks.length > 0 && (
-        <div className="mb-5">
+        <div className="mb-5" data-tour="driver-truck">
           {/* Primary unit - the truck this driver mainly runs */}
           <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-800 to-blue-950 p-4 shadow-md">
             <Truck size={96} className="pointer-events-none absolute -right-4 -top-4 rotate-12 text-white/10" />
@@ -350,7 +353,7 @@ export default function DriverDashboard() {
         </div>
       )}
 
-      <div className="mb-8 grid grid-cols-4 gap-3 sm:gap-7">
+      <div className="mb-8 grid grid-cols-4 gap-3 sm:gap-7" data-tour="driver-tabs">
         <button
           type="button"
           onClick={() => setFilter("aktif")}
@@ -384,6 +387,7 @@ export default function DriverDashboard() {
         <button
           type="button"
           onClick={() => setFilter("terbuka")}
+          data-tour="driver-terbuka"
           className={`rounded-xl border p-3 text-center transition-colors sm:p-4 ${
             filter === "terbuka" ? "border-violet-300 bg-violet-50" : "border-slate-200 bg-white"
           }`}

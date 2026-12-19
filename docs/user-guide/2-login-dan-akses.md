@@ -125,3 +125,12 @@ belum dikonfigurasi" — hubungi admin GMS melalui cara lain.
   - **WhatsApp Superadmin** — tujuan lupa password untuk akun GMS-Admin.
 - Bila nomor belum dikonfigurasi, tombol menampilkan keterangan bahwa nomor
   belum diatur — hubungi tim GMS melalui cara lain (telepon kantor, email).
+## 3.9 Tur Panduan (Tutorial)
+
+- Saat pertama kali login, Superadmin/Admin, Client, dan Driver otomatis
+  mendapat **tur singkat** yang menyorot menu-menu utama sesuai role.
+- Gunakan **Selanjutnya** / **Kembali** untuk berpindah langkah, atau
+  **Lewati** (juga tombol Esc) untuk menutup tur.
+- Tur yang sudah selesai atau dilewati tidak muncul otomatis lagi untuk akun
+  tersebut (tersimpan di server, berlaku di semua perangkat).
+- Klik **Panduan** (ikon tanda tanya di header) kapan saja untuk mengulang tur.

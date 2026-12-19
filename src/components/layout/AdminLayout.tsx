@@ -2,6 +2,7 @@ import { adminPath } from "../../utils/urls";
 import {
   Building2,
   CalendarOff,
+  CircleHelp,
   ChevronRight,
   Handshake,
   Headset,
@@ -37,6 +38,7 @@ import { useFileUrl } from "../../utils/useFileUrl";
 import { NotificationBell } from "./NotificationBell";
 import { HeaderClock } from "../HeaderClock";
 import { LogoutConfirm } from "../LogoutConfirm";
+import { useAppTour } from "../tour/useAppTour";
 
 interface NavItem {
   to: string;
@@ -45,6 +47,8 @@ interface NavItem {
   end?: boolean;
   /** Roles allowed to see this nav item. Omit to show it to every role. */
   roles?: UserRole[];
+  /** data-tour anchor for the tutorial tour (components/tour/tours.ts). */
+  tour?: string;
 }
 
 // Every role except Mitra - used for items a Mitra account shouldn't see
@@ -74,23 +78,24 @@ function getNavGroups(role: UserRole): { title: string; items: NavItem[] }[] {
     {
       title: "Operasional",
       items: [
-        { to: adminPath("/"), label: "Dashboard", icon: LayoutDashboard, end: true },
+        { to: adminPath("/"), label: "Dashboard", icon: LayoutDashboard, end: true, tour: "nav-dashboard" },
         {
           to: adminPath("/pengiriman/baru"),
           label: "Buat Pengiriman",
           icon: PackagePlus,
           end: true,
           roles: ["Superadmin", "Admin", "Client"],
+          tour: "nav-buat",
         },
-        { to: adminPath("/pengiriman"), label: isMitra ? "Paket Saya" : "Data Pengiriman", icon: Package, end: true },
-        { to: adminPath("/pemulihan-order"), label: "Pemulihan Order", icon: RotateCcw, end: true, roles: ADMIN_ONLY_ROLES },
-        { to: adminPath("/feedback"), label: "Feedback Customer", icon: MessageSquare, end: true, roles: NON_MITRA_ROLES },
+        { to: adminPath("/pengiriman"), label: isMitra ? "Paket Saya" : "Data Pengiriman", icon: Package, end: true, tour: "nav-data" },
+        { to: adminPath("/pemulihan-order"), label: "Pemulihan Order", icon: RotateCcw, end: true, roles: ADMIN_ONLY_ROLES, tour: "nav-recovery" },
+        { to: adminPath("/feedback"), label: "Feedback Customer", icon: MessageSquare, end: true, roles: NON_MITRA_ROLES, tour: "nav-feedback" },
       ],
     },
     {
       title: "Master Data",
       items: [
-        { to: adminPath("/armada"), label: "Master Armada", icon: Truck, end: false, roles: MASTER_DATA_ROLES },
+        { to: adminPath("/armada"), label: "Master Armada", icon: Truck, end: false, roles: MASTER_DATA_ROLES, tour: "nav-armada" },
         { to: adminPath("/kota"), label: "Kota & Titik Transit", icon: MapPinned, end: true, roles: MASTER_DATA_ROLES },
         { to: adminPath("/rate-publish"), label: "Rate Publish", icon: Tags, end: true, roles: PUBLISHED_VIEW_ROLES },
         { to: adminPath("/layanan"), label: "Master Layanan", icon: Layers, end: true, roles: PUBLISHED_VIEW_ROLES },
@@ -99,7 +104,7 @@ function getNavGroups(role: UserRole): { title: string; items: NavItem[] }[] {
     {
       title: "Manajemen User",
       items: [
-        { to: adminPath("/users"), label: "User Admin", icon: Users, end: true, roles: ADMIN_ONLY_ROLES },
+        { to: adminPath("/users"), label: "User Admin", icon: Users, end: true, roles: ADMIN_ONLY_ROLES, tour: "nav-users" },
         { to: adminPath("/users-driver"), label: "User Driver", icon: Truck, end: true, roles: ADMIN_ONLY_ROLES },
         { to: adminPath("/customer"), label: "Clients", icon: Building2, end: true, roles: ADMIN_ONLY_ROLES },
         { to: adminPath("/mitra"), label: "Mitra", icon: Handshake, end: true, roles: ADMIN_ONLY_ROLES },
@@ -114,7 +119,7 @@ function getNavGroups(role: UserRole): { title: string; items: NavItem[] }[] {
         { to: adminPath("/pengaturan/informasi-cs"), label: "Informasi CS", icon: Headset, end: true, roles: ADMIN_ONLY_ROLES },
         { to: adminPath("/pengaturan/info-bantuan"), label: "Informasi Bantuan", icon: LifeBuoy, end: true, roles: ADMIN_ONLY_ROLES },
         { to: adminPath("/pengaturan/hari-libur"), label: "Hari Libur", icon: CalendarOff, end: true, roles: ADMIN_ONLY_ROLES },
-        { to: adminPath("/pengaturan/laporan-otomatis"), label: "Laporan Otomatis", icon: Mail, end: true, roles: ADMIN_ONLY_ROLES },
+        { to: adminPath("/pengaturan/laporan-otomatis"), label: "Laporan Otomatis", icon: Mail, end: true, roles: ADMIN_ONLY_ROLES, tour: "nav-laporan" },
         // Client logo management on the Company Profile - Superadmin only.
         { to: adminPath("/company-profile"), label: "Client Company Profile", icon: ImageIcon, end: true, roles: ["Superadmin"] },
       ],
@@ -122,7 +127,7 @@ function getNavGroups(role: UserRole): { title: string; items: NavItem[] }[] {
     {
       title: "Sistem & Keamanan",
       items: [
-        { to: adminPath("/audit-log"), label: "Audit Log", icon: History, end: true, roles: ADMIN_ONLY_ROLES },
+        { to: adminPath("/audit-log"), label: "Audit Log", icon: History, end: true, roles: ADMIN_ONLY_ROLES, tour: "nav-audit" },
         { to: adminPath("/recycle-bin"), label: "Recycle Bin", icon: Trash2, end: true, roles: ["Superadmin"] },
       ],
     },
@@ -157,6 +162,14 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const signedIn = !!profile;
+  // Tutorial tour: on a phone the menu lives in the slide-in sidebar, so it is
+  // opened while the tour runs and closed again afterwards.
+  const tour = useAppTour({
+    onBeforeStart: () => {
+      if (window.innerWidth < 1024) setMobileOpen(true);
+    },
+    onEnd: () => setMobileOpen(false),
+  });
 
   // Hari libur dipakai preview Estimasi Tiba & KPI Percentage di CSV (hitungan sinkron di klien).
   useEffect(() => {
@@ -197,9 +210,24 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
           <HeaderClock />
-          <NotificationBell />
+          {tour.available && (
+            <button
+              type="button"
+              onClick={tour.start}
+              data-tour="header-panduan"
+              title="Panduan"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
+            >
+              <CircleHelp size={18} />
+              <span className="hidden md:inline">Panduan</span>
+            </button>
+          )}
+          <span data-tour="header-notif" className="inline-flex">
+            <NotificationBell />
+          </span>
           <NavLink
             to={adminPath("/pengaturan/akun")}
+            data-tour="header-akun"
             className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-slate-100"
             title="Pengaturan Akun"
           >
@@ -252,6 +280,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                         key={item.to}
                         to={item.to}
                         end={item.end}
+                        data-tour={item.tour}
                         onClick={() => setMobileOpen(false)}
                         className={({ isActive }) =>
                           `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${

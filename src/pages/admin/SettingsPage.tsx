@@ -193,6 +193,9 @@ export default function SettingsPage({ section = "tracking" }: { section?: Setti
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-slate-800">Kirim email notifikasi ke customer</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Jika dinonaktifkan, email notifikasi (resi baru, kendala, selesai) tidak dikirim ke customer.
+                </p>
               </div>
               <button
                 type="button"

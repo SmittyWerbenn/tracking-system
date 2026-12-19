@@ -21,16 +21,34 @@ const MAX_TOOL_ROUNDS = 5;
 const MAX_TOOL_CALLS = 10;
 export const MAX_AWB_LOOKUPS_PER_SESSION = 10;
 const DEFAULT_MODEL = "claude-opus-5-5";
+const DEFAULT_WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
 /** USD per 1M tokens (input, output) for the monthly cost cap. Unknown model -> the most expensive row. */
 const PRICES: Record<string, [number, number]> = {
   "claude-opus-5-5": [4, 20],
   "claude-sonnet-5-5": [2, 10],
   "claude-haiku-5-5": [0.1, 0.5],
+  // Cloudflare Workers AI (list prices; usage inside the daily free allocation is not billed).
+  "@cf/google/gemma-4-26b-a4b-it": [0.1, 0.3],
+  "@cf/zai-org/glm-4.7-flash": [0.0605, 0.4],
+  "@cf/openai/gpt-oss-20b": [0.2, 0.3],
+  "@cf/mistralai/mistral-small-3.1-24b-instruct": [0.351, 0.555],
+  "@cf/meta/llama-4-scout-17b-16e-instruct": [0.27, 0.85],
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast": [0.293, 2.253],
 };
 
+export function chatProvider(env: Env): "workers-ai" | "anthropic" {
+  return (env.CHAT_PROVIDER || "workers-ai").trim() === "anthropic" ? "anthropic" : "workers-ai";
+}
+
 export function chatModel(env: Env): string {
-  return (env.CHAT_MODEL || DEFAULT_MODEL).trim();
+  const fallback = chatProvider(env) === "anthropic" ? DEFAULT_MODEL : DEFAULT_WORKERS_AI_MODEL;
+  return (env.CHAT_MODEL || fallback).trim();
+}
+
+/** True when the active provider has what it needs (API key / AI binding). */
+export function chatConfigured(env: Env): boolean {
+  return chatProvider(env) === "anthropic" ? !!env.ANTHROPIC_API_KEY : !!env.AI;
 }
 
 /** Cost in micro-USD, rounded up. Cache writes at 1.25x input, cache reads at 0.1x (conservative). */
@@ -510,6 +528,100 @@ export interface ChatResult {
 
 /** One user turn: history (plain text, oldest first, ends with the new user message) -> reply, via a bounded tool loop. */
 export async function runChat(te: ToolEnv, role: string | null, history: ChatTurn[]): Promise<ChatResult> {
+  if (chatProvider(te.ctx.env) === "workers-ai") return runChatWorkersAi(te, role, history);
+  return runChatAnthropic(te, role, history);
+}
+
+/** OpenAI-style chat message for Workers AI. */
+type WaiMessage =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: WaiToolCall[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+interface WaiToolCall {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+}
+interface WaiResponse {
+  choices?: { message?: { content?: string | null; tool_calls?: WaiToolCall[] }; finish_reason?: string }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+  // Older Workers AI models answer in this shape instead.
+  response?: string | null;
+  tool_calls?: { name: string; arguments: unknown }[];
+}
+
+/** Cloudflare Workers AI (OpenAI-compatible chat + function calling); same tools, same RBAC, same limits. */
+async function runChatWorkersAi(te: ToolEnv, role: string | null, history: ChatTurn[]): Promise<ChatResult> {
+  const env = te.ctx.env;
+  const ai = env.AI;
+  if (!ai) throw new Error("Workers AI binding (AI) belum dikonfigurasi.");
+  const model = chatModel(env);
+  const tools = toolsFor(te.channel).map((t) => ({
+    type: "function" as const,
+    function: { name: t.name, description: t.description ?? "", parameters: t.input_schema as Record<string, unknown> },
+  }));
+  const messages: WaiMessage[] = [
+    {
+      role: "system",
+      content:
+        systemPrompt(te.channel, role) +
+        "\n\nSelalu jawab dalam bahasa yang sama dengan pertanyaan pengguna (Bahasa Indonesia bila pengguna memakai Bahasa Indonesia). Jangan mengarang data: gunakan tool untuk data GMS.",
+    },
+    ...history.map((t) => ({ role: t.role, content: t.content }) as WaiMessage),
+  ];
+  const usage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
+  const used: string[] = [];
+
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const last = round === MAX_TOOL_ROUNDS;
+    const raw = (await ai.run(model as Parameters<Ai["run"]>[0], {
+      messages,
+      ...(last ? {} : { tools, tool_choice: "auto" }),
+      max_tokens: 1536,
+      temperature: 0.2,
+    } as never)) as unknown as WaiResponse;
+    usage.input += raw.usage?.prompt_tokens ?? 0;
+    usage.output += raw.usage?.completion_tokens ?? 0;
+
+    const msg = raw.choices?.[0]?.message;
+    const text = String(msg?.content ?? raw.response ?? "").trim();
+    let calls: WaiToolCall[] = msg?.tool_calls ?? [];
+    if (!calls.length && raw.tool_calls?.length) {
+      calls = raw.tool_calls.map((c, i) => ({
+        id: `call_${round}_${i}`,
+        type: "function",
+        function: { name: c.name, arguments: typeof c.arguments === "string" ? c.arguments : JSON.stringify(c.arguments ?? {}) },
+      }));
+    }
+
+    if (last || calls.length === 0) {
+      if (!text) return { reply: "", outcome: "fallback", tools: used, usage };
+      return { reply: text, outcome: "ok", tools: used, usage };
+    }
+
+    messages.push({ role: "assistant", content: msg?.content ?? "", tool_calls: calls });
+    for (const call of calls) {
+      let content: string;
+      if (used.length >= MAX_TOOL_CALLS) {
+        content = JSON.stringify({ error: "Batas pemanggilan tool tercapai." });
+      } else {
+        used.push(call.function.name);
+        let input: Row = {};
+        try {
+          const parsed: unknown = JSON.parse(call.function.arguments || "{}");
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) input = parsed as Row;
+        } catch {
+          input = {};
+        }
+        content = JSON.stringify(await runTool(te, call.function.name, input)).slice(0, 8000);
+      }
+      messages.push({ role: "tool", tool_call_id: call.id, content });
+    }
+  }
+  return { reply: "", outcome: "fallback", tools: used, usage };
+}
+
+async function runChatAnthropic(te: ToolEnv, role: string | null, history: ChatTurn[]): Promise<ChatResult> {
   const env = te.ctx.env;
   const model = chatModel(env);
   const client = new Anthropic({

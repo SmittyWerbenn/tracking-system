@@ -16,7 +16,11 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   /** Optional override of the Claude API base URL (local tests point it at a mock). */
   ANTHROPIC_BASE_URL?: string;
-  /** Chatbot model id (default claude-opus-5-5; claude-haiku-5-5 is the cheap option). */
+  /** Chatbot provider: "workers-ai" (Cloudflare Workers AI, default) or "anthropic" (Claude API). */
+  CHAT_PROVIDER?: string;
+  /** Workers AI binding (used when CHAT_PROVIDER is "workers-ai"). */
+  AI?: Ai;
+  /** Chatbot model id. Workers AI default @cf/google/gemma-4-26b-a4b-it; Claude default claude-opus-5-5. */
   CHAT_MODEL?: string;
   /** Monthly chatbot spend cap in USD; when reached the bot answers with the CS fallback. */
   CHAT_MONTHLY_BUDGET_USD?: string;

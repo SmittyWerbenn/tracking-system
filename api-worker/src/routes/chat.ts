@@ -16,7 +16,7 @@ import { loadContactInfo } from "./settings";
 import { normalizeWhatsApp } from "../help";
 import { parsePagination, pageMeta } from "../pagination";
 import {
-  CHAT_MAX_MESSAGE_CHARS, MAX_AWB_LOOKUPS_PER_SESSION, chatModel, costMicroUsd, runChat,
+  CHAT_MAX_MESSAGE_CHARS, MAX_AWB_LOOKUPS_PER_SESSION, chatConfigured, chatModel, costMicroUsd, runChat,
   type ChatChannel, type ChatTurn,
 } from "../chatbot";
 
@@ -122,7 +122,7 @@ async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Pr
   let usage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
   const model = chatModel(ctx.env);
 
-  if (ctx.env.CHAT_ENABLED === "false" || !ctx.env.ANTHROPIC_API_KEY) outcome = "disabled";
+  if (ctx.env.CHAT_ENABLED === "false" || !chatConfigured(ctx.env)) outcome = "disabled";
   else if (await overBudget(ctx)) outcome = "budget";
   else {
     let lookups = session.awb_lookups;

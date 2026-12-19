@@ -31,6 +31,8 @@ import { registerRatePublishRoutes } from "./routes/ratepublish";
 import { registerClientLogoRoutes } from "./routes/clientlogos";
 import { registerDailyReportRoutes } from "./routes/dailyReport";
 import { runDailyReport, type ReportSlot } from "./dailyReport";
+import { registerClientReportRoutes } from "./routes/clientReports";
+import { runClientReports } from "./clientReport";
 
 const router = new Router();
 registerAuthRoutes(router);
@@ -59,6 +61,7 @@ registerHoldRoutes(router);
 registerRatePublishRoutes(router);
 registerClientLogoRoutes(router);
 registerDailyReportRoutes(router);
+registerClientReportRoutes(router);
 registerHolidayRoutes(router);
 
 router.get("/api/health", async () => ok({ status: "ok", time: new Date().toISOString() }));
@@ -163,6 +166,19 @@ export default {
       } catch (err) {
         console.error(JSON.stringify({
           module: "DailyReport",
+          event: "scheduled_error",
+          cron: event.cron,
+          slot,
+          error: err instanceof Error ? err.message : String(err),
+        }));
+      }
+      // Laporan Otomatis per Client ID (only clients set to Aktif). Separate try so a failure in one
+      // report type never blocks the other.
+      try {
+        await runClientReports(env, slot);
+      } catch (err) {
+        console.error(JSON.stringify({
+          module: "ClientReport",
           event: "scheduled_error",
           cron: event.cron,
           slot,

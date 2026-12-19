@@ -104,6 +104,22 @@ interface SendReportBody {
   html?: string;
   csvContent?: string;
   csvFilename?: string;
+  /** Optional: several To recipients (Laporan Otomatis per client). `to` stays required for old callers. */
+  toList?: string[];
+  /** Optional CC recipients. */
+  cc?: string[];
+}
+
+const REPORT_EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+function cleanEmailList(v: unknown): string[] | null {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > 20) return null;
+  const out: string[] = [];
+  for (const e of v) {
+    if (typeof e !== "string" || !REPORT_EMAIL_RE.test(e.trim())) return null;
+    out.push(e.trim());
+  }
+  return out;
 }
 
 function corsHeaders(origin: string | null, allowedOrigins: string[]): HeadersInit {
@@ -285,6 +301,11 @@ export default {
       if (!data.to || !data.subject || !data.html || !data.csvContent || !data.csvFilename) {
         return json({ ok: false, error: "Data laporan tidak lengkap (to/subject/html/csvContent/csvFilename wajib diisi)." }, 400, cors);
       }
+      const toList = cleanEmailList(data.toList);
+      const ccList = cleanEmailList(data.cc);
+      if (!toList || !ccList) {
+        return json({ ok: false, error: "Daftar email penerima (toList/cc) tidak valid." }, 400, cors);
+      }
 
       const senderName = env.BREVO_SENDER_NAME || "PT Gangsar Mitra Suatama";
       const fromName = env.BREVO_FROM_NAME || senderName;
@@ -301,7 +322,8 @@ export default {
 
         await mailer.send({
           from: { name: fromName, email: env.BREVO_SENDER_EMAIL },
-          to: { name: data.toName || "", email: data.to },
+          to: toList.length ? toList : { name: data.toName || "", email: data.to },
+          ...(ccList.length ? { cc: ccList } : {}),
           subject: data.subject,
           html: data.html,
           attachments: [

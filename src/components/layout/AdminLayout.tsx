@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   LogOut,
+  Mail,
   MapPinned,
   Menu,
   MessageSquare,
@@ -113,6 +114,7 @@ function getNavGroups(role: UserRole): { title: string; items: NavItem[] }[] {
         { to: adminPath("/pengaturan/informasi-cs"), label: "Informasi CS", icon: Headset, end: true, roles: ADMIN_ONLY_ROLES },
         { to: adminPath("/pengaturan/info-bantuan"), label: "Informasi Bantuan", icon: LifeBuoy, end: true, roles: ADMIN_ONLY_ROLES },
         { to: adminPath("/pengaturan/hari-libur"), label: "Hari Libur", icon: CalendarOff, end: true, roles: ADMIN_ONLY_ROLES },
+        { to: adminPath("/pengaturan/laporan-otomatis"), label: "Laporan Otomatis", icon: Mail, end: true, roles: ADMIN_ONLY_ROLES },
         // Client logo management on the Company Profile - Superadmin only.
         { to: adminPath("/company-profile"), label: "Client Company Profile", icon: ImageIcon, end: true, roles: ["Superadmin"] },
       ],

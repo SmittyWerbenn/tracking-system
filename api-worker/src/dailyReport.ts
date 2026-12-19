@@ -101,7 +101,7 @@ function slotTimeLabel(slot: ReportSlot): string {
  * Also prevents formula injection by prefixing cells that start with =, +, -,
  * @, TAB, or CR with a single quote (so Excel/WPS won't interpret them as
  * formulas). */
-function csvCell(value: unknown): string {
+export function csvCell(value: unknown): string {
   const raw = value == null ? "" : String(value);
   // Formula injection defence: prefix dangerous leading characters.
   // Keep each value on one line so Excel/Sheets rows stay tidy.
@@ -158,7 +158,7 @@ function csvFilename(date: string, slot: ReportSlot): string {
 // HTML email body
 // ---------------------------------------------------------------------------
 
-function statusGroup(status: string): string {
+export function statusGroup(status: string): string {
   if (status === "Selesai / Terkirim") return "Terikirim";
   if (status === "Dibatalkan") return "Dibatalkan";
   if (status === "Hold") return "Hold";

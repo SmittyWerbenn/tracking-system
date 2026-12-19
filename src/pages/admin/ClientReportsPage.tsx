@@ -1,0 +1,463 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AdminLayout } from "../../components/layout/AdminLayout";
+import { ApiError, api } from "../../utils/apiClient";
+
+/** Konfigurasi > Laporan Otomatis: laporan harian per Client ID (11:00 & 17:00 WIB), Superadmin / Admin. */
+
+interface ClientRow {
+  clientId: string;
+  nama: string;
+  configured: boolean;
+  aktif: boolean;
+  jumlahTo: number;
+  jumlahCc: number;
+  diubahOleh: string | null;
+  diubahPada: string | null;
+  lastRun: { status: string; at: string; slot: string; error: string | null } | null;
+}
+
+interface Settings {
+  clientId: string;
+  aktif: boolean;
+  subject: string;
+  body: string;
+  to: string[];
+  cc: string[];
+  diubahOleh: string | null;
+  diubahPada: string | null;
+}
+
+interface Run {
+  id: string;
+  tanggal: string;
+  slot: string;
+  status: string;
+  jumlahPengiriman: number | null;
+  penerima: string | null;
+  error: string | null;
+  dikirimOleh: string | null;
+  createdAt: string;
+}
+
+interface Preview {
+  subject: string;
+  html: string;
+  total: number;
+  csvFilename: string;
+}
+
+const PLACEHOLDERS = ["client_id", "nama_client", "tanggal", "jam_laporan", "jumlah_pengiriman"];
+const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+
+function splitEmails(text: string): string[] {
+  return text
+    .split(/[\s,;]+/)
+    .map((e) => e.trim())
+    .filter(Boolean);
+}
+
+function fmtTime(iso: string | null): string {
+  if (!iso) return "-";
+  return new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" }) + " WIB";
+}
+
+function slotLabel(slot: string): string {
+  return slot === "test" ? "Kirim Uji" : `Jadwal ${slot}:00`;
+}
+
+function RunStatus({ status }: { status: string }) {
+  const cls =
+    status === "sent"
+      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+      : status === "failed"
+        ? "bg-red-50 text-red-700 ring-red-200"
+        : "bg-slate-50 text-slate-600 ring-slate-200";
+  const label = status === "sent" ? "Terkirim" : status === "failed" ? "Gagal" : "Mengirim";
+  return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${cls}`}>{label}</span>;
+}
+
+export default function ClientReportsPage() {
+  const [clients, setClients] = useState<ClientRow[]>([]);
+  const [listError, setListError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const loadList = useCallback(async () => {
+    try {
+      const res = await api.get<{ items: ClientRow[] }>("/api/admin/client-reports");
+      setClients(res.items);
+    } catch (e) {
+      setListError(e instanceof ApiError ? e.message : "Gagal memuat daftar client.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadList();
+  }, [loadList]);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return clients.filter((c) => !q || c.clientId.toLowerCase().includes(q) || c.nama.toLowerCase().includes(q));
+  }, [clients, query]);
+
+  return (
+    <AdminLayout>
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">Laporan Otomatis per Client</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Email laporan harian berisi pengiriman milik satu Client ID saja (dibuat hari ini sampai jam laporan), dengan lampiran CSV yang bisa dibuka di
+          Excel. Dikirim otomatis pukul 11:00 dan 17:00 WIB untuk client berstatus Aktif.
+        </p>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-100 p-3">
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari Client ID / nama"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          {listError && <p className="p-3 text-sm text-red-600">{listError}</p>}
+          <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
+            {shown.map((c) => (
+              <li key={c.clientId}>
+                <button
+                  type="button"
+                  onClick={() => setSelected(c.clientId)}
+                  className={`flex w-full items-start justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-slate-50 ${selected === c.clientId ? "bg-slate-100" : ""}`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-mono font-semibold text-slate-900">{c.clientId}</div>
+                    <div className="truncate text-slate-600">{c.nama}</div>
+                    {c.lastRun && (
+                      <div className="mt-1 text-xs text-slate-500">
+                        Terakhir: {fmtTime(c.lastRun.at)} · {c.lastRun.status === "sent" ? "terkirim" : c.lastRun.status === "failed" ? "gagal" : c.lastRun.status}
+                      </div>
+                    )}
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
+                      c.aktif ? "bg-emerald-100 text-emerald-700" : c.configured ? "bg-slate-100 text-slate-600" : "bg-slate-50 text-slate-400"
+                    }`}
+                  >
+                    {c.aktif ? "Aktif" : c.configured ? "Non-aktif" : "Belum diatur"}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {shown.length === 0 && !listError && <li className="px-4 py-6 text-center text-sm text-slate-500">Tidak ada client.</li>}
+          </ul>
+        </section>
+
+        <section>
+          {selected ? (
+            <ClientReportEditor key={selected} clientId={selected} onSaved={loadList} />
+          ) : (
+            <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+              Pilih client di sebelah kiri untuk mengatur laporannya.
+            </div>
+          )}
+        </section>
+      </div>
+    </AdminLayout>
+  );
+}
+
+function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: () => void }) {
+  const [nama, setNama] = useState("");
+  const [aktif, setAktif] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [toText, setToText] = useState("");
+  const [ccText, setCcText] = useState("");
+  const [meta, setMeta] = useState<{ diubahOleh: string | null; diubahPada: string | null; configured: boolean }>({
+    diubahOleh: null,
+    diubahPada: null,
+    configured: false,
+  });
+  const [saved, setSaved] = useState<string>("");
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [busy, setBusy] = useState<"" | "load" | "save" | "preview" | "test">("load");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const snapshot = (s: { aktif: boolean; subject: string; body: string; to: string; cc: string }) => JSON.stringify(s);
+  const current = snapshot({ aktif, subject, body, to: splitEmails(toText).join(","), cc: splitEmails(ccText).join(",") });
+  const dirty = busy !== "load" && current !== saved;
+
+  const loadRuns = useCallback(async () => {
+    const res = await api.get<{ items: Run[] }>(`/api/admin/client-reports/${encodeURIComponent(clientId)}/runs`);
+    setRuns(res.items);
+  }, [clientId]);
+
+  const apply = useCallback((s: Settings) => {
+    setAktif(s.aktif);
+    setSubject(s.subject);
+    setBody(s.body);
+    setToText(s.to.join("\n"));
+    setCcText(s.cc.join("\n"));
+    setSaved(snapshot({ aktif: s.aktif, subject: s.subject, body: s.body, to: s.to.join(","), cc: s.cc.join(",") }));
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await api.get<{ settings: Settings; nama: string; configured: boolean }>(`/api/admin/client-reports/${encodeURIComponent(clientId)}`);
+        setNama(res.nama);
+        apply(res.settings);
+        setMeta({ diubahOleh: res.settings.diubahOleh, diubahPada: res.settings.diubahPada, configured: res.configured });
+        await loadRuns();
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : "Gagal memuat pengaturan.");
+      } finally {
+        setBusy("");
+      }
+    })();
+  }, [clientId, apply, loadRuns]);
+
+  const toList = splitEmails(toText);
+  const ccList = splitEmails(ccText);
+  const invalid = [...toList, ...ccList].filter((e) => !EMAIL_RE.test(e));
+  const unknownPh = [...`${subject}\n${body}`.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((k) => !PLACEHOLDERS.includes(k));
+  const clientErrors: string[] = [];
+  if (invalid.length) clientErrors.push(`Format email tidak valid: ${invalid.join(", ")}`);
+  if (unknownPh.length) clientErrors.push(`Placeholder tidak dikenal: ${[...new Set(unknownPh)].map((k) => `{${k}}`).join(", ")}`);
+  if (aktif && toList.length === 0) clientErrors.push("Isi minimal satu email penerima (To) untuk mengaktifkan laporan.");
+  if (!subject.trim()) clientErrors.push("Subject wajib diisi.");
+  if (!body.trim()) clientErrors.push("Isi email wajib diisi.");
+
+  async function doPreview() {
+    setError(null);
+    setNotice(null);
+    setBusy("preview");
+    try {
+      setPreview(await api.post<Preview>(`/api/admin/client-reports/${encodeURIComponent(clientId)}/preview`, { subject, body }));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Gagal membuat pratinjau.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function save() {
+    setError(null);
+    setNotice(null);
+    setBusy("save");
+    try {
+      const res = await api.patch<{ settings: Settings }>(`/api/admin/client-reports/${encodeURIComponent(clientId)}`, {
+        aktif,
+        subject,
+        body,
+        to: toList,
+        cc: ccList,
+      });
+      apply(res.settings);
+      setMeta({ diubahOleh: res.settings.diubahOleh, diubahPada: res.settings.diubahPada, configured: true });
+      setNotice("Pengaturan disimpan.");
+      setPreview(null);
+      onSaved();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Gagal menyimpan.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function sendTest() {
+    setError(null);
+    setNotice(null);
+    setBusy("test");
+    try {
+      const res = await api.post<{ total?: number }>(`/api/admin/client-reports/${encodeURIComponent(clientId)}/test`);
+      setNotice(`Email uji terkirim ke penerima tersimpan (${res.total ?? 0} pengiriman).`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Kirim uji gagal.");
+    } finally {
+      setBusy("");
+      void loadRuns().catch(() => {});
+      onSaved();
+    }
+  }
+
+  function insertPlaceholder(ph: string) {
+    setBody((b) => `${b}{${ph}}`);
+  }
+
+  if (busy === "load") return <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Memuat...</div>;
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">
+              <span className="font-mono">{clientId}</span> · {nama}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {meta.configured ? `Terakhir diubah ${fmtTime(meta.diubahPada)} oleh ${meta.diubahOleh ?? "-"}` : "Belum pernah disimpan (isian di bawah adalah template bawaan)."}
+            </p>
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+            <span className={aktif ? "text-emerald-700" : "text-slate-500"}>{aktif ? "Aktif" : "Non-aktif"}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={aktif}
+              onClick={() => setAktif((v) => !v)}
+              className={`relative h-6 w-11 rounded-full transition ${aktif ? "bg-emerald-500" : "bg-slate-300"}`}
+            >
+              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${aktif ? "left-[22px]" : "left-0.5"}`} />
+            </button>
+          </label>
+        </div>
+        {!aktif && <p className="mt-2 text-xs text-slate-500">Non-aktif: laporan terjadwal tidak dikirim. Pengaturan tetap tersimpan.</p>}
+
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <label className="text-sm">
+            <span className="block text-slate-600">Penerima (To)</span>
+            <textarea
+              rows={3}
+              value={toText}
+              onChange={(e) => setToText(e.target.value)}
+              placeholder="satu email per baris, atau pisahkan dengan koma"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+            />
+          </label>
+          <label className="text-sm">
+            <span className="block text-slate-600">CC (opsional)</span>
+            <textarea
+              rows={3}
+              value={ccText}
+              onChange={(e) => setCcText(e.target.value)}
+              placeholder="satu email per baris, atau pisahkan dengan koma"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+            />
+          </label>
+        </div>
+
+        <label className="mt-4 block text-sm">
+          <span className="block text-slate-600">Subject</span>
+          <input value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+        </label>
+        <label className="mt-4 block text-sm">
+          <span className="block text-slate-600">Isi email</span>
+          <textarea rows={9} value={body} maxLength={5000} onChange={(e) => setBody(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </label>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+          <span>Placeholder:</span>
+          {PLACEHOLDERS.map((ph) => (
+            <button key={ph} type="button" onClick={() => insertPlaceholder(ph)} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700 hover:bg-slate-200">
+              {`{${ph}}`}
+            </button>
+          ))}
+        </div>
+
+        {clientErrors.length > 0 && (
+          <ul className="mt-3 list-inside list-disc text-sm text-red-600">
+            {clientErrors.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        )}
+        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+        {notice && <p className="mt-3 text-sm text-emerald-700">{notice}</p>}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={doPreview}
+            disabled={!!busy || !subject.trim() || !body.trim() || unknownPh.length > 0}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
+          >
+            {busy === "preview" ? "Memuat..." : "Pratinjau"}
+          </button>
+          <button
+            type="button"
+            onClick={save}
+            disabled={!!busy || clientErrors.length > 0 || !dirty}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {busy === "save" ? "Menyimpan..." : "Simpan"}
+          </button>
+          <button
+            type="button"
+            onClick={sendTest}
+            disabled={!!busy || dirty || !meta.configured}
+            title={dirty ? "Simpan perubahan dulu" : !meta.configured ? "Simpan pengaturan dulu" : "Kirim laporan hari ini ke penerima tersimpan"}
+            className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800 disabled:opacity-50"
+          >
+            {busy === "test" ? "Mengirim..." : "Kirim Uji Sekarang"}
+          </button>
+        </div>
+        {dirty && meta.configured && <p className="mt-2 text-xs text-amber-700">Ada perubahan yang belum disimpan. Kirim Uji memakai pengaturan tersimpan.</p>}
+      </div>
+
+      {preview && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">Pratinjau (data hari ini)</h3>
+              <p className="mt-1 text-sm">
+                <span className="text-slate-500">Subject:</span> <span className="font-medium">{preview.subject}</span>
+              </p>
+              <p className="text-xs text-slate-500">
+                Lampiran: {preview.csvFilename} · {preview.total} pengiriman
+              </p>
+            </div>
+            <button type="button" onClick={() => setPreview(null)} className="text-xs text-slate-500 underline">
+              Tutup
+            </button>
+          </div>
+          <iframe title="Pratinjau email" sandbox="" srcDoc={preview.html} className="mt-3 h-[480px] w-full rounded-lg border border-slate-200 bg-slate-100" />
+        </div>
+      )}
+
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <h3 className="border-b border-slate-100 px-5 py-3 text-sm font-semibold text-slate-900">Riwayat Pengiriman</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-left text-xs text-slate-500">
+              <tr>
+                <th className="px-4 py-2 font-medium">Waktu</th>
+                <th className="px-4 py-2 font-medium">Jenis</th>
+                <th className="px-4 py-2 font-medium">Status</th>
+                <th className="px-4 py-2 font-medium">Jumlah</th>
+                <th className="px-4 py-2 font-medium">Penerima / Alasan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {runs.map((r) => (
+                <tr key={r.id} className="align-top">
+                  <td className="whitespace-nowrap px-4 py-2">{fmtTime(r.createdAt)}</td>
+                  <td className="whitespace-nowrap px-4 py-2">
+                    {slotLabel(r.slot)}
+                    {r.slot === "test" && r.dikirimOleh ? <span className="block text-xs text-slate-500">oleh {r.dikirimOleh}</span> : null}
+                  </td>
+                  <td className="px-4 py-2">
+                    <RunStatus status={r.status} />
+                  </td>
+                  <td className="px-4 py-2">{r.jumlahPengiriman ?? "-"}</td>
+                  <td className="px-4 py-2 text-xs">
+                    <div className="break-all text-slate-600">{r.penerima}</div>
+                    {r.error && <div className="mt-0.5 text-red-600">{r.error}</div>}
+                  </td>
+                </tr>
+              ))}
+              {runs.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
+                    Belum ada pengiriman.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

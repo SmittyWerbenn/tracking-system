@@ -129,7 +129,7 @@ export default function EmailPreview() {
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold text-slate-900">Preview Email Customer</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Email notifikasi resi dikirim ke pelanggan melalui SMTP Brevo.
+            Email notifikasi resi dikirim ke pelanggan melalui SMTP email GMS.
           </p>
         </div>
         {sending ? (
@@ -177,7 +177,7 @@ export default function EmailPreview() {
             <p className="mt-2 text-xs text-red-600">
               {/sesi login/i.test(error)
                 ? "Sesi login Anda bermasalah, bukan konfigurasi SMTP."
-                : "Jika masalah berlanjut, periksa secret SMTP Worker (login, SMTP key, dan sender terverifikasi di Brevo)."}
+                : "Jika masalah berlanjut, periksa secret SMTP Worker (login, SMTP key, dan sender terverifikasi di penyedia email)."}
             </p>
           </div>
         )

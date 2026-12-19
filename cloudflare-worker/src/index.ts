@@ -40,14 +40,14 @@ function classifySmtpError(err: unknown): { code: string; error: string; status:
     return {
       code: "SMTP_AUTH",
       error:
-        "Autentikasi SMTP Brevo ditolak. Pastikan BREVO_SMTP_LOGIN berformat xxxx@smtp-brevo.com dan BREVO_SMTP_KEY memakai SMTP key (xsmtpsib-...), bukan API key (xkeysib-...).",
+        "Autentikasi SMTP ditolak. Pastikan login SMTP sesuai format dan key yang dipakai adalah SMTP key, bukan API key.",
       status: 502,
     };
   }
   if (/sender|from address|not verified|not validated|not allowed|550 5\.7|domain/.test(msg)) {
     return {
       code: "SMTP_SENDER",
-      error: "Sender email belum terverifikasi di Brevo. Verifikasi BREVO_SENDER_EMAIL di Brevo > Senders & IP.",
+      error: "Sender email belum terverifikasi di penyedia email. Verifikasi alamat sender terlebih dahulu.",
       status: 502,
     };
   }
@@ -55,7 +55,7 @@ function classifySmtpError(err: unknown): { code: string; error: string; status:
     return { code: "SMTP_RECIPIENT", error: "Alamat email penerima tidak valid atau ditolak server.", status: 422 };
   }
   if (/connect|timeout|timed out|socket|econn/.test(msg)) {
-    return { code: "SMTP_CONNECT", error: "Tidak dapat terhubung ke server SMTP Brevo. Coba lagi beberapa saat.", status: 502 };
+    return { code: "SMTP_CONNECT", error: "Tidak dapat terhubung ke server SMTP. Coba lagi beberapa saat.", status: 502 };
   }
   return { code: "SMTP_UNKNOWN", error: "Gagal mengirim email melalui SMTP.", status: 500 };
 }

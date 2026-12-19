@@ -226,7 +226,7 @@ export default function SettingsPage({ section = "tracking" }: { section?: Setti
 
             <div className="mt-5 border-t border-slate-100 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium text-slate-700">Status koneksi SMTP Brevo</p>
+                <p className="text-sm font-medium text-slate-700">Status koneksi SMTP Email</p>
                 <button
                   type="button"
                   onClick={runHealthCheck}
@@ -242,12 +242,12 @@ export default function SettingsPage({ section = "tracking" }: { section?: Setti
                     health.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
                   }`}
                 >
-                  <p className="font-medium">{health.ok ? "Terhubung — login SMTP Brevo valid." : "Bermasalah"}</p>
+                  <p className="font-medium">{health.ok ? "Terhubung — login SMTP valid." : "Bermasalah"}</p>
                   {!health.ok && health.error && <p className="mt-0.5 break-words">{health.error}</p>}
                   {health.checks && (
                     <ul className="mt-2 space-y-0.5 text-xs">
                       <li>Host SMTP: {health.checks.host ? "terisi" : "kosong"}</li>
-                      <li>Format login (@smtp-brevo.com): {health.checks.loginFormat ? "sesuai" : "tidak sesuai"}</li>
+                      <li>Format login: {health.checks.loginFormat ? "sesuai" : "tidak sesuai"}</li>
                       <li>Jenis key: {health.checks.keyType}</li>
                       <li>Sender email: {health.checks.senderSet ? "terisi" : "kosong"}</li>
                       {health.checkedAt && <li>Dicek: {new Date(health.checkedAt).toLocaleString("id-ID")}</li>}

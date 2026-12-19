@@ -17,6 +17,8 @@ import {
   type DriverShipmentSummary,
   type DriverTruckInfo,
   type OpenShipmentSummary,
+  type OpenShipmentsResult,
+  type ActiveDriverShipment,
 } from "../../utils/driverApi";
 import { ApiError } from "../../utils/apiClient";
 import { formatTanggalPanjang } from "../../utils/format";
@@ -33,6 +35,8 @@ export default function DriverDashboard() {
   const [trucks, setTrucks] = useState<DriverTruckInfo[]>([]);
   const [openShipments, setOpenShipments] = useState<OpenShipmentSummary[] | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
+  // Set while the driver still holds a shipment (pending claim / unfinished job): every other "Ambil Pesanan" is disabled.
+  const [activeShipment, setActiveShipment] = useState<ActiveDriverShipment | null>(null);
   // The API answers 403 when this Driver account is not linked to a driver
   // record / truck yet. That is "no data", not a failure, so it is shown as
   // an empty state instead of an error banner.
@@ -79,8 +83,13 @@ export default function DriverDashboard() {
       .catch(onShipmentsError);
   }
 
+  function applyOpenShipments(res: OpenShipmentsResult) {
+    setOpenShipments(res.items);
+    setActiveShipment(res.activeShipment);
+  }
+
   function loadOpenShipments() {
-    fetchOpenShipments().then(setOpenShipments).catch(onOpenShipmentsError);
+    fetchOpenShipments().then(applyOpenShipments).catch(onOpenShipmentsError);
   }
 
   useEffect(() => {
@@ -104,7 +113,7 @@ export default function DriverDashboard() {
             setUnlinked(false);
           })
           .catch(onShipmentsError),
-        fetchOpenShipments().then(setOpenShipments).catch(onOpenShipmentsError),
+        fetchOpenShipments().then(applyOpenShipments).catch(onOpenShipmentsError),
         fetchDriverTrucks().then(setTrucks).catch(() => {}),
       ]);
     } finally {
@@ -120,6 +129,8 @@ export default function DriverDashboard() {
       loadOpenShipments();
     } catch (err) {
       setOpenError(err instanceof Error ? err.message : "Gagal mengambil pesanan.");
+      // A 409 may mean another job is now held - refresh so the lock banner / disabled buttons show.
+      if (err instanceof ApiError && err.status === 409) loadOpenShipments();
     } finally {
       setClaimingAwb(null);
     }
@@ -493,6 +504,7 @@ export default function DriverDashboard() {
               <OpenShipmentCard
                 item={scanResult}
                 claiming={claimingAwb === scanResult.awb}
+                lockedBy={activeShipment && activeShipment.awb !== scanResult.awb ? activeShipment : null}
                 onClaim={() => handleClaim(scanResult.awb)}
                 onCancel={() => handleCancelClaim(scanResult.awb)}
                 highlighted
@@ -500,6 +512,8 @@ export default function DriverDashboard() {
             </div>
           )}
           </div>
+
+          {activeShipment && <ActiveShipmentNotice active={activeShipment} />}
 
           {openError && (
             <div className="mb-3 flex items-center gap-2 rounded-lg bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
@@ -529,6 +543,7 @@ export default function DriverDashboard() {
                   key={s.awb}
                   item={s}
                   claiming={claimingAwb === s.awb}
+                  lockedBy={activeShipment && activeShipment.awb !== s.awb ? activeShipment : null}
                   onClaim={() => handleClaim(s.awb)}
                   onCancel={() => handleCancelClaim(s.awb)}
                 />
@@ -583,22 +598,60 @@ export default function DriverDashboard() {
   );
 }
 
+/** Link to the shipment the driver still holds: its detail page when assigned, its card in this list when the claim is pending. */
+function ActiveAwbLink({ active }: { active: ActiveDriverShipment }) {
+  const cls = "font-mono font-bold underline underline-offset-2 hover:text-amber-950";
+  return active.kind === "assigned" ? (
+    <Link to={driverPath(`/shipments/${encodeURIComponent(active.awb)}`)} className={cls}>{active.awb}</Link>
+  ) : (
+    <a
+      href={`#open-${active.awb}`}
+      onClick={(e) => {
+        e.preventDefault();
+        document.getElementById(`open-${active.awb}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }}
+      className={cls}
+    >
+      {active.awb}
+    </a>
+  );
+}
+
+function ActiveShipmentNotice({ active }: { active: ActiveDriverShipment }) {
+  return (
+    <div className="mb-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
+      <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+      <p>
+        {active.kind === "assigned" ? (
+          <>Anda masih punya pengiriman <ActiveAwbLink active={active} /> yang sedang berjalan. Selesaikan dulu sebelum mengambil order baru.</>
+        ) : (
+          <>Anda masih punya klaim <ActiveAwbLink active={active} /> yang menunggu konfirmasi admin. Batalkan klaim itu atau tunggu keputusannya sebelum mengambil order baru.</>
+        )}
+      </p>
+    </div>
+  );
+}
+
 function OpenShipmentCard({
   item,
   claiming,
+  lockedBy = null,
   onClaim,
   onCancel,
   highlighted = false,
 }: {
   item: OpenShipmentSummary;
   claiming: boolean;
+  /** The shipment the driver still holds; when set this card's claim button is disabled. */
+  lockedBy?: ActiveDriverShipment | null;
   onClaim: () => void;
   onCancel: () => void;
   highlighted?: boolean;
 }) {
   return (
     <div
-      className={`rounded-xl border bg-white p-4 shadow-sm ${
+      id={`open-${item.awb}`}
+      className={`scroll-mt-20 rounded-xl border bg-white p-4 shadow-sm ${
         highlighted ? "border-violet-300 ring-2 ring-violet-100" : "border-slate-200"
       }`}
     >
@@ -651,15 +704,24 @@ function OpenShipmentCard({
           Batalkan Klaim
         </button>
       ) : (
-        <button
-          type="button"
-          disabled={claiming}
-          onClick={onClaim}
-          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-violet-600 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
-        >
-          {claiming ? <Loader2 size={13} className="animate-spin" /> : <PackageSearch size={13} />}
-          Ambil Pesanan
-        </button>
+        <>
+          <button
+            type="button"
+            disabled={claiming || !!lockedBy}
+            onClick={onClaim}
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-violet-600 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:hover:bg-slate-300"
+          >
+            {claiming ? <Loader2 size={13} className="animate-spin" /> : <PackageSearch size={13} />}
+            Ambil Pesanan
+          </button>
+          {lockedBy && (
+            <p className="mt-1.5 text-[11px] leading-snug text-amber-700">
+              {lockedBy.kind === "assigned" ? "Selesaikan dulu pengiriman " : "Masih ada klaim "}
+              <ActiveAwbLink active={lockedBy} />
+              {lockedBy.kind === "assigned" ? " sebelum mengambil order baru." : " yang menunggu konfirmasi admin."}
+            </p>
+          )}
+        </>
       )}
     </div>
   );

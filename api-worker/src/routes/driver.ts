@@ -30,6 +30,47 @@ const CUSTOMER_NAME_SQL = `COALESCE(
           WHERE u.role = 'Client' AND u.customer_id = s.customer_id
           ORDER BY u.created_at ASC LIMIT 1)) as customer_nama`;
 
+export interface ActiveDriverShipment {
+  awb: string;
+  /** pending = claim still waiting for admin; assigned = on the driver's unit, not finished yet. */
+  kind: "pending" | "assigned";
+}
+
+/** Statuses that end a shipment for the "one job at a time" claim rule. Hold is hidden from drivers
+ * (they cannot act on it), so it does not block either. */
+const FINISHED_FOR_CLAIM_SQL = `s.status NOT IN ('Selesai / Terkirim', 'Dibatalkan', 'Hold')`;
+
+/** The shipment this driver is still holding (pending claim first, then an unfinished assigned one),
+ * or null when the driver is free to claim a new order. Only blocks self-claims - admin may still
+ * assign the driver directly. */
+export async function findActiveDriverShipment(db: D1Database, driverId: string, exceptAwb?: string): Promise<ActiveDriverShipment | null> {
+  const pending = await db
+    .prepare(
+      `SELECT s.awb FROM shipments s
+       WHERE s.claim_status = 'pending' AND s.claim_driver_id = ? AND s.deleted_at IS NULL AND s.truck_id IS NULL
+         AND s.status NOT IN ('Dibatalkan', 'Hold') AND s.awb != ?
+       ORDER BY s.claim_requested_at ASC LIMIT 1`,
+    )
+    .bind(driverId, exceptAwb ?? "")
+    .first<{ awb: string }>();
+  if (pending) return { awb: pending.awb, kind: "pending" };
+  const assigned = await db
+    .prepare(
+      `SELECT s.awb FROM shipments s JOIN trucks t ON t.id = s.truck_id
+       WHERE t.driver_id = ? AND s.deleted_at IS NULL AND ${FINISHED_FOR_CLAIM_SQL} AND ${DRIVER_VISIBLE_SQL}
+       ORDER BY s.created_at ASC LIMIT 1`,
+    )
+    .bind(driverId)
+    .first<{ awb: string }>();
+  return assigned ? { awb: assigned.awb, kind: "assigned" } : null;
+}
+
+export function activeShipmentMessage(a: ActiveDriverShipment): string {
+  return a.kind === "pending"
+    ? `Anda masih punya klaim ${a.awb} yang menunggu konfirmasi admin. Batalkan klaim itu atau tunggu keputusannya sebelum mengambil order baru.`
+    : `Anda masih punya pengiriman ${a.awb} yang sedang berjalan. Selesaikan dulu sebelum mengambil order baru.`;
+}
+
 function shipmentSummary(row: Record<string, unknown>) {
   return {
     awb: row.awb,
@@ -124,7 +165,9 @@ export function registerDriverRoutes(router: Router) {
     )
       .bind(driverId)
       .all();
+    const active = await findActiveDriverShipment(ctx.env.DB, driverId);
     return ok({
+      activeShipment: active ? { ...active, message: activeShipmentMessage(active) } : null,
       items: (rows.results ?? []).map((row) => ({
         ...shipmentSummary(row),
         claimStatus: row.claim_status ?? null,
@@ -154,15 +197,22 @@ export function registerDriverRoutes(router: Router) {
       if (shipment.claim_driver_id === driverId) return ok({ claimed: true });
       throw Errors.conflict("Pengiriman ini sedang diklaim driver lain, menunggu konfirmasi admin.");
     }
+    // One job at a time: no new self-claim while a pending claim or an unfinished assigned shipment exists.
+    const active = await findActiveDriverShipment(ctx.env.DB, driverId, params.awb);
+    if (active) throw Errors.conflict(activeShipmentMessage(active));
 
     const now = new Date().toISOString();
     const result = await ctx.env.DB.prepare(
       `UPDATE shipments SET claim_status = 'pending', claim_driver_id = ?, claim_requested_at = ?
-       WHERE awb = ? AND truck_id IS NULL AND armada_type = 'internal' AND claim_status IS NULL`,
+       WHERE awb = ? AND truck_id IS NULL AND armada_type = 'internal' AND claim_status IS NULL
+         AND NOT EXISTS (SELECT 1 FROM shipments p WHERE p.claim_status = 'pending' AND p.claim_driver_id = ? AND p.deleted_at IS NULL AND p.awb != ?)`,
     )
-      .bind(driverId, now, params.awb)
+      .bind(driverId, now, params.awb, driverId, params.awb)
       .run();
-    if (!result.meta.changes) throw Errors.conflict("Pengiriman ini baru saja diambil driver lain.");
+    if (!result.meta.changes) {
+      const again = await findActiveDriverShipment(ctx.env.DB, driverId, params.awb);
+      throw Errors.conflict(again ? activeShipmentMessage(again) : "Pengiriman ini baru saja diambil driver lain.");
+    }
 
     await writeAuditLog(ctx.env, actor, {
       action: "CLAIM_SHIPMENT_REQUEST",

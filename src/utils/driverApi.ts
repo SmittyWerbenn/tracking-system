@@ -94,10 +94,22 @@ export async function fetchDriverLastPosition(awb: string): Promise<DriverLastPo
   return res.lastPosition;
 }
 
+/** The shipment the driver still holds (pending claim or unfinished assigned one): while set, no new claim is allowed. */
+export interface ActiveDriverShipment {
+  awb: string;
+  kind: "pending" | "assigned";
+  message: string;
+}
+
+export interface OpenShipmentsResult {
+  items: OpenShipmentSummary[];
+  activeShipment: ActiveDriverShipment | null;
+}
+
 /** Unassigned shipments any driver may browse and request to claim. */
-export async function fetchOpenShipments(): Promise<OpenShipmentSummary[]> {
-  const res = await api.get<{ items: OpenShipmentSummary[] }>("/api/driver/open-shipments");
-  return res.items;
+export async function fetchOpenShipments(): Promise<OpenShipmentsResult> {
+  const res = await api.get<{ items: OpenShipmentSummary[]; activeShipment?: ActiveDriverShipment | null }>("/api/driver/open-shipments");
+  return { items: res.items, activeShipment: res.activeShipment ?? null };
 }
 
 export async function claimShipment(awb: string): Promise<void> {

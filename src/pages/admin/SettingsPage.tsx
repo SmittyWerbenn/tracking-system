@@ -193,10 +193,6 @@ export default function SettingsPage({ section = "tracking" }: { section?: Setti
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-slate-800">Kirim email notifikasi ke customer</p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Matikan sementara untuk menghemat kuota SMTP. Saat nonaktif, tombol kirim email
-                  (resi baru, kendala, selesai) tidak akan mengirim email sungguhan.
-                </p>
               </div>
               <button
                 type="button"

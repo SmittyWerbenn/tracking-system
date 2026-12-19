@@ -9,6 +9,7 @@ import {
   Navigation,
   Package,
   Pencil,
+  Printer,
   Truck,
   User,
   XCircle,
@@ -18,7 +19,6 @@ import { DoBalikBadge } from "../../components/DoBalikBadge";
 import { DoBalikPanel } from "../../components/DoBalikPanel";
 import { ForceDeleteShipmentButton } from "../../components/ForceDeleteShipmentButton";
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AdminLayout } from "../../components/layout/AdminLayout";
 import { QRCode } from "../../components/QRCode";
@@ -37,6 +37,8 @@ import { adminPath, trackingUrl as publicTrackingUrl } from "../../utils/urls";
 import { CancelOrderActions, CancellationInfo } from "../../components/CancelOrderActions";
 import { HoldInfo, HoldOrderActions } from "../../components/HoldOrderActions";
 import gmsLogoMark from "../../assets/icon-mark.png";
+import { ResiDocument, type ResiVariant } from "../../components/resi/ResiDocument";
+import { buildResiPdf, downloadResiPdf, preparePrintWindow, printResiPdf } from "../../utils/resiPdf";
 
 /** Last row of driver_position_reports (raw DB shape) - the driver portal's
  * "Perbarui Posisi" button writes this, the detail page only reads it. */
@@ -113,6 +115,11 @@ export default function ShipmentDetail() {
   // foto barang serah terima, "Photo & Signature" = Resi External + foto surat
   // jalan (bertanda tangan); the photos print on their own page after the resi.
   const [resiType, setResiType] = useState<PrintMode>("internal");
+  const [resiVariant, setResiVariant] = useState<ResiVariant>("internal");
+  const [pdfBusy, setPdfBusy] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const internalDocRef = useRef<HTMLDivElement>(null);
+  const externalDocRef = useRef<HTMLDivElement>(null);
   const resiTypeRef = useRef<PrintMode>("internal");
   const printTitle = shipment ? resiFilename(shipment.awb, shipment.penerima.nama) : null;
   useEffect(() => {
@@ -250,18 +257,35 @@ export default function ShipmentDetail() {
   const isFinalStatus = shipment.status === "Selesai / Terkirim" || shipment.status === "Dibatalkan";
   const isHold = shipment.status === "Hold";
 
-  // The file name comes from document.title, set by the beforeprint effect above.
-  async function printResi(type: PrintMode) {
-    resiTypeRef.current = type;
-    flushSync(() => setResiType(type));
-    // POD photos must be fully loaded, or the print shows empty boxes.
-    if (type === "pod-barang" || type === "pod-surat-jalan") {
-      const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(`[data-pod-print="${type}"] img`));
-      await Promise.all(imgs.map((img) => (img.complete ? Promise.resolve() : img.decode().catch(() => {}))));
+  // Cetak Resi / Download Resi / POD: the resi is rendered off-screen by <ResiDocument> (A4 width) and turned
+  // into a PDF whose page height equals the content height - no blank space under the resi, no shrink-to-fit.
+  async function makeResiPdf(action: "print" | "download", type: PrintMode) {
+    if (pdfBusy || !shipment) return;
+    const win = action === "print" ? preparePrintWindow() : null;
+    const el = type === "internal" ? internalDocRef.current : externalDocRef.current;
+    if (!el) return;
+    setPdfBusy(`${action}-${type}`);
+    setPdfError(null);
+    try {
+      const title = `${resiFilename(shipment.awb, shipment.penerima.nama)} (${PRINT_MODE_LABEL[type]})`;
+      const podPages =
+        type === "pod-barang"
+          ? [{ title: "POD Photo - Foto Barang", awb: shipment.awb, urls: podBarangUrls }]
+          : type === "pod-surat-jalan"
+            ? [{ title: "Photo & Signature - Foto Surat Jalan", awb: shipment.awb, urls: podSuratJalanUrls }]
+            : [];
+      const pdf = await buildResiPdf(el, { title, podPages });
+      if (action === "print") printResiPdf(pdf, win);
+      else downloadResiPdf(pdf, title);
+    } catch (err) {
+      win?.close();
+      setPdfError(err instanceof Error ? `Gagal membuat PDF resi: ${err.message}` : "Gagal membuat PDF resi.");
+    } finally {
+      setPdfBusy(null);
     }
-    window.print();
   }
   const isExternal = resiType !== "internal";
+  const busyIcon = (key: string) => (pdfBusy === key ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />);
   const podSlotUrls = (slots: ({ url: string } | null)[] | undefined, fallback?: string) => {
     const urls = (slots ?? []).filter((x): x is { url: string } => !!x?.url).map((x) => x.url);
     return urls.length ? urls : fallback ? [fallback] : [];
@@ -308,36 +332,54 @@ export default function ShipmentDetail() {
         </div>
         <div className="flex flex-wrap gap-2 no-print">
           <RefreshButton onClick={handleRefresh} refreshing={refreshing} />
+          <div className="inline-flex overflow-hidden rounded-lg border border-slate-300 text-sm font-medium" role="group" aria-label="Versi resi">
+            {(["internal", "external"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setResiVariant(v)}
+                aria-pressed={resiVariant === v}
+                title={v === "internal" ? "Resi lengkap untuk internal GMS" : "Resi tanpa ETA, telepon & alamat pengirim (kota pengirim tetap tampil)"}
+                className={`px-3 py-2 ${resiVariant === v ? (v === "internal" ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900") : "bg-white text-slate-600 hover:bg-slate-50"}`}
+              >
+                {v === "internal" ? "Internal" : "External"}
+              </button>
+            ))}
+          </div>
           <button
-            onClick={() => printResi("internal")}
-            title="Resi lengkap untuk internal GMS"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100"
+            onClick={() => makeResiPdf("print", resiVariant)}
+            disabled={!!pdfBusy}
+            title={`Cetak Resi ${PRINT_MODE_LABEL[resiVariant]} (lebar A4, tinggi mengikuti isi)`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
-            <Download size={15} /> Resi Internal
+            {pdfBusy === `print-${resiVariant}` ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />} Cetak Resi
           </button>
           <button
-            onClick={() => printResi("external")}
-            title="Resi tanpa ETA, telepon & alamat pengirim (kota pengirim tetap tampil)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100"
+            onClick={() => makeResiPdf("download", resiVariant)}
+            disabled={!!pdfBusy}
+            title={`Unduh PDF Resi ${PRINT_MODE_LABEL[resiVariant]}`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2 text-sm font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-60"
           >
-            <Download size={15} /> Resi External
+            {busyIcon(`download-${resiVariant}`)} Download Resi
           </button>
           {podBarangUrls.length > 0 && (
             <button
-              onClick={() => printResi("pod-barang")}
-              title="Resi External + foto barang saat diterima"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-3.5 py-2 text-sm font-medium text-sky-800 hover:bg-sky-100"
+              onClick={() => makeResiPdf("download", "pod-barang")}
+              disabled={!!pdfBusy}
+              title="PDF: Resi External + foto barang saat diterima"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-3.5 py-2 text-sm font-medium text-sky-800 hover:bg-sky-100 disabled:opacity-60"
             >
-              <Download size={15} /> POD Photo
+              {busyIcon("download-pod-barang")} POD Photo
             </button>
           )}
           {podSuratJalanUrls.length > 0 && (
             <button
-              onClick={() => printResi("pod-surat-jalan")}
-              title="Resi External + foto surat jalan bertanda tangan"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3.5 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100"
+              onClick={() => makeResiPdf("download", "pod-surat-jalan")}
+              disabled={!!pdfBusy}
+              title="PDF: Resi External + foto surat jalan bertanda tangan"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3.5 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100 disabled:opacity-60"
             >
-              <Download size={15} /> Photo &amp; Signature
+              {busyIcon("download-pod-surat-jalan")} Photo &amp; Signature
             </button>
           )}
           <Link
@@ -806,10 +848,16 @@ export default function ShipmentDetail() {
       </div>
       </div>
 
-      {/* POD photo pages: always in the DOM (hidden) so the images are preloaded,
-          printed only for the matching download button. */}
-      <PodPrintPage mode="pod-barang" active={resiType === "pod-barang"} awb={shipment.awb} title="POD Photo - Foto Barang" urls={podBarangUrls} />
-      <PodPrintPage mode="pod-surat-jalan" active={resiType === "pod-surat-jalan"} awb={shipment.awb} title="Photo & Signature - Foto Surat Jalan" urls={podSuratJalanUrls} />
+      {pdfError && (
+        <div className="no-print fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-lg" role="alert" onClick={() => setPdfError(null)}>
+          {pdfError}
+        </div>
+      )}
+      {/* Off-screen A4 resi used for Cetak / Download / POD PDFs (never shown, never printed by Ctrl+P). */}
+      <div aria-hidden className="no-print pointer-events-none fixed top-0 -left-[10000px]">
+        <ResiDocument ref={internalDocRef} shipment={shipment} variant="internal" trackingUrl={trackingUrl} />
+        <ResiDocument ref={externalDocRef} shipment={shipment} variant="external" trackingUrl={trackingUrl} />
+      </div>
 
       {claimDialog && shipment.claimStatus === "pending" && (
         <ClaimDecisionModal
@@ -837,27 +885,6 @@ const PRINT_MODE_LABEL: Record<PrintMode, string> = {
   "pod-barang": "POD Photo",
   "pod-surat-jalan": "Photo & Signature",
 };
-
-function PodPrintPage({ mode, active, awb, title, urls }: { mode: PrintMode; active: boolean; awb: string; title: string; urls: string[] }) {
-  if (urls.length === 0) return null;
-  const single = urls.length === 1;
-  return (
-    <div data-pod-print={mode} className={`pod-print-page hidden ${active ? "print:block" : ""}`}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p>
-      <p className="mb-3 font-mono text-lg font-bold text-slate-900">{awb}</p>
-      <div className={`grid gap-3 ${single ? "grid-cols-1" : "grid-cols-2"}`}>
-        {urls.map((url, i) => (
-          <img
-            key={url}
-            src={url}
-            alt={`${title} ${i + 1}`}
-            className={`w-full rounded border border-slate-200 object-contain ${single ? "max-h-[230mm]" : "max-h-[120mm]"}`}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** Superadmin/Admin: edit Tanggal & Jam Order on a Closed shipment (full Edit Resi is locked then). ETA/KPI unchanged. */
 function OrderDateModal({ awb, tanggal, jam, onClose, onSaved }: { awb: string; tanggal: string; jam: string; onClose: () => void; onSaved: () => void }) {

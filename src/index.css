@@ -134,11 +134,10 @@ body {
     break-inside: avoid;
     page-break-inside: avoid;
   }
-  /* Resi takes half an A4 page (277mm printable / 2); long text simply grows it downward (no shrink-to-fit). */
+  /* Ctrl+P of the page: content height only (Cetak / Download Resi use the A4-width PDF instead). */
   .awb-print-area {
     max-width: 100%;
     overflow: visible;
-    min-height: 138mm;
   }
   /* Garis pemisah antar bagian resi: tebal & jelas di kertas. */
   .awb-print-area .border-t {

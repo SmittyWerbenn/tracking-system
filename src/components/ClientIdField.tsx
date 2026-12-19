@@ -18,7 +18,7 @@ export function ClientPreview({ value, clients, className = "" }: { value: strin
 
   if (!code) {
     return (
-      <div className={`${box} border-dashed border-slate-200 text-xs text-slate-400`}>
+      <div className={`${box} border-dashed border-slate-200 text-sm text-slate-400`}>
         <Building2 size={14} className="shrink-0" />
         <span className="truncate">Pilih Client ID untuk melihat nama perusahaan</span>
       </div>
@@ -28,7 +28,7 @@ export function ClientPreview({ value, clients, className = "" }: { value: strin
   if (clients.length === 0) return <div className={`${box} border-transparent`} aria-hidden />;
   if (!match) {
     return (
-      <div role="alert" className={`${box} border-red-200 bg-red-50 text-xs font-medium text-red-700`}>
+      <div role="alert" className={`${box} border-red-200 bg-red-50 text-sm font-medium text-red-700`}>
         <AlertTriangle size={14} className="shrink-0" />
         <span className="truncate">Client ID tidak ditemukan di master data.</span>
       </div>
@@ -40,7 +40,7 @@ export function ClientPreview({ value, clients, className = "" }: { value: strin
       <Building2 size={16} className="shrink-0 text-emerald-600" />
       <span className="min-w-0 flex-1 truncate font-bold text-slate-900">{nama}</span>
       {match.kota?.trim() && (
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
           <MapPin size={10} /> {match.kota}
         </span>
       )}

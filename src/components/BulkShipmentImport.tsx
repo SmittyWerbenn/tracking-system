@@ -159,7 +159,7 @@ function rowErrors(row: BulkRow, duplicateRows?: number[]): string[] {
 const isYes = (v: string) => parseYaTidak(v) === true;
 
 const cellInputClass =
-  "w-full min-w-[140px] rounded-md border border-slate-300 px-2 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-100";
+  "w-full min-w-[140px] rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-100";
 
 export function BulkShipmentImport() {
   const { createShipment } = useShipments();
@@ -374,7 +374,7 @@ export function BulkShipmentImport() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-800">Bulk Input / Import Excel</h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-sm text-slate-500">
               Isi beberapa baris sekaligus, atau import dari file Excel (.xlsx) / CSV sesuai template.
             </p>
           </div>
@@ -382,7 +382,7 @@ export function BulkShipmentImport() {
             <button
               type="button"
               onClick={downloadBulkShipmentTemplate}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
             >
               <Download size={14} />
               Unduh Template
@@ -391,7 +391,7 @@ export function BulkShipmentImport() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={importing}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-800 transition-colors hover:bg-blue-100 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-semibold text-blue-800 transition-colors hover:bg-blue-100 disabled:opacity-60"
             >
               {importing ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} />}
               Import Excel / CSV
@@ -408,19 +408,19 @@ export function BulkShipmentImport() {
         {/* Both columns are label + 38px box, so the Client ID input and the client-name preview line up top and bottom. */}
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12 md:gap-4">
           <label className="block md:col-span-4">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">Client ID (berlaku untuk semua baris)</span>
+            <span className="mb-1.5 block text-sm font-medium text-slate-600">Client ID (berlaku untuk semua baris)</span>
             <ClientIdInput id="bulk-customer-id-suggestions" value={customerId} onChange={setCustomerId} clients={clients} disabled={isCustAdmin} />
           </label>
           {/* Confirms which company the typed / chosen Client ID is, before any AWB is issued. */}
           {!isCustAdmin && (
             <div className="md:col-span-8">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">Nama Client Terpilih</span>
+              <span className="mb-1.5 block text-sm font-medium text-slate-600">Nama Client Terpilih</span>
               <ClientPreview value={customerId} clients={clients} />
             </div>
           )}
         </div>
         {importError && (
-          <div className="mt-3 flex items-start gap-2 rounded-lg bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+          <div className="mt-3 flex items-start gap-2 rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
             <AlertTriangle size={14} className="mt-0.5 shrink-0" />
             {importError}
           </div>
@@ -429,9 +429,9 @@ export function BulkShipmentImport() {
 
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[2400px] border-collapse text-xs">
+        <table className="w-full min-w-[2400px] border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-100 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            <tr className="border-b border-slate-200 bg-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
               <th className="px-2.5 py-1.5"></th>
               <th className="px-2.5 py-1.5 text-blue-800">Order</th>
               <th colSpan={5} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">
@@ -453,7 +453,7 @@ export function BulkShipmentImport() {
               <th colSpan={6} className="border-l border-slate-200 px-2.5 py-1.5 text-blue-800">Armada &amp; Driver (Opsional)</th>
               <th></th>
             </tr>
-            <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
               <th className="px-2.5 py-2.5">Status</th>
               <th className="px-2.5 py-2.5">Referensi</th>
               <th className="border-l border-slate-200 px-2.5 py-2.5">Nama</th>
@@ -507,10 +507,10 @@ export function BulkShipmentImport() {
                       </span>
                       {hoveredStatusRowId === row.id && (
                         <div className="absolute left-0 top-full z-20 mt-1.5 w-60 rounded-lg border border-slate-200 bg-white p-3 text-left normal-case leading-relaxed text-slate-600 shadow-lg">
-                          <p className="mb-1.5 text-[11px] font-semibold text-slate-800">
+                          <p className="mb-1.5 text-xs font-semibold text-slate-800">
                             Baris ini belum lengkap:
                           </p>
-                          <ul className="list-disc space-y-0.5 pl-3.5 text-[11px]">
+                          <ul className="list-disc space-y-0.5 pl-3.5 text-xs">
                             {errors.map((e) => (
                               <li key={e}>{e}</li>
                             ))}
@@ -786,14 +786,14 @@ export function BulkShipmentImport() {
         <button
           type="button"
           onClick={addRow}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
         >
           <Plus size={14} />
           Tambah Baris
         </button>
 
         <div className="flex items-center gap-3">
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-slate-500">
             <span className="font-semibold text-slate-800">{validCount}</span> dari {rows.length} baris valid
           </p>
           <button
@@ -823,14 +823,14 @@ export function BulkShipmentImport() {
             <button
               type="button"
               onClick={downloadResult}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               <Download size={14} /> Unduh Hasil (CSV)
             </button>
           </div>
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-xs">
-              <thead className="text-[11px] uppercase tracking-wide text-slate-500">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead className="text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="py-1.5 pr-3 font-medium">Referensi</th>
                   <th className="py-1.5 pr-3 font-medium">Status</th>
@@ -844,7 +844,7 @@ export function BulkShipmentImport() {
                     <td className="py-2 pr-3 font-mono font-medium text-slate-800">{r.referensi}</td>
                     <td className="py-2 pr-3">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                           r.status === "Berhasil" ? "bg-emerald-100 text-emerald-700" : r.status === "Sudah ada" ? "bg-amber-100 text-amber-700" : "bg-rose-100 text-rose-700"
                         }`}
                       >

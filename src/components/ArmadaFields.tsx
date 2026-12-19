@@ -64,7 +64,7 @@ export function ArmadaFields({
   const canAdd = extras.length + 1 < FLEET_MAX_ENTRIES && (isSewa || !!value.truckId);
   // Every armada row shares one grid (plat | driver | 40px action) so edges line up on desktop and mobile.
   const rowClass = "sm:col-span-2 grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_1fr_40px]";
-  const labelClass = "mb-1.5 block text-xs font-medium text-slate-600";
+  const labelClass = "mb-1.5 block text-sm font-medium text-slate-600";
   const spacer = <div className="hidden h-10 w-10 md:block" aria-hidden="true" />;
   const plateInput = (n: number, v: string, onCh: (x: string) => void) => (
     <label className="block min-w-0">
@@ -98,11 +98,11 @@ export function ArmadaFields({
         type="button"
         disabled={!canAdd}
         onClick={() => set({ extraFleets: [...extras, { plate: "", driver: "" }] })}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-blue-300 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-blue-300 px-3 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Plus size={14} /> Tambah Armada / Driver
       </button>
-      {!isSewa && !value.truckId && <span className="ml-2 text-[11px] text-slate-400">Pilih Unit Truck 1 dulu.</span>}
+      {!isSewa && !value.truckId && <span className="ml-2 text-xs text-slate-400">Pilih Unit Truck 1 dulu.</span>}
     </div>
   );
 
@@ -110,7 +110,7 @@ export function ArmadaFields({
     <>
       {allowSewa && (
         <div className="sm:col-span-2" role="radiogroup" aria-label="Tipe Armada">
-          <span className="mb-1.5 block text-xs font-medium text-slate-600">Tipe Armada</span>
+          <span className="mb-1.5 block text-sm font-medium text-slate-600">Tipe Armada</span>
           <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm font-semibold">
             {([["internal", "Internal"], ["sewa", "Vendor"]] as const).map(([k, label]) => (
               <button
@@ -138,7 +138,7 @@ export function ArmadaFields({
           </div>
           {extraRows}
           {addButton}
-          <p className="sm:col-span-2 text-[11px] text-slate-400">
+          <p className="sm:col-span-2 text-xs text-slate-400">
             Armada Vendor tidak perlu didaftarkan di Master Armada/Driver, dan pengiriman ini tidak akan muncul di
             "Pesanan Terbuka" portal driver internal.
           </p>
@@ -163,7 +163,7 @@ export function ArmadaFields({
             </label>
             {spacer}
           </div>
-          {internalHint && <p className="sm:col-span-2 -mt-1 text-[11px] text-slate-400">{internalHint}</p>}
+          {internalHint && <p className="sm:col-span-2 -mt-1 text-xs text-slate-400">{internalHint}</p>}
           {extraRows}
           {addButton}
         </>

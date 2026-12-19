@@ -96,7 +96,7 @@ function Field({
 }) {
   return (
     <div className={`block ${full ? "sm:col-span-2" : ""}`}>
-      <span className="mb-1.5 block text-xs font-medium text-slate-600">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-slate-600">{label}</span>
       {children}
     </div>
   );
@@ -303,7 +303,7 @@ export default function CreateShipment() {
           <button
             type="button"
             onClick={() => setMode("single")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold transition-colors ${
               mode === "single" ? "bg-white text-blue-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -313,7 +313,7 @@ export default function CreateShipment() {
           <button
             type="button"
             onClick={() => setMode("bulk")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold transition-colors ${
               mode === "bulk" ? "bg-white text-blue-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -468,7 +468,7 @@ export default function CreateShipment() {
             />
             {!isCustAdmin && <ClientPreview value={form.customerId ?? ""} clients={clients} className="mt-2" />}
             {isCustAdmin && (
-              <p className="mt-1.5 text-[11px] text-slate-400">
+              <p className="mt-1.5 text-xs text-slate-400">
                 Terkunci ke Client ID akun Anda.
               </p>
             )}
@@ -507,7 +507,7 @@ export default function CreateShipment() {
               value={form.slaValue ?? ""}
               onChange={(e) => update("slaValue", e.target.value === "" ? undefined : Number(e.target.value))}
             />
-            <p className="mt-1.5 text-[11px] text-slate-400">
+            <p className="mt-1.5 text-xs text-slate-400">
               {form.slaValue && form.slaValue > 0
                 ? `${slaBreakdownText(form.slaValue, form)}. Estimasi Tiba: Menunggu Pickup, dihitung otomatis dari tanggal Di-Pickup (Minggu & tanggal merah dilewati).`
                 : "Opsional. Jika diisi, sistem menghitung Estimasi Tiba otomatis dan menampilkannya ke customer."}
@@ -522,7 +522,7 @@ export default function CreateShipment() {
               onChange={(e) => update("reference", e.target.value)}
               autoComplete="off"
             />
-            <p className="mt-1.5 text-[11px] text-slate-400">
+            <p className="mt-1.5 text-xs text-slate-400">
               Pengenal order dari sisi Anda. Referensi yang sama tidak bisa dipakai dua kali, sehingga satu order tidak pernah mendapat dua AWB.
             </p>
           </Field>
@@ -536,7 +536,7 @@ export default function CreateShipment() {
                 onChange={(e) => update("internalNotes", e.target.value)}
                 autoComplete="off"
               />
-              <p className="mt-1.5 text-[11px] text-slate-400">Catatan internal admin (contoh: No. Resi Vendor / Nama Vendor). Tidak ditampilkan ke customer.</p>
+              <p className="mt-1.5 text-xs text-slate-400">Catatan internal admin (contoh: No. Resi Vendor / Nama Vendor). Tidak ditampilkan ke customer.</p>
             </Field>
           )}
           <Field label="Deskripsi Barang" full>
@@ -559,7 +559,7 @@ export default function CreateShipment() {
               />
               <span className="text-sm text-slate-700">
                 <span className="font-medium">Hold Pengiriman</span>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-sm text-slate-500">
                   AWB tetap diterbitkan (mis. untuk penagihan), tetapi order belum masuk ke proses Driver sampai Anda memilih Lepas Hold.
                 </span>
               </span>
@@ -602,7 +602,7 @@ export default function CreateShipment() {
                 />
                 <span className="text-sm text-slate-700">
                   <span className="font-medium">Asuransi Pengiriman</span>
-                  <span className="block text-xs text-slate-500">
+                  <span className="block text-sm text-slate-500">
                     Centang jika barang ini diasuransikan. Pilih koli yang diasuransikan dan isi nilai barang.
                   </span>
                 </span>
@@ -618,7 +618,7 @@ export default function CreateShipment() {
                       onChange={(e) => update("koliAsuransi", e.target.value)}
                     />
                   </Field>
-                  <p className="-mt-1 text-[11px] text-slate-400">
+                  <p className="-mt-1 text-xs text-slate-400">
                     Isi nomor koli yang diasuransikan, dipisah koma.
                   </p>
                   <Field label="Nilai Barang yang Diasuransikan (Rp)">
@@ -649,7 +649,7 @@ export default function CreateShipment() {
                 />
                 <span className="text-sm text-slate-700">
                   <span className="font-medium">{form.requiresDoBalik ? "Ya" : "Tidak"}</span>
-                  <span className="block text-xs text-slate-500">
+                  <span className="block text-sm text-slate-500">
                     Aktifkan jika dokumen Surat Jalan / DO asli wajib dikembalikan setelah barang diterima.
                   </span>
                 </span>
@@ -681,12 +681,12 @@ export default function CreateShipment() {
                   </button>
                 </div>
               )}
-              <p className="text-xs text-slate-400">
+              <p className="text-sm text-slate-400">
                 Opsional. Foto kondisi fisik barang yang dikirim. Jika tidak diunggah, sistem akan menggunakan foto
                 contoh.
               </p>
             </div>
-            {photoError && <p className="mt-1.5 text-xs font-medium text-red-600">{photoError}</p>}
+            {photoError && <p className="mt-1.5 text-sm font-medium text-red-600">{photoError}</p>}
           </Field>
           <Field label="Foto Surat Jalan" full>
             <div className="flex items-center gap-3">
@@ -703,11 +703,11 @@ export default function CreateShipment() {
                   </button>
                 </div>
               )}
-              <p className="text-xs text-slate-400">
+              <p className="text-sm text-slate-400">
                 Opsional. Foto dokumen surat jalan/pengantar yang menyertai barang saat berangkat.
               </p>
             </div>
-            {photoSuratJalanError && <p className="mt-1.5 text-xs font-medium text-red-600">{photoSuratJalanError}</p>}
+            {photoSuratJalanError && <p className="mt-1.5 text-sm font-medium text-red-600">{photoSuratJalanError}</p>}
           </Field>
         </Section>
 
@@ -724,7 +724,7 @@ export default function CreateShipment() {
             }
           />
           {(form.armadaType ?? "internal") === "internal" && !form.truckId && (
-            <p className="sm:col-span-2 text-xs text-slate-400">
+            <p className="sm:col-span-2 text-sm text-slate-400">
               Kelola daftar armada di{" "}
               <Link to={adminPath("/armada")} className="text-blue-700 hover:underline">
                 Master Armada
@@ -765,26 +765,26 @@ export default function CreateShipment() {
                 AWB baru telah diterbitkan dan tersimpan dalam sistem.
               </p>
               {layananNote && (
-                <p className="mt-1 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{layananNote}</p>
+                <p className="mt-1 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">{layananNote}</p>
               )}
             </div>
 
             <div className="px-6 py-5">
               <div className="flex flex-col items-center gap-3 rounded-xl bg-slate-50 p-5">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
                   Nomor AWB
                 </p>
                 <p className="font-mono text-2xl font-bold tracking-tight text-blue-900">
                   {created.awb}
                 </p>
                 <QRCode data={trackingUrl} size={140} />
-                <p className="max-w-xs break-all text-center text-[11px] text-slate-400">
+                <p className="max-w-xs break-all text-center text-xs text-slate-400">
                   {trackingUrl}
                 </p>
               </div>
 
               {!emailSent && (
-                <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-600">
+                <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-600">
                   <Mail size={14} className="mt-0.5 shrink-0 text-slate-400" />
                   <span>
                     Resi akan dikirim ke email penerima{" "}
@@ -806,7 +806,7 @@ export default function CreateShipment() {
                     <AlertTriangle size={16} />
                     Gagal mengirim email
                   </div>
-                  <p className="mt-1 break-words text-xs text-red-600">{emailError}</p>
+                  <p className="mt-1 break-words text-sm text-red-600">{emailError}</p>
                 </div>
               )}
               {!settings.emailSendingEnabled && !emailSent && (

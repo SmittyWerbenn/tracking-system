@@ -18,13 +18,13 @@ export function LtlHandlingFields({
       />
       <span className="text-sm text-slate-700">
         <span className="font-medium">{title}</span>
-        <span className="block text-xs text-slate-500">{hint}</span>
+        <span className="block text-sm text-slate-500">{hint}</span>
       </span>
     </label>
   );
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Penanganan LTL</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Penanganan LTL</p>
       {row("packingKayu", packingKayu, "Packing Kayu", "Cargo butuh packing kayu. Tampil sebagai atribut di header tracking.")}
       {row("hasTransit", hasTransit, "Rute melewati Transit Hub", "Rute tidak direct. Tiap titik transit dicatat dengan status Dalam Perjalanan.")}
     </div>

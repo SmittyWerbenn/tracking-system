@@ -18,6 +18,7 @@ import { registerSettingsRoutes } from "./routes/settings";
 import { registerHelpRoutes } from "./routes/help";
 import { registerFileRoutes } from "./routes/files";
 import { registerPublicRoutes } from "./routes/public";
+import { registerChatRoutes } from "./routes/chat";
 import { registerCaptchaRoutes } from "./routes/captcha";
 import { purgeCaptchaData } from "./captcha";
 import { registerOngkirRoutes } from "./routes/ongkir";
@@ -65,6 +66,7 @@ registerDailyReportRoutes(router);
 registerClientReportRoutes(router);
 registerTourRoutes(router);
 registerHolidayRoutes(router);
+registerChatRoutes(router);
 
 router.get("/api/health", async () => ok({ status: "ok", time: new Date().toISOString() }));
 

@@ -59,7 +59,7 @@ export function FeedbackPopup({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-blue-900 px-4 py-3 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-blue-800"
+          className="fixed bottom-24 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-blue-900 px-4 py-3 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-blue-800"
         >
           <Star size={16} className="fill-amber-400 text-amber-400" />
           {t.feedback.floatingButton}

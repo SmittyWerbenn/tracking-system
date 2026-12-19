@@ -36,6 +36,7 @@ import { ROLE_ACTIVE_CLASS, ROLE_BADGE_CLASS, ROLE_BAR_CLASS } from "../../utils
 import { initials } from "../../utils/initials";
 import { useFileUrl } from "../../utils/useFileUrl";
 import { NotificationBell } from "./NotificationBell";
+import { ChatWidget } from "../chat/ChatWidget";
 import { HeaderClock } from "../HeaderClock";
 import { LogoutConfirm } from "../LogoutConfirm";
 import { useAppTour } from "../tour/useAppTour";
@@ -326,6 +327,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      <ChatWidget channel="admin" />
     </div>
   );
 }

@@ -134,3 +134,20 @@ belum dikonfigurasi" — hubungi admin GMS melalui cara lain.
 - Tur yang sudah selesai atau dilewati tidak muncul otomatis lagi untuk akun
   tersebut (tersimpan di server, berlaku di semua perangkat).
 - Klik **Panduan** (ikon tanda tanya di header) kapan saja untuk mengulang tur.
+
+---
+
+## 3.10 Asisten GMS (Chatbot AI)
+
+Ikon robot di kanan bawah membuka **Asisten GMS**, chatbot AI yang menjawab dalam Bahasa Indonesia (atau Bahasa Inggris jika Anda menulis dalam Bahasa Inggris).
+
+| Lokasi | Yang bisa dijawab |
+|---|---|
+| Website publik (gms-logistics.id) | Status AWB (ringkas: status, kota asal–tujuan, layanan, estimasi, event terakhir), cek ongkir, info layanan & armada, FAQ, kontak CS |
+| Portal Admin (setelah login) | Semua di atas + data GMS sesuai hak akses role Anda: ringkasan dashboard, cari/detail pengiriman, armada, client, mitra, master layanan, Rate Publish, hari libur, feedback |
+
+- Chatbot hanya **membaca** data lewat API yang sama dengan aplikasi, dengan sesi login Anda. Client hanya melihat datanya sendiri, dan role tanpa hak akses akan mendapat jawaban "tidak punya akses". Chatbot tidak bisa membuat, mengubah, atau membatalkan data.
+- Chatbot tidak pernah menampilkan **Keterangan Internal**, nomor telepon/alamat penerima, atau data milik Client lain.
+- Jika chatbot tidak yakin, gagal, atau kuota bulanan habis, ia akan menjawab jujur dan menampilkan tombol **Hubungi CS (WhatsApp)**.
+- Batas: 1000 karakter per pesan, sekitar 20 pesan per 10 menit per IP (publik), dan 10 pelacakan AWB per sesi chat.
+- Riwayat chat tersimpan per sesi. Admin dengan hak **audit.view** dapat melihat log sesi dan pemakaian biaya bulanan lewat `GET /api/chat/logs`.

@@ -12,6 +12,16 @@ export interface Env {
   REPORT_API_TOKEN: string;
   /** "false" disables the daily report scheduler (manual trigger still works). */
   DAILY_REPORT_ENABLED: string;
+  /** Claude API key for the chatbot (Worker secret; never sent to the browser). */
+  ANTHROPIC_API_KEY?: string;
+  /** Optional override of the Claude API base URL (local tests point it at a mock). */
+  ANTHROPIC_BASE_URL?: string;
+  /** Chatbot model id (default claude-opus-5-5; claude-haiku-5-5 is the cheap option). */
+  CHAT_MODEL?: string;
+  /** Monthly chatbot spend cap in USD; when reached the bot answers with the CS fallback. */
+  CHAT_MONTHLY_BUDGET_USD?: string;
+  /** "false" turns the chatbot off (CS fallback only). */
+  CHAT_ENABLED?: string;
 }
 
 export type Role = "Superadmin" | "Admin" | "Driver" | "Viewer" | "Client" | "Mitra";

@@ -23,6 +23,10 @@ MINIO_BUCKET = "gms"
 SESSION_TTL_HOURS = "24"
 EMAIL_API_URL = "https://gms-email-api.indotrans-tracking.workers.dev"
 DAILY_REPORT_ENABLED = "true"
+# Chatbot AI. Secret (not here): wrangler secret put ANTHROPIC_API_KEY
+CHAT_ENABLED = "true"
+CHAT_MODEL = "claude-opus-5-5"
+CHAT_MONTHLY_BUDGET_USD = "25"
 
 [[d1_databases]]
 binding = "DB"

@@ -54,6 +54,7 @@ import TrackingResult from "./pages/public/TrackingResult";
 import PublicResi from "./pages/public/PublicResi";
 import TrackingSearch from "./pages/public/TrackingSearch";
 import { ADMIN_BASE_URL, DRIVER_BASE_URL, adminPath, detectPortal, driverPath } from "./utils/urls";
+import { ChatWidget } from "./components/chat/ChatWidget";
 
 /**
  * On the PUBLIC domain, the /admin and /driver portals must not be reachable
@@ -111,6 +112,13 @@ function AppProviders({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Chatbot widget on the public site only (not on the admin / driver portals that share this bundle). */
+function PublicChat({ enabled }: { enabled: boolean }) {
+  const { pathname } = useLocation();
+  if (!enabled || pathname.startsWith("/admin") || pathname.startsWith("/driver")) return null;
+  return <ChatWidget channel="public" />;
+}
+
 export default function App() {
   const portal = detectPortal();
   const isAdmin = portal === "admin";
@@ -120,6 +128,7 @@ export default function App() {
     <AppProviders>
       <Router>
         <HostGuard />
+        <PublicChat enabled={!isAdmin && !isDriver} />
         <Routes>
           {/* Customer / public site - only on the public domain and localhost */}
           {!isAdmin && !isDriver && (

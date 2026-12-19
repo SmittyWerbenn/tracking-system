@@ -10,6 +10,7 @@
     "migrate:remote": "wrangler d1 migrations apply gms-db --remote"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "aws4fetch": "^1.0.20"
   },
   "devDependencies": {

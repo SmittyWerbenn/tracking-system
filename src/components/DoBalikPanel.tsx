@@ -10,16 +10,8 @@ export function DoBalikPanel({ shipment, canConfirm, onDone }: { shipment: Shipm
   const [error, setError] = useState<string | null>(null);
   if (!shipment.requiresDoBalik) return null;
 
-  if (shipment.doBalikStatus === "returned") {
-    const at = shipment.doBalikReturnedAt ? new Date(shipment.doBalikReturnedAt) : null;
-    return (
-      <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-        <CheckCircle2 size={18} className="shrink-0" />
-        DO Balik Selesai: dokumen Surat Jalan / DO asli sudah diterima kembali
-        {at && !Number.isNaN(at.getTime()) ? ` (${at.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })})` : ""}.
-      </div>
-    );
-  }
+  // Once the original DO is back, the "DO Balik Selesai" badge on the DO Balik field is enough (no banner).
+  if (shipment.doBalikStatus === "returned") return null;
 
   const delivered = shipment.status === "Selesai / Terkirim";
   async function confirm() {

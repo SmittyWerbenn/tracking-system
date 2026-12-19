@@ -468,7 +468,7 @@ export default function ShipmentDetail() {
                 </button>
               </div>
             )}
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 print:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] print:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <div className="min-w-0">
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
                   <User size={13} /> Pengirim
@@ -541,7 +541,7 @@ export default function ShipmentDetail() {
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">DO Balik</p>
                 <p className="text-sm font-medium text-slate-800">
                   {shipment.requiresDoBalik ? (
-                    <span className="inline-flex items-center gap-2">
+                    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                       {shipment.doBalikStatus === "returned" ? "YA (Sudah Kembali)" : "YA"}
                       <DoBalikBadge shipment={shipment} />
                     </span>
@@ -789,7 +789,7 @@ export default function ShipmentDetail() {
             </>
             )}
 
-            <div className={`mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3 ${!pickupTanggal && !pickupJam ? "print:hidden" : ""}`}>
+            <div className={`mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3 lg:grid-cols-5 print:grid-cols-4 ${!pickupTanggal && !pickupJam && !shipment.pod ? "print:hidden" : ""}`}>
               <div className="min-w-0 break-words">
                 <p className="text-xs text-slate-400">Tanggal Pickup</p>
                 <p className="flex items-center gap-1.5 font-medium text-slate-700">
@@ -805,6 +805,20 @@ export default function ShipmentDetail() {
                 <p className="text-xs text-slate-400">Waktu Pickup</p>
                 <p className="font-medium text-slate-700">{pickupJam ? `${pickupJam} WIB` : "-"}</p>
               </div>
+              {shipment.pod && (
+                <>
+                  <div className="min-w-0 break-words">
+                    <p className="text-xs text-slate-400">Diterima oleh :</p>
+                    <p className="font-semibold text-slate-900">{shipment.pod.namaPenerima}</p>
+                  </div>
+                  <div className="min-w-0 break-words">
+                    <p className="text-xs text-slate-400">Tanggal &amp; Waktu Diterima :</p>
+                    <p className="font-medium text-slate-700">
+                      {formatTanggalPanjang(shipment.pod.tanggal)} · {formatJam(shipment.pod.jam)}
+                    </p>
+                  </div>
+                </>
+              )}
               {/* Status notifikasi email = info internal sistem: tampil di layar, tidak ikut tercetak / PDF. */}
               <div className="print:hidden">
                 <p className="text-xs text-slate-400">Status Email</p>
@@ -820,19 +834,6 @@ export default function ShipmentDetail() {
         </div>
 
         <div className="space-y-4">
-          {shipment.pod && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm print:shadow-none">
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                <CheckCircle2 size={13} /> Bukti Serah Terima
-              </p>
-              <p className="text-xs text-slate-500">Diterima oleh :</p>
-              <p className="text-sm font-semibold text-slate-900">{shipment.pod.namaPenerima}</p>
-              <p className="mt-2 text-xs text-slate-500">Tanggal &amp; Waktu Diterima :</p>
-              <p className="text-sm font-medium text-slate-800">
-                {formatTanggalPanjang(shipment.pod.tanggal)} · {formatJam(shipment.pod.jam)}
-              </p>
-            </div>
-          )}
           {driverPosition && (
             <div className="no-print rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">

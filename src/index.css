@@ -286,3 +286,26 @@ body {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* Chat assistant widget animations */
+@keyframes gms-chat-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.gms-chat-in { animation: gms-chat-in 0.28s ease-out both; }
+@keyframes gms-chat-glow {
+  0%, 100% { box-shadow: 0 10px 30px -8px rgba(1, 66, 143, 0.55); transform: translateY(0); }
+  50% { box-shadow: 0 16px 36px -6px rgba(199, 152, 64, 0.55); transform: translateY(-3px); }
+}
+.gms-chat-glow { animation: gms-chat-glow 3.2s ease-in-out infinite; }
+.gms-chat-dots { display: inline-flex; gap: 3px; margin-left: 2px; }
+.gms-chat-dots i { width: 4px; height: 4px; border-radius: 9999px; background: currentColor; animation: gms-chat-dot 1.2s infinite ease-in-out; }
+.gms-chat-dots i:nth-child(2) { animation-delay: 0.15s; }
+.gms-chat-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes gms-chat-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gms-chat-in, .gms-chat-glow, .gms-chat-dots i { animation: none; }
+}

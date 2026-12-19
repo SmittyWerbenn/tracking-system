@@ -129,6 +129,10 @@ belum dikonfigurasi" — hubungi admin GMS melalui cara lain.
 
 - Saat pertama kali login, Superadmin/Admin, Client, dan Driver otomatis
   mendapat **tur singkat** yang menyorot menu-menu utama sesuai role.
+- Saat menjelaskan sebuah menu, tur ikut **membuka halaman menu tersebut**
+  (mis. Buat Pengiriman, Data Pengiriman, Master Armada) supaya Anda melihat
+  isinya. Setelah tur selesai atau dilewati, Anda otomatis **kembali ke
+  halaman utama** (Dashboard / beranda Driver).
 - Gunakan **Selanjutnya** / **Kembali** untuk berpindah langkah, atau
   **Lewati** (juga tombol Esc) untuk menutup tur.
 - Tur yang sudah selesai atau dilewati tidak muncul otomatis lagi untuk akun

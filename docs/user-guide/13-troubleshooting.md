@@ -85,7 +85,7 @@ Anda mengetik alamat halaman yang memang tidak diizinkan untuk role Anda
 
 ### Status / riwayat tidak muncul di tracking publik
 
-1. Pastikan nomor AWB benar (contoh: `TATA0001` — sama persis, tanpa spasi
+1. Pastikan nomor AWB benar (contoh: `TATA7KX3M9QPR2H` — sama persis, tanpa spasi
    berlebih).
 2. Baru saja di-update? Muat ulang halaman tracking (refresh).
 3. Jika AWB tidak ditemukan, minta admin memastikan nomor tersebut memang

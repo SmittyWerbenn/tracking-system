@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { AWB_MAX_CLIENT_ID } from "../awb";
 import type { Ctx } from "../types";
 import { ok, Errors } from "../http";
 import { parseJsonBody, reqString, reqEmail, reqEnum, optString, optBool } from "../validate";
@@ -244,6 +245,10 @@ export function registerUserRoutes(router: Router) {
     const nama = reqString(body, "nama", { max: 100 }).trim();
     if (!/^[A-Z0-9][A-Z0-9._-]*$/.test(customerId)) {
       throw Errors.badRequest("Client ID hanya boleh berisi huruf, angka, titik, minus, dan garis bawah (tanpa spasi).");
+    }
+    // The AWB is Client ID + random characters, 15 in total (see awb.ts).
+    if (customerId.length > AWB_MAX_CLIENT_ID) {
+      throw Errors.badRequest(`Client ID maksimal ${AWB_MAX_CLIENT_ID} karakter (nomor AWB = Client ID + karakter acak, total 15 karakter).`);
     }
     if (!nama) throw Errors.badRequest("Nama Client wajib diisi.");
     const kota = (optString(body, "kota") ?? "").trim().slice(0, 100) || null;

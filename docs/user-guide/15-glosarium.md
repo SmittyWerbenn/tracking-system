@@ -4,7 +4,7 @@ Daftar istilah yang dipakai di aplikasi GMS Logistics beserta artinya.
 
 | Istilah | Arti |
 |---|---|
-| **AWB / Air Waybill** | Nomor resi digital pengiriman, contoh `TATA0001`. Dipakai untuk melacak pengiriman. |
+| **AWB / Air Waybill** | Nomor resi digital pengiriman, contoh `TATA7KX3M9QPR2H`. Dipakai untuk melacak pengiriman. |
 | **Admin (GMS-Admin)** | Role staf internal GMS yang menjalankan operasional sehari-hari. |
 | **Admin Client** | Lihat **Client**. |
 | **Audit Log** | Catatan otomatis siapa mengubah apa dan kapan di seluruh aplikasi. Tidak bisa diedit pengguna. |

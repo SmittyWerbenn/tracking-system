@@ -8,7 +8,7 @@ Halaman tracking publik bisa diakses **tanpa login** oleh siapa saja
 ## 7.1 Melacak Pengiriman
 
 1. Buka `https://gms-logistics.id/tracking`.
-2. Masukkan **nomor AWB** pada kolom yang tersedia (contoh: `TATA0001`).
+2. Masukkan **nomor AWB** pada kolom yang tersedia (contoh: `TATA7KX3M9QPR2H`).
    - Huruf besar/kecil tidak masalah; sistem mencocokkan nomor.
 3. Klik tombol **Lacak** (tombol pencarian).
 4. Tunggu hasil pencarian.

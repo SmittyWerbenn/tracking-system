@@ -6,13 +6,15 @@ hanya muncul untuk ketiga role tersebut. Viewer, Driver, dan Mitra tidak bisa
 membuat pengiriman.
 
 **Apa yang terjadi saat pengiriman dibuat:**
-Sistem menerbitkan **nomor AWB** (contoh: `TATA0001`) dan mencatat kejadian
+Sistem menerbitkan **nomor AWB** (contoh: `TATA7KX3M9QPR2H`) dan mencatat kejadian
 pertama *"Barang Diterima"* pada timeline. Status awal pengiriman adalah
 **Dalam Persiapan** (atau **Hold** jika Anda mencentang Hold Pengiriman).
 
-> **AWB = nomor resi.** Formatnya mengikuti Client ID + nomor urut, misalnya
-> Client ID `TATA` → AWB `TATA0001`, `TATA0002`, dst. Nomor dibuat otomatis oleh
-> sistem dan **tidak bisa diisi manual**.
+> **AWB = nomor resi.** Formatnya 15 karakter: Client ID + karakter acak
+> (huruf besar & angka, tanpa O/0/I/1/L agar tidak tertukar), misalnya
+> Client ID `TATA` → AWB `TATA7KX3M9QPR2H`. Nomor dibuat otomatis oleh sistem
+> (juga untuk Bulk Upload) dan **tidak bisa diisi manual**. AWB lama (mis.
+> `TATA0001`) tetap berlaku.
 
 ## 4.1 Membuat Satu Pengiriman
 

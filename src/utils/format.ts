@@ -124,7 +124,7 @@ export function sanitizeFilename(text: string): string {
 }
 
 /** Default file name (without extension) of a printed / downloaded resi:
- * "TATA0001 - Palembang Auto Service _ Gms Logistics". */
+ * "TATA7KX3M9QPR2H - Palembang Auto Service _ Gms Logistics". */
 export function resiFilename(awb: string, namaPenerima: string): string {
   const penerima = sanitizeFilename(namaPenerima);
   return `${sanitizeFilename(awb)}${penerima ? ` - ${penerima}` : ""} _ Gms Logistics`;

@@ -7,7 +7,7 @@ import { newId, newResiToken } from "../crypto";
 import { requireAuth, requirePermission } from "../authMiddleware";
 import { writeAuditLog } from "../audit";
 import { parsePagination, pageMeta, likeTerm, orderBy } from "../pagination";
-import { generateClientAwb, isDuplicateAwbError } from "../awb";
+import { AwbClientIdError, generateClientAwb, isDuplicateAwbError } from "../awb";
 import { wibNow } from "../wib";
 import { TIMELINE_EVENT_TYPES, eventTypeToShipmentStatus, isForwardTransition, timelineOrderSql, type TimelineEventType } from "../status";
 import { effectiveSlaDays, etaFromPickup, firstPickupDate } from "../sla";
@@ -497,15 +497,21 @@ export function registerShipmentRoutes(router: Router) {
     const slaUnit = slaValue !== undefined ? "hari_kerja" : null;
     const estimasiTiba: string | null = null;
 
-    // The AWB number comes from the Client ID resolved on the server (never
-    // from the request body for a Client account). Shipment + first timeline
-    // event are written in one transaction, and a duplicate AWB - which the
-    // shipments.awb PRIMARY KEY would reject - is retried with the next number.
+    // The AWB (Client ID + random characters, 15 in total) is built from the
+    // Client ID resolved on the server - never taken from the request body.
+    // Shipment + first timeline event are written in one transaction, and a
+    // duplicate AWB - which the shipments.awb PRIMARY KEY would reject - is
+    // retried with a fresh random value.
     let awb = "";
     let saved = false;
     const resiToken = newResiToken();
-    for (let attempt = 0; attempt < 5 && !saved; attempt++) {
-      awb = await generateClientAwb(ctx.env.DB, customerId);
+    for (let attempt = 0; attempt < 8 && !saved; attempt++) {
+      try {
+        awb = generateClientAwb(customerId);
+      } catch (err) {
+        if (err instanceof AwbClientIdError) throw Errors.badRequest(err.message);
+        throw err;
+      }
       try {
         await ctx.env.DB.batch([
           ctx.env.DB.prepare(

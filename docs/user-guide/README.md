@@ -48,7 +48,7 @@ pengetahuan teknis.
 
 ## Ringkasan Singkat untuk Pemula
 
-- **AWB** adalah nomor resi digital pengiriman, contoh: `TATA0001`. Nomor ini
+- **AWB** adalah nomor resi digital pengiriman, contoh: `TATA7KX3M9QPR2H`. Nomor ini
   dipakai untuk melacak pengiriman di halaman tracking.
 - **Pengiriman** dibuat oleh Superadmin, GMS-Admin, atau Client (Admin Client).
 - **Status pengiriman** berjalan maju dari *Dalam Persiapan* sampai

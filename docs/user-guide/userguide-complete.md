@@ -48,7 +48,7 @@ pengetahuan teknis.
 
 ## Ringkasan Singkat untuk Pemula
 
-- **AWB** adalah nomor resi digital pengiriman, contoh: `TATA0001`. Nomor ini
+- **AWB** adalah nomor resi digital pengiriman, contoh: `TATA7KX3M9QPR2H`. Nomor ini
   dipakai untuk melacak pengiriman di halaman tracking.
 - **Pengiriman** dibuat oleh Superadmin, GMS-Admin, atau Client (Admin Client).
 - **Status pengiriman** berjalan maju dari *Dalam Persiapan* sampai
@@ -111,7 +111,7 @@ Penjelasan lengkap setiap role ada di bab 2. Role dan Hak Akses Pengguna.
 
 ## Istilah Penting yang Sering Dipakai
 
-- **AWB** — nomor resi, contoh `TATA0001`.
+- **AWB** — nomor resi, contoh `TATA7KX3M9QPR2H`.
 - **Koli** — satuan jumlah paket/dus.
 - **Timeline** — riwayat perjalanan yang tercatat per kejadian.
 - **POD (Proof of Delivery)** — bukti serah terima barang.
@@ -659,13 +659,15 @@ hanya muncul untuk ketiga role tersebut. Viewer, Driver, dan Mitra tidak bisa
 membuat pengiriman.
 
 **Apa yang terjadi saat pengiriman dibuat:**
-Sistem menerbitkan **nomor AWB** (contoh: `TATA0001`) dan mencatat kejadian
+Sistem menerbitkan **nomor AWB** (contoh: `TATA7KX3M9QPR2H`) dan mencatat kejadian
 pertama *"Barang Diterima"* pada timeline. Status awal pengiriman adalah
 **Dalam Persiapan** (atau **Hold** jika Anda mencentang Hold Pengiriman).
 
-> **AWB = nomor resi.** Formatnya mengikuti Client ID + nomor urut, misalnya
-> Client ID `TATA` → AWB `TATA0001`, `TATA0002`, dst. Nomor dibuat otomatis oleh
-> sistem dan **tidak bisa diisi manual**.
+> **AWB = nomor resi.** Formatnya 15 karakter: Client ID + karakter acak
+> (huruf besar & angka, tanpa O/0/I/1/L agar tidak tertukar), misalnya
+> Client ID `TATA` → AWB `TATA7KX3M9QPR2H`. Nomor dibuat otomatis oleh sistem
+> (juga untuk Bulk Upload) dan **tidak bisa diisi manual**. AWB lama (mis.
+> `TATA0001`) tetap berlaku.
 
 ## 4.1 Membuat Satu Pengiriman
 
@@ -1200,7 +1202,7 @@ Halaman tracking publik bisa diakses **tanpa login** oleh siapa saja
 ## 7.1 Melacak Pengiriman
 
 1. Buka `https://gms-logistics.id/tracking`.
-2. Masukkan **nomor AWB** pada kolom yang tersedia (contoh: `TATA0001`).
+2. Masukkan **nomor AWB** pada kolom yang tersedia (contoh: `TATA7KX3M9QPR2H`).
    - Huruf besar/kecil tidak masalah; sistem mencocokkan nomor.
 3. Klik tombol **Lacak** (tombol pencarian).
 4. Tunggu hasil pencarian.
@@ -2172,7 +2174,7 @@ Anda mengetik alamat halaman yang memang tidak diizinkan untuk role Anda
 
 ### Status / riwayat tidak muncul di tracking publik
 
-1. Pastikan nomor AWB benar (contoh: `TATA0001` — sama persis, tanpa spasi
+1. Pastikan nomor AWB benar (contoh: `TATA7KX3M9QPR2H` — sama persis, tanpa spasi
    berlebih).
 2. Baru saja di-update? Muat ulang halaman tracking (refresh).
 3. Jika AWB tidak ditemukan, minta admin memastikan nomor tersebut memang
@@ -2344,7 +2346,7 @@ perlu ditelusuri.
 ## Tentang Aplikasi & Akun
 
 **Q: Apa itu AWB dan bagaimana cara melacaknya?**
-AWB (Air Waybill) adalah nomor resi digital pengiriman, contoh `TATA0001`.
+AWB (Air Waybill) adalah nomor resi digital pengiriman, contoh `TATA7KX3M9QPR2H`.
 Untuk melacak, buka `https://gms-logistics.id/tracking`, masukkan nomor AWB,
 tanpa perlu login.
 
@@ -2486,7 +2488,7 @@ Daftar istilah yang dipakai di aplikasi GMS Logistics beserta artinya.
 
 | Istilah | Arti |
 |---|---|
-| **AWB / Air Waybill** | Nomor resi digital pengiriman, contoh `TATA0001`. Dipakai untuk melacak pengiriman. |
+| **AWB / Air Waybill** | Nomor resi digital pengiriman, contoh `TATA7KX3M9QPR2H`. Dipakai untuk melacak pengiriman. |
 | **Admin (GMS-Admin)** | Role staf internal GMS yang menjalankan operasional sehari-hari. |
 | **Admin Client** | Lihat **Client**. |
 | **Audit Log** | Catatan otomatis siapa mengubah apa dan kapan di seluruh aplikasi. Tidak bisa diedit pengguna. |

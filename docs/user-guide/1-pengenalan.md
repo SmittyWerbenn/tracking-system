@@ -49,7 +49,7 @@ Penjelasan lengkap setiap role ada di bab [2. Role dan Hak Akses Pengguna](role-
 
 ## Istilah Penting yang Sering Dipakai
 
-- **AWB** — nomor resi, contoh `TATA0001`.
+- **AWB** — nomor resi, contoh `TATA7KX3M9QPR2H`.
 - **Koli** — satuan jumlah paket/dus.
 - **Timeline** — riwayat perjalanan yang tercatat per kejadian.
 - **POD (Proof of Delivery)** — bukti serah terima barang.

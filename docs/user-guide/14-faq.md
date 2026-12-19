@@ -3,7 +3,7 @@
 ## Tentang Aplikasi & Akun
 
 **Q: Apa itu AWB dan bagaimana cara melacaknya?**
-AWB (Air Waybill) adalah nomor resi digital pengiriman, contoh `TATA0001`.
+AWB (Air Waybill) adalah nomor resi digital pengiriman, contoh `TATA7KX3M9QPR2H`.
 Untuk melacak, buka `https://gms-logistics.id/tracking`, masukkan nomor AWB,
 tanpa perlu login.
 

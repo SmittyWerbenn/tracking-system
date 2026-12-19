@@ -3,7 +3,7 @@ import { loadContactInfo } from "./settings";
 import type { Ctx } from "../types";
 import { ok, Errors } from "../http";
 import { parseJsonBody, reqString, reqNumber, optString } from "../validate";
-import { newId } from "../crypto";
+import { newId, RESI_TOKEN_RE } from "../crypto";
 import { presignGet } from "../storage";
 import { likeTerm } from "../pagination";
 import { maskSenderName } from "../mask";
@@ -99,6 +99,76 @@ export function registerPublicRoutes(router: Router) {
       files: files.results ?? [],
       hasFeedback: !!feedbackExists,
     }, { "Cache-Control": "no-store" });
+  });
+
+  // Link resi publik permanen (gms-logistics.id/resi/{token}): no login and no CAPTCHA, because the 256-bit
+  // token itself is the secret (it is never derivable from the AWB and never returned by public tracking).
+  // Returns exactly what the "External" printed resi shows: no Status Email, no Keterangan Internal, no
+  // sender phone/email/address, no ETA / Nilai Asuransi, no truck / driver / mitra / claim data.
+  router.get("/api/public/resi/:token", async (ctx: Ctx, params) => {
+    await rateLimit(ctx.env, `resi:${clientIp(ctx)}`, 120, 10 * 60 * 1000);
+    const token = String(params.token ?? "").toLowerCase();
+    const notFound = () => Errors.notFound("Resi tidak ditemukan.");
+    if (!RESI_TOKEN_RE.test(token)) throw notFound();
+    const row = await ctx.env.DB.prepare(`SELECT * FROM shipments WHERE resi_token = ? AND deleted_at IS NULL`)
+      .bind(token)
+      .first<Record<string, unknown>>();
+    if (!row) throw notFound();
+    const awb = row.awb as string;
+
+    const [pickup, pod, files] = await Promise.all([
+      ctx.env.DB.prepare(
+        `SELECT e.tanggal, e.jam FROM shipment_timeline_events e
+         WHERE e.awb = ? AND (e.ltl_stage = 'PICKED_UP' OR (e.type = 'Di pickup' AND e.ltl_stage IS NULL))
+         ORDER BY ${timelineOrderSql("ASC", "e")} LIMIT 1`,
+      ).bind(awb).first<{ tanggal: string; jam: string }>(),
+      ctx.env.DB.prepare(`SELECT tanggal, jam, nama_penerima FROM shipment_pod WHERE awb = ?`).bind(awb).first<{ tanggal: string; jam: string; nama_penerima: string }>(),
+      ctx.env.DB.prepare(
+        `SELECT entity_type, object_key FROM files WHERE entity_type IN ('shipment_photo','shipment_surat_jalan') AND entity_id = ? ORDER BY created_at DESC`,
+      ).bind(awb).all<{ entity_type: string; object_key: string }>(),
+    ]);
+    const latest = (type: string) => (files.results ?? []).find((f) => f.entity_type === type)?.object_key;
+    const photo = async (type: string) => {
+      const key = latest(type);
+      return key ? await presignGet(ctx.env, key).catch(() => null) : null;
+    };
+    const [fotoBarang, fotoSuratJalan] = await Promise.all([photo("shipment_photo"), photo("shipment_surat_jalan")]);
+
+    return ok(
+      {
+        shipment: {
+          awb,
+          status: row.status,
+          reference: row.reference ?? null,
+          customerId: row.customer_id ?? null,
+          pengirim: { nama: row.pengirim_nama, telepon: "", email: "" },
+          penerima: { nama: row.penerima_nama, telepon: row.penerima_telepon, email: row.penerima_email },
+          alamatAsal: "",
+          kotaAsal: row.kota_asal,
+          alamatTujuan: row.alamat_tujuan,
+          kotaTujuan: row.kota_tujuan,
+          deskripsiBarang: row.deskripsi_barang,
+          layanan: row.layanan,
+          beratKg: row.berat_kg,
+          jumlahKoli: row.jumlah_koli,
+          estimasiTiba: null,
+          slaValue: row.sla_value ?? null,
+          asuransi: !!row.asuransi,
+          koliAsuransi: row.koli_asuransi ?? null,
+          nilaiAsuransi: null,
+          requiresDoBalik: !!row.requires_do_balik,
+          doBalikStatus: row.requires_do_balik ? (row.do_balik_status === "returned" ? "returned" : "pending") : null,
+          packingKayu: !!row.packing_kayu,
+          woodenPackingColli: row.wooden_packing_colli ?? null,
+          hasTransit: !!row.has_transit,
+          fotoBarang,
+          fotoSuratJalan,
+          pickup: pickup ? { tanggal: pickup.tanggal, jam: pickup.jam } : null,
+          pod: pod ? { namaPenerima: pod.nama_penerima, tanggal: pod.tanggal, jam: pod.jam } : null,
+        },
+      },
+      { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+    );
   });
 
   // Nomor Bantuan (CS/admin contact) - configurable by Superadmin under

@@ -22,6 +22,7 @@ import { DoBalikAlertModal } from "../components/DoBalikBadge";
 export interface CreatedShipment {
   awb: string;
   reference?: string | null;
+  resiToken?: string | null;
   layanan?: string;
   layananFallback?: boolean;
 }
@@ -32,6 +33,7 @@ interface RawShipmentSummary {
   kendala?: { tanggal: string; lokasi?: string | null; keterangan?: string | null }[];
   deliveredAt?: string | null;
   reference?: string | null;
+  resiToken?: string | null;
   internalNotes?: string | null;
   tanggalDibuat: string;
   jamDibuat: string;
@@ -136,6 +138,7 @@ function toShipment(row: RawShipmentSummary): Shipment {
   return {
     awb: row.awb,
     reference: row.reference ?? undefined,
+    resiToken: row.resiToken ?? undefined,
     internalNotes: row.internalNotes?.trim() || undefined,
     tanggalDibuat: row.tanggalDibuat,
     jamDibuat: row.jamDibuat,

@@ -12,6 +12,7 @@ interface SendEmailBody {
  status?: string;
  tanggalDibuat?: string;
  trackingUrl?: string;
+ resiUrl?: string;
  pengirimNama?: string;
  recipientRole?: EmailRecipientRole;
 }
@@ -84,6 +85,7 @@ function createHandler(env: Record<string, string>): Connect.NextHandleFunction 
         senderName,
         pengirimNama: data.pengirimNama ?? "-",
         recipientRole,
+        resiUrl: typeof data.resiUrl === "string" && /^https?:\/\/[^/]+\/resi\/[a-f0-9]{64}$/.test(data.resiUrl) ? data.resiUrl : undefined,
         });
 
       await transporter.sendMail({

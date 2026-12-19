@@ -51,6 +51,7 @@ import DriverShipmentHistory from "./pages/driver/DriverShipmentHistory";
 import CekOngkir from "./pages/public/CekOngkir";
 import Home from "./pages/public/Home";
 import TrackingResult from "./pages/public/TrackingResult";
+import PublicResi from "./pages/public/PublicResi";
 import TrackingSearch from "./pages/public/TrackingSearch";
 import { ADMIN_BASE_URL, DRIVER_BASE_URL, adminPath, detectPortal, driverPath } from "./utils/urls";
 
@@ -129,6 +130,7 @@ export default function App() {
               <Route path="/cek-ongkir" element={<CekOngkir />} />
               <Route path="/tracking" element={<TrackingSearch />} />
               <Route path="/tracking/:awb" element={<TrackingResult />} />
+              <Route path="/resi/:token" element={<PublicResi />} />
             </>
           )}
 

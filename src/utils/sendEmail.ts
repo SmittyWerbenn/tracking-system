@@ -54,6 +54,8 @@ interface PostEmailPayload {
  tanggalDibuat: string;
  trackingUrl: string;
  pengirimNama: string;
+ /** Optional permanent public resi (PDF) link, shown as a second button in the email. */
+ resiUrl?: string;
 }
 
 async function postEmail(payload: PostEmailPayload): Promise<SendEmailResult> {
@@ -92,6 +94,7 @@ export async function sendTrackingEmail(
   shipment: EmailableShipment,
   trackingUrl: string,
   recipient: "penerima" | "pengirim" = "penerima",
+  resiUrl?: string,
 ): Promise<SendEmailResult> {
   const person = shipment[recipient];
   return postEmail({
@@ -105,6 +108,7 @@ export async function sendTrackingEmail(
   tanggalDibuat: shipment.tanggalDibuat,
   trackingUrl,
   pengirimNama: shipment.pengirim.nama,
+  ...(resiUrl ? { resiUrl } : {}),
   });
 }
 

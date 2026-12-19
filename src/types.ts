@@ -82,6 +82,8 @@ export interface ProofOfDelivery {
 export interface Shipment {
   awb: string;
   /** "Referensi": the customer's own order identifier from the order template (unique per Client ID). */
+  /** Token of the permanent public resi link (gms-logistics.id/resi/{token}); staff + own Client only. */
+  resiToken?: string;
   reference?: string;
   /** "Keterangan Internal (Khusus Internal GMS)": vendor waybill / vendor name / ops note. Superadmin & Admin only. */
   internalNotes?: string;

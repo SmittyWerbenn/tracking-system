@@ -3,7 +3,7 @@ import type { Ctx, AuthedUser } from "../types";
 import { ok, Errors, HttpError } from "../http";
 import { parseJsonBody, reqString, reqEnum, reqNumber, reqEmail, optString, optNumber } from "../validate";
 import { findActiveLayanan, resolveLayananForOrder } from "../layanan";
-import { newId } from "../crypto";
+import { newId, newResiToken } from "../crypto";
 import { requireAuth, requirePermission } from "../authMiddleware";
 import { writeAuditLog } from "../audit";
 import { parsePagination, pageMeta, likeTerm, orderBy } from "../pagination";
@@ -51,7 +51,7 @@ function forActor(rawSummary: ReturnType<typeof shipmentSummary>, role: string) 
   const summary = canSeeInternalNotes(role)
     ? rawSummary
     : { ...rawSummary, internalNotes: null as unknown };
-  if (role === "Mitra") return { ...summary, createdByName: null, createdByRole: null as unknown as typeof summary.createdByRole, hold: null, holdPolicy: undefined };
+  if (role === "Mitra") return { ...summary, resiToken: null, createdByName: null, createdByRole: null as unknown as typeof summary.createdByRole, hold: null, holdPolicy: undefined };
   return role === "Client" ? { ...summary, mitraId: null, mitraNama: null } : summary;
 }
 
@@ -59,6 +59,8 @@ function shipmentSummary(row: Record<string, unknown>) {
   return {
     awb: row.awb,
     reference: row.reference ?? null,
+    // Public resi link token (gms-logistics.id/resi/{token}). Never part of public tracking output.
+    resiToken: (row.resi_token as string | null) ?? null,
     internalNotes: row.internal_notes ?? null,
     tanggalDibuat: row.tanggal_dibuat,
     jamDibuat: row.jam_dibuat,
@@ -501,6 +503,7 @@ export function registerShipmentRoutes(router: Router) {
     // shipments.awb PRIMARY KEY would reject - is retried with the next number.
     let awb = "";
     let saved = false;
+    const resiToken = newResiToken();
     for (let attempt = 0; attempt < 5 && !saved; attempt++) {
       awb = await generateClientAwb(ctx.env.DB, customerId);
       try {
@@ -515,8 +518,9 @@ export function registerShipmentRoutes(router: Router) {
               sla_value, sla_unit, estimasi_tiba, customer_id, mitra_id,
               email_terkirim, created_at, updated_at, created_by, updated_by, created_by_role, created_by_name, reference,
               asuransi, koli_asuransi, nilai_asuransi,
-              armada_type, vehicle_plate, driver_name, driver_id, fleets, internal_notes, packing_kayu, has_transit, requires_do_balik, do_balik_status, wooden_packing_colli
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              armada_type, vehicle_plate, driver_name, driver_id, fleets, internal_notes, packing_kayu, has_transit, requires_do_balik, do_balik_status, wooden_packing_colli,
+              resi_token
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).bind(
             awb, tanggalDibuat, jamDibuat, holdAtCreate ? "Hold" : "Dalam Persiapan",
             pengirimNama, pengirimTelepon, pengirimEmail,
@@ -528,6 +532,7 @@ export function registerShipmentRoutes(router: Router) {
             asuransi ? 1 : 0, koliAsuransi, nilaiAsuransi,
             armada.armadaType, armada.vehiclePlate, armada.driverName, armada.driverId, armada.fleetsJson, internalNotes,
             packingKayu ? 1 : 0, hasTransit ? 1 : 0, requiresDoBalik ? 1 : 0, requiresDoBalik ? "pending" : null, woodenPackingColli,
+            resiToken,
           ),
           ctx.env.DB.prepare(
             `INSERT INTO shipment_timeline_events (id, awb, seq, type, lokasi, tanggal, jam, keterangan, truck_id, input_by_user_id, input_by_name, input_at, created_at, ltl_stage)
@@ -571,7 +576,28 @@ export function registerShipmentRoutes(router: Router) {
           : ""),
     });
 
-    return ok({ awb, reference, layanan, layananFallback: layananFellBack, hold: holdAtCreate }, {}, 201);
+    return ok({ awb, reference, layanan, layananFallback: layananFellBack, hold: holdAtCreate, resiToken }, {}, 201);
+  });
+
+  // "Salin Link Resi": the permanent public resi link token for one AWB. Created once if the row predates
+  // migration 0051's backfill (e.g. inserted by the old Worker between the migration and the deploy); an
+  // existing token is never replaced, so links already shared keep working.
+  router.post("/api/shipments/:awb/resi-link", async (ctx: Ctx, params) => {
+    const actor = requirePermission(ctx, "shipments.view");
+    if (actor.role === "Driver" || actor.role === "Mitra") throw Errors.forbidden("Anda tidak memiliki akses ke link resi.");
+    const row = await ctx.env.DB.prepare(`SELECT awb, customer_id, resi_token FROM shipments WHERE awb = ? AND deleted_at IS NULL`)
+      .bind(params.awb)
+      .first<{ awb: string; customer_id: string | null; resi_token: string | null }>();
+    if (!row) throw Errors.notFound("AWB tidak ditemukan.");
+    if ((actor.role === "Client" || (actor.role === "Viewer" && actor.customerId)) && row.customer_id !== actor.customerId) {
+      throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
+    }
+    let token = row.resi_token;
+    if (!token) {
+      await ctx.env.DB.prepare(`UPDATE shipments SET resi_token = ? WHERE awb = ? AND resi_token IS NULL`).bind(newResiToken(), row.awb).run();
+      token = (await ctx.env.DB.prepare(`SELECT resi_token FROM shipments WHERE awb = ?`).bind(row.awb).first<{ resi_token: string }>())!.resi_token;
+    }
+    return ok({ awb: row.awb, resiToken: token });
   });
 
   router.get("/api/shipments/:awb", async (ctx: Ctx, params) => {

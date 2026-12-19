@@ -33,6 +33,7 @@ import { api, ApiError } from "../../utils/apiClient";
 import { checkPhotoSize, compressImage } from "../../utils/compressImage";
 import { todayISO } from "../../utils/format";
 import { sendTrackingEmail, type EmailableShipment } from "../../utils/sendEmail";
+import { fetchResiLinkSafe } from "../../utils/resiLink";
 import { adminPath, trackingUrl as publicTrackingUrl } from "../../utils/urls";
 
 const emptyForm: ShipmentFormData = {
@@ -259,7 +260,8 @@ export default function CreateShipment() {
     setEmailError(null);
 
     const targets: Array<"penerima" | "pengirim"> = ["penerima", "pengirim"];
-    const results = await Promise.all(targets.map((role) => sendTrackingEmail(created, trackingUrl, role)));
+    const resiUrl = await fetchResiLinkSafe(created.awb);
+    const results = await Promise.all(targets.map((role) => sendTrackingEmail(created, trackingUrl, role, resiUrl)));
 
     // The receipt email counts as sent once the penerima copy went out, even
     // if the pengirim copy failed - the status must match what was delivered.

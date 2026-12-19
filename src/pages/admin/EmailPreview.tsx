@@ -8,6 +8,7 @@ import { useShipments } from "../../store/ShipmentContext";
 import type { Shipment } from "../../types";
 import { formatTanggalPanjang } from "../../utils/format";
 import { sendTrackingEmail } from "../../utils/sendEmail";
+import { fetchResiLinkSafe } from "../../utils/resiLink";
 import { adminPath, trackingUrl } from "../../utils/urls";
 
 export default function EmailPreview() {
@@ -39,7 +40,7 @@ export default function EmailPreview() {
     }
     setSending(true);
     setError(null);
-    const result = await sendTrackingEmail(current, trackingUrlFor(current), "penerima");
+    const result = await sendTrackingEmail(current, trackingUrlFor(current), "penerima", await fetchResiLinkSafe(current.awb));
     if (result.ok) {
       const sentAt = await markEmailSent(current.awb);
       setShipment((prev) => (prev ? { ...prev, emailTerkirim: true, emailTerkirimAt: sentAt ?? new Date().toISOString() } : prev));
@@ -57,7 +58,7 @@ export default function EmailPreview() {
     }
     setPengirimSending(true);
     setPengirimError(null);
-    const result = await sendTrackingEmail(current, trackingUrlFor(current), "pengirim");
+    const result = await sendTrackingEmail(current, trackingUrlFor(current), "pengirim", await fetchResiLinkSafe(current.awb));
     setPengirimSending(false);
     if (result.ok) {
       setPengirimSent(true);

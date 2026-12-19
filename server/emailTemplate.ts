@@ -41,6 +41,8 @@ export interface EmailTemplateData {
  senderName: string;
  pengirimNama: string;
  recipientRole: EmailRecipientRole;
+ /** Optional permanent public resi (PDF) link - a second button "Unduh Resi (PDF)". Never for admin emails. */
+ resiUrl?: string;
 }
 
 export function emailSubject(awb: string, recipientRole: EmailRecipientRole): string {
@@ -60,6 +62,7 @@ export function buildEmailHtml(data: EmailTemplateData): string {
   const trackingUrl = escapeHtml(data.trackingUrl);
   const senderName = escapeHtml(data.senderName);
   const pengirimNama = escapeHtml(data.pengirimNama);
+  const resiUrl = data.resiUrl && recipientRole !== "admin" ? escapeHtml(data.resiUrl) : "";
 
   const introText =
     recipientRole === "admin"
@@ -126,7 +129,12 @@ export function buildEmailHtml(data: EmailTemplateData): string {
                   </tr>
                 </table>
                 <div style="text-align:center;margin-top:26px;">
-                  <a href="${trackingUrl}" style="display:inline-block;background-color:#172554;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 28px;border-radius:8px;">${buttonLabel}</a>
+                  <a href="${trackingUrl}" style="display:inline-block;background-color:#172554;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 28px;border-radius:8px;">${buttonLabel}</a>${
+                    resiUrl
+                      ? `
+                  <a href="${resiUrl}" style="display:inline-block;margin-left:8px;margin-top:8px;background-color:#ffffff;color:#172554;text-decoration:none;font-size:14px;font-weight:bold;padding:11px 26px;border-radius:8px;border:1px solid #172554;">Unduh Resi (PDF)</a>`
+                      : ""
+                  }
                 </div>
                 <p style="margin:26px 0 0;color:#94a3b8;font-size:12px;line-height:1.6;">${footerNote}</p>
               </td>

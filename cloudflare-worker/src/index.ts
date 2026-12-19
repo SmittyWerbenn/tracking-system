@@ -91,6 +91,8 @@ interface SendEmailBody {
   tanggalDibuat?: string;
   trackingUrl?: string;
   pengirimNama?: string;
+  /** Optional permanent public resi link (https://gms-logistics.id/resi/{64 hex}). */
+  resiUrl?: string;
   recipientRole?: EmailRecipientRole;
 }
 
@@ -238,6 +240,20 @@ export default {
         return json({ ok: false, error: "trackingUrl tidak valid." }, 400, cors);
       }
 
+      // resiUrl: same allow-list of origins as trackingUrl, and only the /resi/{token} path shape.
+      let resiUrl: string | undefined;
+      if (data.resiUrl !== undefined) {
+        let okResi = false;
+        try {
+          const u = new URL(String(data.resiUrl));
+          okResi = (u.protocol === "https:" || u.protocol === "http:") && allowedOrigins.includes(u.origin) && /^\/resi\/[a-f0-9]{64}$/.test(u.pathname) && !u.search && !u.hash;
+          if (okResi) resiUrl = u.toString();
+        } catch {
+          /* invalid */
+        }
+        if (!okResi) return json({ ok: false, error: "resiUrl tidak valid." }, 400, cors);
+      }
+
       const recipientRole: EmailRecipientRole =
         data.recipientRole === "pengirim" || data.recipientRole === "admin" ? data.recipientRole : "penerima";
       const senderName = env.BREVO_SENDER_NAME || "PT Gangsar Mitra Suatama";
@@ -254,6 +270,7 @@ export default {
         senderName,
         pengirimNama: data.pengirimNama ?? "-",
         recipientRole,
+        resiUrl,
       });
 
       try {

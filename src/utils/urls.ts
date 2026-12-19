@@ -52,3 +52,9 @@ export function adminPath(path: string): string {
 export function driverPath(path: string): string {
   return detectPortal() === "driver" ? path : `/driver${path}`;
 }
+
+/** Permanent public resi (PDF) link for one AWB - no login needed. The token is random and stored per AWB
+ * (shipments.resi_token); it is NOT the AWB, so the link can't be guessed from a tracking number. */
+export function publicResiUrl(resiToken: string): string {
+  return `${PUBLIC_BASE_URL}/resi/${resiToken}`;
+}

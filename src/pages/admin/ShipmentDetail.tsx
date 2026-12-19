@@ -13,6 +13,8 @@ import {
   Truck,
   User,
   XCircle,
+  Link2,
+  Check,
 } from "lucide-react";
 import { effectiveSlaDays } from "../../utils/sla";
 import { DoBalikBadge } from "../../components/DoBalikBadge";
@@ -33,7 +35,8 @@ import type { Shipment } from "../../types";
 import { api } from "../../utils/apiClient";
 import { formatJam, formatTanggalJam, formatTanggalPanjang, isoToWib, formatTimestampWib, resiFilename } from "../../utils/format";
 import { shipmentFleets } from "../../utils/fleets";
-import { adminPath, trackingUrl as publicTrackingUrl } from "../../utils/urls";
+import { adminPath, publicResiUrl, trackingUrl as publicTrackingUrl } from "../../utils/urls";
+import { fetchResiLink } from "../../utils/resiLink";
 import { CancelOrderActions, CancellationInfo } from "../../components/CancelOrderActions";
 import { HoldInfo, HoldOrderActions } from "../../components/HoldOrderActions";
 import gmsLogoMark from "../../assets/icon-mark.png";
@@ -117,6 +120,13 @@ export default function ShipmentDetail() {
   const [resiType, setResiType] = useState<PrintMode>("internal");
   const [resiVariant, setResiVariant] = useState<ResiVariant>("internal");
   const [pdfBusy, setPdfBusy] = useState<string | null>(null);
+  const [linkState, setLinkState] = useState<"idle" | "busy" | "copied">("idle");
+  const [manualLink, setManualLink] = useState<string | null>(null);
+  useEffect(() => {
+    if (linkState !== "copied") return;
+    const t = setTimeout(() => setLinkState("idle"), 2500);
+    return () => clearTimeout(t);
+  }, [linkState]);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const internalDocRef = useRef<HTMLDivElement>(null);
   const externalDocRef = useRef<HTMLDivElement>(null);
@@ -284,6 +294,27 @@ export default function ShipmentDetail() {
       setPdfBusy(null);
     }
   }
+  // "Salin Link Resi": permanent public PDF link. Uses the token already in the detail response so the
+  // clipboard write stays inside the click (Safari drops it after an await); fetches it only if missing.
+  async function copyResiLink() {
+    if (!shipment) return;
+    setLinkState("busy");
+    try {
+      const url = shipment.resiToken ? publicResiUrl(shipment.resiToken) : await fetchResiLink(shipment.awb);
+      try {
+        await navigator.clipboard.writeText(url);
+        setLinkState("copied");
+        setManualLink(null);
+      } catch {
+        setManualLink(url);
+        setLinkState("idle");
+      }
+    } catch (err) {
+      setPdfError(err instanceof Error ? `Gagal mengambil link resi: ${err.message}` : "Gagal mengambil link resi.");
+      setLinkState("idle");
+    }
+  }
+  const canCopyResiLink = profile?.role !== "Mitra" && profile?.role !== "Driver";
   const isExternal = resiType !== "internal";
   const busyIcon = (key: string) => (pdfBusy === key ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />);
   const podSlotUrls = (slots: ({ url: string } | null)[] | undefined, fallback?: string) => {
@@ -380,6 +411,18 @@ export default function ShipmentDetail() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3.5 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100 disabled:opacity-60"
             >
               {busyIcon("download-pod-surat-jalan")} Photo &amp; Signature
+            </button>
+          )}
+          {canCopyResiLink && (
+            <button
+              type="button"
+              onClick={copyResiLink}
+              disabled={linkState === "busy"}
+              title="Salin link PDF resi permanen (bisa dibuka tanpa login)"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {linkState === "busy" ? <Loader2 size={15} className="animate-spin" /> : linkState === "copied" ? <Check size={15} className="text-emerald-600" /> : <Link2 size={15} />}
+              {linkState === "copied" ? "Link Disalin" : "Salin Link Resi"}
             </button>
           )}
           <Link
@@ -851,6 +894,13 @@ export default function ShipmentDetail() {
       {pdfError && (
         <div className="no-print fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-lg" role="alert" onClick={() => setPdfError(null)}>
           {pdfError}
+        </div>
+      )}
+      {manualLink && (
+        <div className="no-print fixed bottom-4 left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg" role="dialog" aria-label="Link resi">
+          <p className="mb-1.5 font-medium text-slate-700">Salin link resi ini:</p>
+          <input readOnly value={manualLink} onFocus={(e) => e.currentTarget.select()} autoFocus className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono text-xs" />
+          <button type="button" onClick={() => setManualLink(null)} className="mt-2 text-xs font-medium text-slate-500 underline">Tutup</button>
         </div>
       )}
       {/* Off-screen A4 resi used for Cetak / Download / POD PDFs (never shown, never printed by Ctrl+P). */}

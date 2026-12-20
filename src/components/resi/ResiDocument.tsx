@@ -56,7 +56,6 @@ export const RESI_WIDTH_PX = 794;
 interface Props {
   shipment: ResiShipment;
   variant: ResiVariant;
-  trackingUrl: string;
 }
 
 const LABEL = "text-[8.5px] font-semibold uppercase leading-[1.3] tracking-wide text-slate-400";
@@ -73,11 +72,11 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
 }
 
 /**
- * The compact printed resi (eAWB): kop in the middle, QR AWB top-left, QR tracking top-right, 6-column details.
+ * The compact printed resi (eAWB): kop in the middle, QR AWB top-left, 6-column details. No tracking QR, no penerima email.
  * Fixed at A4 width with plain screen styles (no `print:` variants), so what is measured on screen is exactly
  * what lands in the PDF: no zoom / shrink-to-fit, long text just makes the page taller.
  */
-export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocument({ shipment, variant, trackingUrl }, ref) {
+export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocument({ shipment, variant }, ref) {
   const external = variant === "external";
   const pickupEvent = (shipment.timeline ?? []).find((e) => e.ltlStage === "PICKED_UP" || (e.type === "Di pickup" && !e.ltlStage));
   const pickupTanggal = pickupEvent?.tanggal?.slice(0, 10) ?? shipment.pickupAt?.slice(0, 10);
@@ -91,7 +90,8 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
       className="box-border bg-white px-[38px] py-[30px] font-sans text-slate-900"
       data-resi-document
     >
-      <div className="relative flex items-start justify-between gap-3">
+      {/* min-h: the kop is absolutely positioned, so the row must reserve its height. */}
+      <div className="relative flex min-h-[96px] items-start justify-between gap-3">
         <ResiKop className="flex" />
         <div className="flex items-start gap-3">
           <div className="flex shrink-0 flex-col items-center gap-0.5">
@@ -106,10 +106,6 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
               <StatusBadge status={shipment.status} size="sm" timeline={shipment.timeline} />
             </div>
           </div>
-        </div>
-        <div className="flex shrink-0 flex-col items-center gap-0.5">
-          <QRCode data={trackingUrl} size={78} className="p-1" />
-          <p className="text-[8px] leading-tight text-slate-400">Scan untuk tracking</p>
         </div>
       </div>
 
@@ -136,7 +132,6 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
             </p>
             <p className="text-[10.5px] font-medium leading-[1.35] text-slate-900">{shipment.penerima.nama}</p>
             <p className="text-[10.5px] leading-[1.35] text-slate-500">{shipment.penerima.telepon}</p>
-            <p className="text-[10.5px] leading-[1.35] text-slate-500">{shipment.penerima.email}</p>
             <p className="mt-0.5 whitespace-pre-line text-[10.5px] leading-[1.35] text-slate-600">{shipment.alamatTujuan}</p>
             <p className="whitespace-pre-line text-[10.5px] font-medium leading-[1.35] text-slate-700">{shipment.kotaTujuan}</p>
           </div>

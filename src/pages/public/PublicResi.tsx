@@ -7,7 +7,6 @@ import { ApiError, api } from "../../utils/apiClient";
 import { resiFilename } from "../../utils/format";
 import { buildResiPdf, downloadResiPdf, preparePrintWindow, printResiPdf } from "../../utils/resiPdf";
 import { useSeo } from "../../utils/seo";
-import { trackingUrl } from "../../utils/urls";
 import type { TimelineEvent } from "../../types";
 
 interface PublicResiResponse {
@@ -157,14 +156,14 @@ export default function PublicResi() {
       <div ref={previewBox} className="mt-5 w-full">
         <div className="overflow-hidden rounded-lg shadow-md ring-1 ring-slate-200" style={{ height: docHeight * scale || undefined, width: RESI_WIDTH_PX * scale }}>
           <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: RESI_WIDTH_PX }} aria-hidden>
-            <ResiDocument shipment={shipment} variant="external" trackingUrl={trackingUrl(shipment.awb)} />
+            <ResiDocument shipment={shipment} variant="external" />
           </div>
         </div>
       </div>
 
       {/* Unscaled copy for the PDF (html2canvas mis-renders scaled text). */}
       <div aria-hidden className="pointer-events-none fixed top-0 -left-[10000px]">
-        <ResiDocument ref={docRef} shipment={shipment} variant="external" trackingUrl={trackingUrl(shipment.awb)} />
+        <ResiDocument ref={docRef} shipment={shipment} variant="external" />
       </div>
     </PublicLayout>
   );

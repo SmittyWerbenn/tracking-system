@@ -3,7 +3,7 @@
 ## Apa itu GMS Logistics?
 
 GMS Logistics adalah aplikasi sistem tracking pengiriman barang antar kota
-milik **PT Gangsar Mitra Sautama**. Aplikasi ini digunakan untuk:
+milik **PT Gangsar Mitra Suatama**. Aplikasi ini digunakan untuk:
 
 - Menerbitkan resi digital (disebut **AWB** / Air Waybill).
 - Mencatat perjalanan pengiriman dari gudang asal sampai ke tujuan.

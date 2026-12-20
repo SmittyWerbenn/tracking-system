@@ -1,4 +1,4 @@
-# Sistem Tracking & Resi Digital AWB — PT Gangsar Mitra Sautama
+# Sistem Tracking & Resi Digital AWB — PT Gangsar Mitra Suatama
 
 Aplikasi web untuk menerbitkan resi (AWB/Air Waybill) digital, mencatat perjalanan pengiriman barang antar kota, dan menyediakan halaman tracking publik untuk customer — dilengkapi portal admin internal dan portal driver terpisah.
 
@@ -83,7 +83,7 @@ Detail lengkap ada di bagian-bagian berikut.
 ## 1. Overview
 
 **Apa project ini?**
-Sebuah sistem tracking pengiriman logistik antar kota untuk **PT Gangsar Mitra Sautama**. Admin membuat resi (AWB), menugaskan unit truck & driver, lalu mencatat progres perjalanan (Berangkat → Transit → Dalam Perjalanan → Tiba di Tujuan → Selesai/Terkirim) — customer bisa melacak statusnya secara publik lewat nomor AWB tanpa perlu login.
+Sebuah sistem tracking pengiriman logistik antar kota untuk **PT Gangsar Mitra Suatama**. Admin membuat resi (AWB), menugaskan unit truck & driver, lalu mencatat progres perjalanan (Berangkat → Transit → Dalam Perjalanan → Tiba di Tujuan → Selesai/Terkirim) — customer bisa melacak statusnya secara publik lewat nomor AWB tanpa perlu login.
 
 **Masalah yang diselesaikan**
 Sebelumnya proses tracking pengiriman dilakukan manual (customer harus menghubungi CS untuk tahu posisi barang). Sistem ini memberi:

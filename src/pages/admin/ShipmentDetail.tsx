@@ -336,8 +336,8 @@ export default function ShipmentDetail() {
       </button>
 
       <div id="awb-print-area" className="awb-print-area">
-      <div className="relative flex flex-wrap items-start justify-between gap-4 print:min-h-[96px] print:flex-nowrap print:gap-3">
-        {/* Cetak / PDF: kop eAWB di tengah atas. */}
+      <div className="relative flex flex-wrap items-start justify-between gap-4 print:flex-nowrap print:gap-3">
+        {/* Cetak / PDF: kop eAWB di kanan atas. */}
         <ResiKop className="hidden print:flex" />
         <div className="flex items-start gap-3">
           {/* QR berisi nomor AWB saja (tanpa link web) - untuk scan di gudang / serah terima. */}

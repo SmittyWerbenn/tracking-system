@@ -41,6 +41,7 @@ import { CancelOrderActions, CancellationInfo } from "../../components/CancelOrd
 import { HoldInfo, HoldOrderActions } from "../../components/HoldOrderActions";
 import gmsLogoMark from "../../assets/icon-mark.png";
 import { ResiDocument, type ResiVariant } from "../../components/resi/ResiDocument";
+import { ResiVersionToggle } from "../../components/resi/ResiVersionToggle";
 import { buildResiPdf, downloadResiPdf, preparePrintWindow, printResiPdf } from "../../utils/resiPdf";
 
 /** Last row of driver_position_reports (raw DB shape) - the driver portal's
@@ -361,38 +362,35 @@ export default function ShipmentDetail() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 no-print">
+        <div className="flex flex-wrap items-start gap-2 no-print">
           <RefreshButton onClick={handleRefresh} refreshing={refreshing} soft />
-          <div className="inline-flex overflow-hidden rounded-lg border border-slate-300 text-sm font-medium" role="group" aria-label="Versi resi">
-            {(["internal", "external"] as const).map((v) => (
+          {/* Versi resi = pilihan untuk Cetak & Download, dikelompokkan supaya tidak terbaca sebagai tombol aksi. */}
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Versi resi</span>
+              <ResiVersionToggle value={resiVariant} onChange={setResiVariant} />
+              <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
               <button
-                key={v}
-                type="button"
-                onClick={() => setResiVariant(v)}
-                aria-pressed={resiVariant === v}
-                title={v === "internal" ? "Resi lengkap untuk internal GMS" : "Resi tanpa ETA, telepon & alamat pengirim (kota pengirim tetap tampil)"}
-                className={`px-3 py-2 ${resiVariant === v ? (v === "internal" ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900") : v === "internal" ? "bg-amber-50/60 text-amber-800/70 hover:bg-amber-50" : "bg-emerald-50/60 text-emerald-800/70 hover:bg-emerald-50"}`}
+                onClick={() => makeResiPdf("print", resiVariant)}
+                disabled={!!pdfBusy}
+                title={`Cetak Resi ${PRINT_MODE_LABEL[resiVariant]} (lebar A4, tinggi mengikuti isi)`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
               >
-                {v === "internal" ? "Internal" : "External"}
+                {pdfBusy === `print-${resiVariant}` ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />} Cetak Resi
               </button>
-            ))}
+              <button
+                onClick={() => makeResiPdf("download", resiVariant)}
+                disabled={!!pdfBusy}
+                title={`Unduh PDF Resi ${PRINT_MODE_LABEL[resiVariant]}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-60"
+              >
+                {busyIcon(`download-${resiVariant}`)} Download Resi
+              </button>
+            </div>
+            {resiVariant === "external" && (
+              <p className="px-1 text-xs text-slate-500">External: tanpa ETA, telepon &amp; alamat pengirim.</p>
+            )}
           </div>
-          <button
-            onClick={() => makeResiPdf("print", resiVariant)}
-            disabled={!!pdfBusy}
-            title={`Cetak Resi ${PRINT_MODE_LABEL[resiVariant]} (lebar A4, tinggi mengikuti isi)`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
-          >
-            {pdfBusy === `print-${resiVariant}` ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />} Cetak Resi
-          </button>
-          <button
-            onClick={() => makeResiPdf("download", resiVariant)}
-            disabled={!!pdfBusy}
-            title={`Unduh PDF Resi ${PRINT_MODE_LABEL[resiVariant]}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2 text-sm font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-60"
-          >
-            {busyIcon(`download-${resiVariant}`)} Download Resi
-          </button>
           {podBarangUrls.length > 0 && (
             <button
               onClick={() => makeResiPdf("download", "pod-barang")}

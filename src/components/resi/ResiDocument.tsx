@@ -72,7 +72,7 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
 }
 
 /**
- * The compact printed resi (eAWB): kop in the middle, QR AWB top-left, 6-column details. No tracking QR, no penerima email.
+ * The compact printed resi (eAWB): kop top-right, QR AWB top-left, 6-column details. No tracking QR, no penerima email.
  * Fixed at A4 width with plain screen styles (no `print:` variants), so what is measured on screen is exactly
  * what lands in the PDF: no zoom / shrink-to-fit, long text just makes the page taller.
  */
@@ -90,8 +90,7 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
       className="box-border bg-white px-[38px] py-[30px] font-sans text-slate-900"
       data-resi-document
     >
-      {/* min-h: the kop is absolutely positioned, so the row must reserve its height. */}
-      <div className="relative flex min-h-[96px] items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <ResiKop className="flex" />
         <div className="flex items-start gap-3">
           <div className="flex shrink-0 flex-col items-center gap-0.5">

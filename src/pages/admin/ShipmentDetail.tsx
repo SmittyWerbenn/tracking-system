@@ -355,8 +355,13 @@ export default function ShipmentDetail() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-start gap-2 no-print">
+        <div className="no-print">
           <RefreshButton onClick={handleRefresh} refreshing={refreshing} soft />
+        </div>
+      </div>
+      {/* Baris aksi di bawah header: kiri = versi resi + cetak/unduh, kanan = aksi lain. */}
+      <div className="no-print mt-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="flex flex-wrap items-start gap-2">
           {/* Versi resi = pilihan untuk Cetak & Download, dikelompokkan supaya tidak terbaca sebagai tombol aksi. */}
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -404,6 +409,8 @@ export default function ShipmentDetail() {
               {busyIcon("download-pod-surat-jalan")} Photo &amp; Signature
             </button>
           )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {canCopyResiLink && (
             <button
               type="button"
@@ -430,6 +437,10 @@ export default function ShipmentDetail() {
           </Link>
           <HoldOrderActions shipment={shipment} onDone={reload} variant="full" />
           <CancelOrderActions shipment={shipment} onDone={reload} variant="full" />
+          {/* Pemisah sebelum aksi berbahaya (Hapus Permanen hanya tampil untuk Superadmin, sebelum Terkirim). */}
+          {profile?.role === "Superadmin" && shipment.status !== "Selesai / Terkirim" && (
+            <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
+          )}
           <ForceDeleteShipmentButton shipment={shipment} onDeleted={() => navigate(adminPath("/pengiriman"), { replace: true })} />
         </div>
       </div>

@@ -1,7 +1,7 @@
 # Panduan Penggunaan Aplikasi GMS Logistics
 
 Panduan resmi untuk karyawan, admin, client, driver, dan mitra yang menggunakan
-**Sistem Tracking & Resi Digital AWB — PT Gangsar Mitra Sautama (GMS Logistics)**.
+**Sistem Tracking & Resi Digital AWB — PT Gangsar Mitra Suatama (GMS Logistics)**.
 
 Dokumen ini berisi cara menggunakan aplikasi sesuai peran (role) masing-masing:
 menu apa saja yang bisa dibuka, langkah demi langkah penggunaan fitur, serta

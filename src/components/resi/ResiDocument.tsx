@@ -5,7 +5,7 @@ import { StatusBadge } from "../StatusBadge";
 import type { Shipment } from "../../types";
 import { effectiveSlaDays } from "../../utils/sla";
 import { formatJam, formatTanggalPanjang } from "../../utils/format";
-import gmsLogoMark from "../../assets/icon-mark.png";
+import { ResiKop } from "./ResiKop";
 
 /** Fields the printed resi shows. Never add internal data here (Status Email, Keterangan Internal,
  * truck/driver, mitra, claim info): this exact component is also served on the public resi link. */
@@ -92,14 +92,7 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
       data-resi-document
     >
       <div className="relative flex items-start justify-between gap-3">
-        <div className="pointer-events-none absolute left-1/2 top-0 flex -translate-x-1/2 flex-col items-center text-center">
-          <p className="text-[9px] font-semibold tracking-[0.2em] text-slate-500">eAWB</p>
-          <div className="mt-1 flex items-center gap-1.5">
-            <img src={gmsLogoMark} alt="" className="h-6 w-6 object-contain" />
-            <span className="text-[15px] font-bold leading-none text-slate-900">GMS Logistics</span>
-          </div>
-          <p className="mt-1 text-[10px] font-medium text-slate-600">PT Gangsar Mitra Suatama</p>
-        </div>
+        <ResiKop className="flex" />
         <div className="flex items-start gap-3">
           <div className="flex shrink-0 flex-col items-center gap-0.5">
             <QRCode data={shipment.awb} size={64} className="p-1" />

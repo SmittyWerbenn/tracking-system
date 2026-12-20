@@ -1238,9 +1238,15 @@ Berdasarkan konvensi yang **benar-benar teramati** di source code (bukan dokumen
 
 ## 27. Testing
 
-**Tidak ditemukan.** Tidak ada file test (`*.test.*`/`*.spec.*`) di seluruh repository, baik di `src/` maupun `api-worker/src/`/`cloudflare-worker/src/`. Tidak ada testing framework (Vitest, Jest, Playwright, dll) terpasang di `package.json` manapun. Tidak ada test coverage tool. Tidak ada test step di CI/CD.
+Unit test backend memakai **Vitest** di `api-worker/` (file `*.test.ts` di samping kode yang diuji). Saat ini mencakup aturan nomor AWB (`api-worker/src/awb.test.ts`): panjang 15 karakter, awalan Client ID, alfabet tanpa O/0/I/1/L, 100.000 AWB tanpa duplikat, dan penolakan Client ID terlalu panjang.
 
-Verifikasi fungsional saat ini dilakukan manual (build + type-check via `tsc`, plus pengujian langsung di browser/production oleh developer).
+```bash
+cd api-worker
+npm test            # vitest run
+npm run typecheck   # tsc --noEmit
+```
+
+Workflow **`.github/workflows/ci.yml`** menjalankan lint + build frontend dan typecheck + test `api-worker` di setiap Pull Request (tidak melakukan deploy).
 
 ---
 

@@ -337,9 +337,9 @@ export default function ShipmentDetail() {
 
       <div id="awb-print-area" className="awb-print-area">
       <div className="relative flex flex-wrap items-start justify-between gap-4 print:flex-nowrap print:gap-3">
-        {/* Cetak / PDF: kop eAWB di kanan atas. */}
+        {/* Cetak / PDF: kop eAWB di kiri atas, blok AWB di kanan (dicerminkan). */}
         <ResiKop className="hidden print:flex" />
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 print:flex-row-reverse print:text-right">
           {/* QR berisi nomor AWB saja (tanpa link web) - untuk scan di gudang / serah terima. */}
           <div className="flex shrink-0 flex-col items-center gap-0.5">
             <QRCode data={shipment.awb} size={64} className="p-1" />
@@ -350,7 +350,7 @@ export default function ShipmentDetail() {
               Detail Resi / AWB
             </p>
             <h1 className="mt-0.5 font-mono text-2xl font-bold text-slate-900">{shipment.awb}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2 print:justify-end">
               <StatusBadge status={shipment.status} size="lg" timeline={shipment.timeline} />
             </div>
           </div>

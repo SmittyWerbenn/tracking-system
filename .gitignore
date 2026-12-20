@@ -36,3 +36,15 @@ cloudflare-worker/.wrangler
 cloudflare-worker/.dev.vars
 api-worker/.wrangler
 api-worker/.dev.vars
+
+# Business documents (price lists, financial reports, internal spreadsheets)
+# never belong in this public repo - the data lives in D1 behind the Worker.
+assets/*.xlsx
+assets/*.xls
+assets/*.csv
+assets/*.pdf
+*.xlsx
+*.xls
+
+# Claude Code personal settings (local paths/commands)
+.claude/settings.local.json

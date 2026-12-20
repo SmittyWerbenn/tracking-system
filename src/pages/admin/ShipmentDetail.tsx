@@ -336,7 +336,7 @@ export default function ShipmentDetail() {
       </button>
 
       <div id="awb-print-area" className="awb-print-area">
-      <div className="relative flex flex-wrap items-start justify-between gap-4 print:flex-nowrap print:gap-3">
+      <div className="relative flex flex-wrap items-start justify-between gap-4 print:min-h-[96px] print:flex-nowrap print:gap-3">
         {/* Cetak / PDF: kop eAWB di tengah atas. */}
         <ResiKop className="hidden print:flex" />
         <div className="flex items-start gap-3">
@@ -432,11 +432,6 @@ export default function ShipmentDetail() {
           <CancelOrderActions shipment={shipment} onDone={reload} variant="full" />
           <ForceDeleteShipmentButton shipment={shipment} onDeleted={() => navigate(adminPath("/pengiriman"), { replace: true })} />
         </div>
-        {/* Cetak / PDF: QR tracking kecil di pojok kanan atas (di layar QR ada di kolom kanan). */}
-        <div className="hidden shrink-0 flex-col items-center gap-0.5 print:flex">
-          <QRCode data={trackingUrl} size={78} className="print:p-1" />
-          <p className="text-[8px] leading-tight text-slate-400">Scan untuk tracking</p>
-        </div>
       </div>
       {/* Banner DO Balik: hanya Admin & Superadmin GMS. */}
       {(profile?.role === "Superadmin" || profile?.role === "Admin") && (
@@ -478,7 +473,8 @@ export default function ShipmentDetail() {
                 </p>
                 <p className="text-sm font-medium text-slate-900 break-words">{shipment.penerima.nama}</p>
                 <p className="text-sm text-slate-500 break-words">{shipment.penerima.telepon}</p>
-                <p className="text-sm text-slate-500 break-words">{shipment.penerima.email}</p>
+                {/* Email penerima tidak ikut tercetak di eAWB. */}
+                <p className="text-sm text-slate-500 break-words print:hidden">{shipment.penerima.email}</p>
                 <p className="mt-2 text-sm text-slate-600 break-words whitespace-pre-line">{shipment.alamatTujuan}</p>
                 <p className="text-sm font-medium text-slate-700 break-words whitespace-pre-line">{shipment.kotaTujuan}</p>
               </div>
@@ -897,8 +893,8 @@ export default function ShipmentDetail() {
       )}
       {/* Off-screen A4 resi used for Cetak / Download / POD PDFs (never shown, never printed by Ctrl+P). */}
       <div aria-hidden className="no-print pointer-events-none fixed top-0 -left-[10000px]">
-        <ResiDocument ref={internalDocRef} shipment={shipment} variant="internal" trackingUrl={trackingUrl} />
-        <ResiDocument ref={externalDocRef} shipment={shipment} variant="external" trackingUrl={trackingUrl} />
+        <ResiDocument ref={internalDocRef} shipment={shipment} variant="internal" />
+        <ResiDocument ref={externalDocRef} shipment={shipment} variant="external" />
       </div>
 
       {claimDialog && shipment.claimStatus === "pending" && (

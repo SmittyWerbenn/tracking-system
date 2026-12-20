@@ -3,7 +3,7 @@ import gmsLogoMark from "../../assets/icon-mark.png";
 /**
  * Kop eAWB di tengah atas resi: label eAWB, logo + "GMS Logistics", dan nama PT.
  * Dipakai di ResiDocument (PDF / download / link publik) dan header cetak Detail Resi, supaya ukurannya sama.
- * Lebar total dijaga < ~240px agar tidak menabrak QR AWB + nomor AWB di kiri dan QR tracking di kanan (lebar A4 794px).
+ * Lebar total dijaga < ~240px agar tidak menabrak QR AWB + nomor AWB di kiri (lebar A4 794px).
  */
 export function ResiKop({ className = "" }: { className?: string }) {
   return (
@@ -14,6 +14,7 @@ export function ResiKop({ className = "" }: { className?: string }) {
         <span className="whitespace-nowrap text-[21px] font-bold leading-none text-slate-900">GMS Logistics</span>
       </div>
       <p className="mt-1.5 whitespace-nowrap text-[12.5px] font-semibold text-slate-600">PT Gangsar Mitra Suatama</p>
+      <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-medium text-slate-500">gms-logistics.id</p>
     </div>
   );
 }

@@ -45,3 +45,6 @@ assets/*.csv
 assets/*.pdf
 *.xlsx
 *.xls
+
+# Claude Code personal settings (local paths/commands)
+.claude/settings.local.json

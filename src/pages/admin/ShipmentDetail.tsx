@@ -787,7 +787,7 @@ export default function ShipmentDetail() {
             </>
             )}
 
-            <div className={`mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3 lg:grid-cols-5 print:grid-cols-4 ${!pickupTanggal && !pickupJam && !shipment.pod ? "print:hidden" : ""}`}>
+            <div className={`mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3 lg:grid-cols-5 print:grid-cols-4">
               <div className="min-w-0 break-words">
                 <p className="text-xs text-slate-400">Tanggal Pickup</p>
                 <p className="flex items-center gap-1.5 font-medium text-slate-700">
@@ -803,6 +803,19 @@ export default function ShipmentDetail() {
                 <p className="text-xs text-slate-400">Waktu Pickup</p>
                 <p className="font-medium text-slate-700">{pickupJam ? `${pickupJam} WIB` : "-"}</p>
               </div>
+              {/* Cetak: kolom Diterima selalu ada; kalau belum diterima dibiarkan kosong untuk diisi tangan. */}
+              {!shipment.pod && (
+                <>
+                  <div className="hidden min-w-0 print:block">
+                    <p className="text-xs text-slate-400">Diterima oleh :</p>
+                    <div className="h-7" />
+                  </div>
+                  <div className="hidden min-w-0 print:block">
+                    <p className="text-xs text-slate-400">Tanggal &amp; Waktu Diterima :</p>
+                    <div className="h-7" />
+                  </div>
+                </>
+              )}
               {shipment.pod && (
                 <>
                   <div className="min-w-0 break-words">

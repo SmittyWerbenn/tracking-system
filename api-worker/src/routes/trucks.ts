@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { customerScopeSql, isCustomerScoped } from "../clientScope";
 import type { AuthedUser, Ctx } from "../types";
 import { ok, Errors } from "../http";
 import { parseJsonBody, reqString, reqEnum, optString } from "../validate";
@@ -8,8 +9,8 @@ import { writeAuditLog } from "../audit";
 import { parsePagination, pageMeta, likeTerm, orderBy, wantsPaging } from "../pagination";
 
 /** Client-side accounts (Client, or a Viewer tied to a Client ID) only ever see their own ACTIVE dedicated units. */
-export function isClientScoped(actor: Pick<AuthedUser, "role" | "customerId">): boolean {
-  return actor.role === "Client" || (actor.role === "Viewer" && !!actor.customerId);
+export function isClientScoped(actor: Pick<AuthedUser, "role" | "customerIds">): boolean {
+  return isCustomerScoped(actor);
 }
 
 const ACTIVE_ASSIGN_JOIN = `LEFT JOIN fleet_client_assignments a ON a.truck_id = t.id AND a.status = 'ACTIVE'
@@ -30,8 +31,9 @@ export function registerTruckRoutes(router: Router) {
     // Backend is the source of truth: a Client only gets rows with an ACTIVE assignment to ITS OWN
     // Client ID (taken from the session, never from the request), filtered before search/sort/pagination.
     if (scoped) {
-      where.push("a.customer_id = ?");
-      params.push(actor.customerId);
+      const scope = customerScopeSql(actor, "a.customer_id");
+      where.push(scope.sql);
+      params.push(...scope.params);
     } else {
       const dedicated = url.searchParams.get("dedicated");
       if (dedicated === "assigned") where.push("a.id IS NOT NULL");
@@ -75,11 +77,12 @@ export function registerTruckRoutes(router: Router) {
   // Distinct vehicle types for the Armada filter dropdown.
   router.get("/api/trucks/facets", async (ctx: Ctx) => {
     const actor = requirePermission(ctx, "fleet.view");
+    const scope = customerScopeSql(actor, "a.customer_id");
     const rows = isClientScoped(actor)
       ? await ctx.env.DB.prepare(
-          `SELECT DISTINCT t.jenis FROM trucks t JOIN fleet_client_assignments a ON a.truck_id = t.id AND a.status = 'ACTIVE' AND a.customer_id = ?
+          `SELECT DISTINCT t.jenis FROM trucks t JOIN fleet_client_assignments a ON a.truck_id = t.id AND a.status = 'ACTIVE' AND ${scope.sql}
            WHERE t.deleted_at IS NULL ORDER BY t.jenis COLLATE NOCASE`,
-        ).bind(actor.customerId).all<{ jenis: string }>()
+        ).bind(...scope.params).all<{ jenis: string }>()
       : await ctx.env.DB.prepare(`SELECT DISTINCT jenis FROM trucks WHERE deleted_at IS NULL ORDER BY jenis COLLATE NOCASE`).all<{ jenis: string }>();
     return ok({ jenis: (rows.results ?? []).map((r) => r.jenis) });
   });
@@ -186,11 +189,12 @@ export function registerTruckRoutes(router: Router) {
     if (isClientScoped(actor)) {
       // Only a unit dedicated to this Client, and only this Client's own shipments on it.
       const own = await ctx.env.DB.prepare(
-        `SELECT 1 FROM fleet_client_assignments WHERE truck_id = ? AND customer_id = ? AND status = 'ACTIVE'`,
-      ).bind(params.id, actor.customerId).first();
+        `SELECT 1 FROM fleet_client_assignments a WHERE a.truck_id = ? AND a.status = 'ACTIVE' AND ${customerScopeSql(actor, "a.customer_id").sql}`,
+      ).bind(params.id, ...customerScopeSql(actor, "a.customer_id").params).first();
       if (!own) throw Errors.notFound("Truck tidak ditemukan.");
-      matchClause += " AND s.customer_id = ?";
-      params_.push(actor.customerId);
+      const shipScope = customerScopeSql(actor, "s.customer_id");
+      matchClause += ` AND ${shipScope.sql}`;
+      params_.push(...shipScope.params);
     }
     let dateClause = "";
     if (from) { dateClause += " AND s.tanggal_dibuat >= ?"; params_.push(from); }

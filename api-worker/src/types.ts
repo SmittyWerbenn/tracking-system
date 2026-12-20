@@ -36,9 +36,9 @@ export interface AuthedUser {
   email: string;
   role: Role;
   aktif: number;
-  /** Set only for role "Client" - scopes every shipment-visibility
-   * check to just this customer's own data. */
-  customerId: string | null;
+  /** Active Client IDs held by a Client / client-bound Viewer (user_clients, primary first).
+   * Empty for every other role. Never compare against one ID directly: use clientScope.ts. */
+  customerIds: string[];
   /** Set only for role "Mitra" - scopes every shipment-visibility
    * check to just the shipments forwarded/assigned to this Mitra. */
   mitraId: string | null;

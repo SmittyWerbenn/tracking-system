@@ -8,8 +8,10 @@ export interface AdminProfile {
   email: string;
   role: UserRole;
   fotoFileId?: string;
-  /** Client ID - set only for role "Client". */
+  /** Primary (first) Client ID - set only for Client / client-bound Viewer. */
   customerId?: string | null;
+  /** Every active Client ID the account holds (one account can hold several, e.g. TATA + TATALK). */
+  customerIds: string[];
   /** Kode Mitra - set only for role "Mitra". */
   mitraId?: string | null;
 }
@@ -22,13 +24,14 @@ interface MeResponse {
   aktif: number;
   foto_file_id: string | null;
   customer_id: string | null;
+  customer_ids?: string[];
   mitra_id: string | null;
 }
 
 interface LoginResponse {
   token: string;
   expiresAt: string;
-  user: { id: string; nama: string; email: string; role: UserRole; customerId: string | null; mitraId: string | null };
+  user: { id: string; nama: string; email: string; role: UserRole; customerId: string | null; customerIds?: string[]; mitraId: string | null };
 }
 
 interface AuthContextValue {
@@ -51,6 +54,7 @@ function toProfile(me: MeResponse): AdminProfile {
     role: me.role,
     fotoFileId: me.foto_file_id ?? undefined,
     customerId: me.customer_id,
+    customerIds: me.customer_ids ?? (me.customer_id ? [me.customer_id] : []),
     mitraId: me.mitra_id,
   };
 }
@@ -82,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const res = await api.post<LoginResponse>("/api/auth/login", { email, password }, { auth: false });
       setToken(res.token);
-      setProfile({ ...res.user });
+      setProfile({ ...res.user, customerIds: res.user.customerIds ?? (res.user.customerId ? [res.user.customerId] : []) });
       return { ok: true as const };
     } catch (err) {
       return {

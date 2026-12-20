@@ -1,4 +1,5 @@
 import type { Env, AuthedUser } from "./types";
+import { ownsCustomer } from "./clientScope";
 
 /** Orders can only be cancelled while the cargo has not been picked up. */
 export const CANCELLABLE_STATUS = "Dalam Persiapan";
@@ -45,12 +46,12 @@ export interface PolicyInput {
   pending_request: boolean;
 }
 
-export function cancelPolicy(row: PolicyInput, actor: Pick<AuthedUser, "role" | "customerId">): CancelPolicy {
+export function cancelPolicy(row: PolicyInput, actor: Pick<AuthedUser, "role" | "customerIds">): CancelPolicy {
   const none = (blockedReason: string | null): CancelPolicy => ({ canDirect: false, canRequest: false, canDecide: false, blockedReason });
   const isClient = actor.role === "Client";
   const isStaff = actor.role === "Superadmin" || actor.role === "Admin";
   if (!isClient && !isStaff) return none(null);
-  if (isClient && (!actor.customerId || row.customer_id !== actor.customerId)) return none(null);
+  if (isClient && !ownsCustomer(actor, row.customer_id)) return none(null);
 
   if (row.status === "Dibatalkan") return none("Order sudah dibatalkan.");
   if (row.status === "Selesai / Terkirim") return none("Order yang sudah Selesai/Terkirim tidak dapat dibatalkan.");

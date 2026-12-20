@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { clientIdRowsQuery, splitClientIdRows } from "../clientScope";
 import type { Ctx } from "../types";
 import { ok, Errors, HttpError } from "../http";
 import { parseJsonBody, reqString, reqEmail, optString } from "../validate";
@@ -47,9 +48,14 @@ export function registerAuthRoutes(router: Router) {
 
     const validPassword = user ? await verifyPassword(password, user.password_hash) : false;
     // Accounts of a deactivated Client/Mitra are frozen: no login until reactivated.
-    const clientFrozen = user?.customer_id
-      ? !!(await ctx.env.DB.prepare(`SELECT 1 FROM clients WHERE customer_id = ? AND (aktif = 0 OR deleted_at IS NOT NULL)`).bind(user.customer_id).first())
-      : false;
+    // Client IDs held by the account: login is refused only when it holds some and ALL of them are deactivated.
+    const clientIds = user
+      ? splitClientIdRows(
+          (await ctx.env.DB.prepare(clientIdRowsQuery()).bind(user.id).all<{ customer_id: string; frozen: number }>()).results ?? [],
+          user.customer_id,
+        )
+      : { assigned: [], active: [] };
+    const clientFrozen = clientIds.assigned.length > 0 && clientIds.active.length === 0;
     const mitraFrozen = user?.mitra_id
       ? !!(await ctx.env.DB.prepare(`SELECT 1 FROM mitras WHERE kode_mitra = ? AND (aktif = 0 OR deleted_at IS NOT NULL)`).bind(user.mitra_id).first())
       : false;
@@ -59,7 +65,7 @@ export function registerAuthRoutes(router: Router) {
         actionLabel: "LOGIN FAILED",
         module: "Auth",
         description: clientFrozen
-          ? `Login ditolak untuk ${email}: Client ${user.customer_id} nonaktif.`
+          ? `Login ditolak untuk ${email}: Client ${clientIds.assigned.join(", ")} nonaktif.`
           : `Login ditolak untuk ${email}: Mitra ${user.mitra_id} nonaktif.`,
       }, ip);
       throw Errors.forbidden(
@@ -108,7 +114,7 @@ export function registerAuthRoutes(router: Router) {
 
     await writeAuditLog(
       ctx.env,
-      { id: user.id, nama: user.nama, email: user.email, role: user.role as any, aktif: 1, customerId: user.customer_id, mitraId: user.mitra_id },
+      { id: user.id, nama: user.nama, email: user.email, role: user.role as any, aktif: 1, customerIds: clientIds.active, mitraId: user.mitra_id },
       { action: "LOGIN_SUCCESS", actionLabel: "LOGIN SUCCESS", module: "Auth", description: `${user.nama} berhasil login.` },
       ip,
     );
@@ -116,7 +122,7 @@ export function registerAuthRoutes(router: Router) {
     return ok({
       token,
       expiresAt: expiresAt.toISOString(),
-      user: { id: user.id, nama: user.nama, email: user.email, role: user.role, customerId: user.customer_id, mitraId: user.mitra_id },
+      user: { id: user.id, nama: user.nama, email: user.email, role: user.role, customerId: clientIds.active[0] ?? null, customerIds: clientIds.active, mitraId: user.mitra_id },
     });
   });
 
@@ -139,9 +145,10 @@ export function registerAuthRoutes(router: Router) {
       `SELECT id, nama, email, role, aktif, foto_file_id, last_login_at, customer_id, mitra_id FROM users WHERE id = ?`,
     )
       .bind(user.id)
-      .first();
+      .first<Record<string, unknown>>();
     if (!row) throw Errors.notFound();
-    return ok(row);
+    // customer_id = primary (first active) Client ID, kept for older screens; customer_ids = every active one.
+    return ok({ ...row, customer_id: user.customerIds[0] ?? null, customer_ids: user.customerIds });
   });
 
   router.patch("/api/auth/me", async (ctx: Ctx) => {

@@ -1,4 +1,5 @@
 import type { AuthedUser, Env } from "./types";
+import { ownsCustomer } from "./clientScope";
 import { creatorRoleOf, pickupEvidenceSql } from "./cancellation";
 
 /** Hold = order/AWB stays valid but is parked: invisible to Driver/Mitra, no assignment,
@@ -26,15 +27,15 @@ export interface HoldPolicyInput {
 /** Hold/Release belong to the ORDER'S CREATOR - not to every high role. A Client acts for orders its
  * company (customer_id) created itself; staff (Admin/Superadmin) only for orders they created
  * personally. Backend source of truth; the UI only renders what this says. */
-export function isHoldOwner(row: Pick<HoldPolicyInput, "customer_id" | "created_by" | "created_by_role">, actor: Pick<AuthedUser, "id" | "role" | "customerId">): boolean {
+export function isHoldOwner(row: Pick<HoldPolicyInput, "customer_id" | "created_by" | "created_by_role">, actor: Pick<AuthedUser, "id" | "role" | "customerIds">): boolean {
   if (actor.role === "Client") {
-    return !!actor.customerId && row.customer_id === actor.customerId && creatorRoleOf(row) === "Client";
+    return ownsCustomer(actor, row.customer_id) && creatorRoleOf(row) === "Client";
   }
   if (actor.role === "Admin" || actor.role === "Superadmin") return !!row.created_by && row.created_by === actor.id;
   return false;
 }
 
-export function holdPolicy(row: HoldPolicyInput, actor: Pick<AuthedUser, "id" | "role" | "customerId">): HoldPolicy {
+export function holdPolicy(row: HoldPolicyInput, actor: Pick<AuthedUser, "id" | "role" | "customerIds">): HoldPolicy {
   const none = (blockedReason: string | null): HoldPolicy => ({ canHold: false, canRelease: false, blockedReason });
   if (!isHoldOwner(row, actor)) return none(null);
   if (row.status === HOLD_STATUS) return { canHold: false, canRelease: true, blockedReason: null };

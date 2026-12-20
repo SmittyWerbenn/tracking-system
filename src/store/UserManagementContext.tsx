@@ -13,6 +13,8 @@ export interface UserRow {
   last_login_at: string | null;
   created_at?: string | null;
   customer_id: string | null;
+  /** Comma-separated: every Client ID the account holds. */
+  customer_ids?: string | null;
   mitra_id: string | null;
   nopol?: string | null;
   driver_telepon?: string | null;
@@ -57,6 +59,7 @@ export function toAppUser(row: UserRow): AppUser {
     lastLogin: row.last_login_at ?? undefined,
     foto: row.foto_file_id ?? undefined,
     customerId: row.customer_id,
+    customerIds: row.customer_ids ? row.customer_ids.split(",").filter(Boolean).sort() : row.customer_id ? [row.customer_id] : [],
     mitraId: row.mitra_id,
     nopol: row.nopol ?? null,
     driverTelepon: row.driver_telepon ?? null,
@@ -80,9 +83,9 @@ export interface UserFormData {
    * to it. Only meaningful when role is "Driver". Pass null to unlink,
    * omit to leave the current link untouched on an edit. */
   driverId?: string | null;
-  /** Client ID - mandatory when role is "Client", ignored/cleared
-   * for every other role. */
-  customerId?: string | null;
+  /** Client IDs (one or more) - mandatory when role is "Client", ignored/cleared
+   * for every other role. Omit to leave unchanged on an edit. */
+  customerIds?: string[];
   /** Kode Mitra - mandatory when role is "Mitra", ignored/cleared for
    * every other role. */
   mitraId?: string | null;
@@ -155,7 +158,7 @@ export function UserManagementProvider({ children }: { children: ReactNode }) {
       password: data.password,
       fotoFileId,
       ...(data.driverId ? { driverId: data.driverId } : {}),
-      ...(data.customerId ? { customerId: data.customerId } : {}),
+      ...(data.customerIds?.length ? { customerIds: data.customerIds } : {}),
       ...(data.mitraId ? { mitraId: data.mitraId } : {}),
     });
     await refresh();
@@ -174,7 +177,7 @@ export function UserManagementProvider({ children }: { children: ReactNode }) {
       password: data.password || undefined,
       fotoFileId,
       ...(data.driverId !== undefined ? { driverId: data.driverId } : {}),
-      ...(data.customerId !== undefined ? { customerId: data.customerId } : {}),
+      ...(data.customerIds !== undefined ? { customerIds: data.customerIds } : {}),
       ...(data.mitraId !== undefined ? { mitraId: data.mitraId } : {}),
     });
     await refresh();

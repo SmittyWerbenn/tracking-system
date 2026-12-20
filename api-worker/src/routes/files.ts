@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { ownsCustomer, isCustomerScoped } from "../clientScope";
 import type { Ctx } from "../types";
 import { ok, Errors } from "../http";
 import { requirePermission, requireAuth } from "../authMiddleware";
@@ -77,7 +78,7 @@ export function registerFileRoutes(router: Router) {
 
     // Anti-IDOR: external roles (Client / customer-linked Viewer / Mitra) may only open their own
     // uploads or files attached to a shipment (entity_id = AWB) within their own scope.
-    const scoped = actor.role === "Client" || actor.role === "Mitra" || (actor.role === "Viewer" && !!actor.customerId);
+    const scoped = actor.role === "Client" || actor.role === "Mitra" || (actor.role === "Viewer" && isCustomerScoped(actor));
     if (scoped && row.uploaded_by !== actor.id) {
       const ship = row.entity_id
         ? await ctx.env.DB.prepare(`SELECT customer_id, mitra_id FROM shipments WHERE awb = ?`).bind(row.entity_id).first<{
@@ -88,7 +89,7 @@ export function registerFileRoutes(router: Router) {
       const allowed = ship
         ? actor.role === "Mitra"
           ? ship.mitra_id === actor.mitraId
-          : ship.customer_id === actor.customerId
+          : ownsCustomer(actor, ship.customer_id)
         : false;
       if (!allowed) throw Errors.forbidden("Anda tidak punya akses ke file ini.");
     }

@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { ownsCustomer } from "../clientScope";
 import type { Ctx } from "../types";
 import { ok, Errors } from "../http";
 import { parseJsonBody, optString } from "../validate";
@@ -74,7 +75,7 @@ export function registerRecoveryRoutes(router: Router) {
       .first<{ status: string; customer_id: string | null }>();
     if (!shipment) throw Errors.notFound("AWB tidak ditemukan.");
     // Ownership first, so another client's order isn't even confirmed to exist.
-    if (!actor.customerId || shipment.customer_id !== actor.customerId) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
+    if (!ownsCustomer(actor, shipment.customer_id)) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
     if (shipment.status !== "Dibatalkan") throw Errors.unprocessable("Pemulihan hanya dapat diajukan untuk order yang berstatus Dibatalkan.");
 
     const pending = await ctx.env.DB.prepare(`SELECT id FROM order_recovery_requests WHERE awb = ? AND status = 'PENDING'`)

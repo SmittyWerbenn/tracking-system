@@ -1,5 +1,5 @@
 import { adminPath } from "../utils/urls";
-import { ClientIdInput, ClientPreview, type ClientOption } from "../components/ClientIdField";
+import { ClientIdInput, ClientPreview, OwnClientIdSelect, type ClientOption } from "../components/ClientIdField";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -186,7 +186,9 @@ export function BulkShipmentImport() {
   const [hoveredStatusRowId, setHoveredStatusRowId] = useState<string | null>(null);
   // Bulk import applies one Client ID to the whole batch, rather than
   // a per-row column - keeps the import table/template unchanged.
-  const [customerId, setCustomerId] = useState(isCustAdmin ? profile?.customerId ?? "" : "");
+  const ownClientIds = isCustAdmin ? profile?.customerIds ?? [] : [];
+  // Client with several Client IDs picks one for the batch (no default); with one it stays fixed.
+  const [customerId, setCustomerId] = useState(isCustAdmin && ownClientIds.length <= 1 ? profile?.customerId ?? "" : "");
   const [clients, setClients] = useState<ClientOption[]>([]);
 
   useEffect(() => {
@@ -409,7 +411,11 @@ export function BulkShipmentImport() {
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12 md:gap-4">
           <label className="block md:col-span-4">
             <span className="mb-1.5 block text-sm font-medium text-slate-600">Client ID (berlaku untuk semua baris)</span>
-            <ClientIdInput id="bulk-customer-id-suggestions" value={customerId} onChange={setCustomerId} clients={clients} disabled={isCustAdmin} />
+            {ownClientIds.length > 1 ? (
+              <OwnClientIdSelect value={customerId} onChange={setCustomerId} ids={ownClientIds} />
+            ) : (
+              <ClientIdInput id="bulk-customer-id-suggestions" value={customerId} onChange={setCustomerId} clients={clients} disabled={isCustAdmin} />
+            )}
           </label>
           {/* Confirms which company the typed / chosen Client ID is, before any AWB is issued. */}
           {!isCustAdmin && (

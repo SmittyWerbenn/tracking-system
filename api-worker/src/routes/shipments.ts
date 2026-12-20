@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { customerScopeSql, isCustomerScoped, ownsCustomer, resolveClientCustomerId } from "../clientScope";
 import { customerFilterSql, parseCustomerFilter } from "../customerFilter";
 import type { Ctx, AuthedUser } from "../types";
 import { ok, Errors, HttpError } from "../http";
@@ -247,9 +248,10 @@ export function registerShipmentRoutes(router: Router) {
     } else if (status) { where.push("s.status = ?"); params.push(status); }
     // Client only ever sees its own customer's shipments - forced
     // server-side, regardless of any status/search filters the client sends.
-    if (actor.role === "Client" || (actor.role === "Viewer" && actor.customerId)) {
-      where.push("s.customer_id = ?");
-      params.push(actor.customerId);
+    if (isCustomerScoped(actor)) {
+      const scope = customerScopeSql(actor, "s.customer_id");
+      where.push(scope.sql);
+      params.push(...scope.params);
     }
     // Mitra only ever sees shipments explicitly forwarded/assigned to it -
     // an unassigned (mitra_id IS NULL) shipment never shows up, and this
@@ -362,7 +364,11 @@ export function registerShipmentRoutes(router: Router) {
     const actor = requirePermission(ctx, "shipments.view");
     const where = ["deleted_at IS NULL", "status != 'Dibatalkan'"];
     const params: unknown[] = [];
-    if (actor.role === "Client" || (actor.role === "Viewer" && actor.customerId)) { where.push("customer_id = ?"); params.push(actor.customerId); }
+    if (isCustomerScoped(actor)) {
+      const scope = customerScopeSql(actor, "customer_id");
+      where.push(scope.sql);
+      params.push(...scope.params);
+    }
     if (actor.role === "Mitra") { where.push("mitra_id = ?"); params.push(actor.mitraId); }
     const rows = await ctx.env.DB.prepare(
       `SELECT customer_id, COUNT(*) AS c FROM shipments WHERE ${where.join(" AND ")} GROUP BY customer_id ORDER BY customer_id`,
@@ -406,10 +412,17 @@ export function registerShipmentRoutes(router: Router) {
     const referenceRaw = optString(body, "reference");
     const reference = referenceRaw ? referenceRaw.trim().replace(/\s+/g, " ") : null;
     if (reference && reference.length > 100) throw Errors.badRequest("Referensi maksimal 100 karakter.");
-    // Client can only ever create shipments tagged with its own
-    // customer_id - any value it sends in the body is ignored. Every other
-    // creator role must supply one explicitly.
-    const customerId = actor.role === "Client" ? actor.customerId : optString(body, "customerId");
+    // Client can only ever create shipments tagged with one of its OWN Client IDs: one ID = automatic,
+    // several = must be picked (validated against the account, never trusted from the body).
+    // Every other creator role must supply one explicitly.
+    let customerId: string | undefined;
+    if (actor.role === "Client") {
+      const resolved = resolveClientCustomerId(actor, optString(body, "customerId"));
+      if ("error" in resolved) throw Errors.badRequest(resolved.error);
+      customerId = resolved.id;
+    } else {
+      customerId = optString(body, "customerId");
+    }
     if (!customerId) {
       throw Errors.badRequest("Client ID wajib diisi.");
     }
@@ -596,7 +609,7 @@ export function registerShipmentRoutes(router: Router) {
       .bind(params.awb)
       .first<{ awb: string; customer_id: string | null; resi_token: string | null }>();
     if (!row) throw Errors.notFound("AWB tidak ditemukan.");
-    if ((actor.role === "Client" || (actor.role === "Viewer" && actor.customerId)) && row.customer_id !== actor.customerId) {
+    if (isCustomerScoped(actor) && !ownsCustomer(actor, row.customer_id)) {
       throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
     }
     let token = row.resi_token;
@@ -641,7 +654,7 @@ export function registerShipmentRoutes(router: Router) {
     if ((actor.role === "Viewer" || actor.role === "Driver" || actor.role === "Mitra") && row.status === "Dibatalkan") {
       throw Errors.notFound("AWB tidak ditemukan.");
     }
-    if ((actor.role === "Client" || (actor.role === "Viewer" && actor.customerId)) && row.customer_id !== actor.customerId) {
+    if (isCustomerScoped(actor) && !ownsCustomer(actor, row.customer_id as string | null)) {
       throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
     }
     if (actor.role === "Mitra" && row.mitra_id !== actor.mitraId) {
@@ -701,7 +714,7 @@ export function registerShipmentRoutes(router: Router) {
     throw Errors.notFound("AWB tidak ditemukan.");
     }
     if ((actor.role === "Driver" || actor.role === "Mitra") && row.status === "Hold") throw Errors.notFound("AWB tidak ditemukan.");
-    if ((actor.role === "Client" || (actor.role === "Viewer" && actor.customerId)) && row.customer_id !== actor.customerId) {
+    if (isCustomerScoped(actor) && !ownsCustomer(actor, row.customer_id)) {
     throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
     }
     if (actor.role === "Mitra" && row.mitra_id !== actor.mitraId) {
@@ -736,7 +749,7 @@ export function registerShipmentRoutes(router: Router) {
       .first<{ status: string; tanggal_dibuat: string; sla_value: number | null; packing_kayu: number | null; wooden_packing_colli: string | null; asuransi: number | null; estimasi_tiba: string | null; layanan: string; customer_id: string | null; jumlah_koli: number; armada_type: string; truck_id: string | null; vehicle_plate: string | null; driver_name: string | null; fleets: string | null }>();
     if (!shipment) throw Errors.notFound("AWB tidak ditemukan.");
     if (isClient) {
-      if (!actor.customerId || shipment.customer_id !== actor.customerId) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
+      if (!ownsCustomer(actor, shipment.customer_id)) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
       if (shipment.status !== "Dalam Persiapan" && shipment.status !== "Hold") {
         throw Errors.unprocessable("Data pengiriman hanya bisa diubah selama status masih Dalam Persiapan.");
       }
@@ -995,7 +1008,7 @@ export function registerShipmentRoutes(router: Router) {
       .first<{ status: string; customer_id: string | null }>();
     if (!shipment) throw Errors.notFound("AWB tidak ditemukan.");
     if (actor.role === "Client") {
-      if (shipment.customer_id !== actor.customerId) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
+      if (!ownsCustomer(actor, shipment.customer_id)) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
       if (shipment.status !== "Dalam Persiapan" && shipment.status !== "Hold") {
         throw Errors.unprocessable("Alamat hanya bisa diubah selama status masih Dalam Persiapan.");
       }
@@ -1035,7 +1048,7 @@ export function registerShipmentRoutes(router: Router) {
       .bind(params.awb)
       .first<{ customer_id: string | null }>();
     if (!row) throw Errors.notFound("AWB tidak ditemukan.");
-    if (actor.role === "Client" && row.customer_id !== actor.customerId) throw Errors.notFound("AWB tidak ditemukan.");
+    if (actor.role === "Client" && !ownsCustomer(actor, row.customer_id)) throw Errors.notFound("AWB tidak ditemukan.");
     const nowIso = new Date().toISOString();
     await ctx.env.DB.prepare(`UPDATE shipments SET email_terkirim = 1, email_terkirim_at = ? WHERE awb = ?`)
       .bind(nowIso, params.awb)

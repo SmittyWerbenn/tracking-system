@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { ownsCustomer } from "../clientScope";
 import type { Ctx } from "../types";
 import { Errors, ok } from "../http";
 import { parseJsonBody } from "../validate";
@@ -23,7 +24,7 @@ export function registerHoldRoutes(router: Router) {
     const row = await loadHoldRow(ctx.env, params.awb);
     if (!row) throw Errors.notFound("AWB tidak ditemukan.");
     // A Client never learns another company's order exists; staff only get 403 for orders they did not create.
-    if (actor.role === "Client" && row.customer_id !== actor.customerId) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
+    if (actor.role === "Client" && !ownsCustomer(actor, row.customer_id)) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
     if (!isHoldOwner(row, actor)) throw Errors.forbidden("Hold hanya dapat dilakukan oleh pembuat order.");
     const body = await parseJsonBody(ctx.request).catch(() => ({}) as Record<string, unknown>);
     const alasan = readReason(body, "Alasan Hold");
@@ -72,7 +73,7 @@ export function registerHoldRoutes(router: Router) {
     const actor = requirePermission(ctx, "shipments.hold");
     const row = await loadHoldRow(ctx.env, params.awb);
     if (!row) throw Errors.notFound("AWB tidak ditemukan.");
-    if (actor.role === "Client" && row.customer_id !== actor.customerId) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
+    if (actor.role === "Client" && !ownsCustomer(actor, row.customer_id)) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
     if (!isHoldOwner(row, actor)) throw Errors.forbidden("Lepas Hold hanya dapat dilakukan oleh pembuat order.");
     const body = await parseJsonBody(ctx.request).catch(() => ({}) as Record<string, unknown>);
     const alasan = readReason(body, "Keterangan Lepas Hold");

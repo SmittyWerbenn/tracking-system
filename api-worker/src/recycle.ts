@@ -1,4 +1,5 @@
 import type { Env, AuthedUser } from "./types";
+import { USER_CLIENT_PAIRS_SQL } from "./clientScope";
 import { newId } from "./crypto";
 import { deleteObject } from "./storage";
 import { writeAuditLog } from "./audit";
@@ -235,6 +236,7 @@ const user: EntityDef = {
       db.prepare(`UPDATE shipment_timeline_events SET input_by_user_id = NULL WHERE input_by_user_id = ?`).bind(row.id),
       db.prepare(`UPDATE files SET uploaded_by = NULL WHERE uploaded_by = ?`).bind(row.id),
       db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(row.id),
+      db.prepare(`DELETE FROM user_clients WHERE user_id = ?`).bind(row.id),
     ];
     if (driver) stmts.push(db.prepare(`DELETE FROM drivers WHERE id = ?`).bind(driver.id));
     stmts.push(db.prepare(`DELETE FROM users WHERE id = ?`).bind(row.id));
@@ -437,12 +439,12 @@ const client: EntityDef = {
   },
   async impact(env, row) {
     return [
-      await group(env, "user", `SELECT COUNT(*) AS c FROM users WHERE customer_id = ? COLLATE NOCASE`, `SELECT nama || ' (' || email || ')' AS v FROM users WHERE customer_id = ? COLLATE NOCASE`, "text", row.id),
+      await group(env, "user", `SELECT COUNT(*) AS c FROM users WHERE id IN (SELECT user_id FROM ${USER_CLIENT_PAIRS_SQL} WHERE customer_id = ? COLLATE NOCASE)`, `SELECT nama || ' (' || email || ')' AS v FROM users WHERE id IN (SELECT user_id FROM ${USER_CLIENT_PAIRS_SQL} WHERE customer_id = ? COLLATE NOCASE)`, "text", row.id),
       await group(env, "pengiriman (AWB)", `SELECT COUNT(*) AS c FROM shipments WHERE customer_id = ? COLLATE NOCASE`, `SELECT awb AS v FROM shipments WHERE customer_id = ? COLLATE NOCASE ORDER BY created_at DESC`, "awb", row.id),
     ];
   },
   async guardDelete(env, row) {
-    const users = await count(env, `SELECT COUNT(*) AS c FROM users WHERE customer_id = ? COLLATE NOCASE AND deleted_at IS NULL`, row.id);
+    const users = await count(env, `SELECT COUNT(*) AS c FROM users WHERE id IN (SELECT user_id FROM ${USER_CLIENT_PAIRS_SQL} WHERE customer_id = ? COLLATE NOCASE) AND deleted_at IS NULL`, row.id);
     const active = await count(
       env,
       `SELECT COUNT(*) AS c FROM shipments WHERE customer_id = ? COLLATE NOCASE AND deleted_at IS NULL AND status NOT IN (?, ?)`,
@@ -460,7 +462,7 @@ const client: EntityDef = {
   async guardPurge(env, row) {
     return blockedBy(
       [
-        [await count(env, `SELECT COUNT(*) AS c FROM users WHERE customer_id = ? COLLATE NOCASE`, row.id), "user"],
+        [await count(env, `SELECT COUNT(*) AS c FROM users WHERE id IN (SELECT user_id FROM ${USER_CLIENT_PAIRS_SQL} WHERE customer_id = ? COLLATE NOCASE)`, row.id), "user"],
         [await count(env, `SELECT COUNT(*) AS c FROM shipments WHERE customer_id = ? COLLATE NOCASE`, row.id), "pengiriman"],
       ],
       "Client ini",

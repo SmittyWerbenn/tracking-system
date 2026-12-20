@@ -1,4 +1,5 @@
 import { DeactivateModal } from "../../components/DeactivateModal";
+import { ClientMultiPicker } from "../../components/ClientMultiPicker";
 import { ACTION_ROW, actionClass } from "../../components/ActionButton";
 import { Pagination } from "../../components/Pagination";
 import { Camera, Download, Eye, Pencil, Plus, Power, Search, Shield, Upload, Users, X } from "lucide-react";
@@ -38,7 +39,7 @@ function emptyForm(defaultRole: UserRole): UserFormData {
     fotoDataUrl: undefined,
     password: "",
     driverId: null,
-    customerId: null,
+    customerIds: [],
     mitraId: null,
   };
 }
@@ -160,7 +161,7 @@ export default function UserManagementView({ group }: { group: UserGroup }) {
       fotoDataUrl: undefined,
       password: "",
       driverId: linkedDriver?.id ?? null,
-      customerId: u.customerId ?? null,
+      customerIds: u.customerIds ?? (u.customerId ? [u.customerId] : []),
       mitraId: u.mitraId ?? null,
     });
     setPhotoError(null);
@@ -210,8 +211,8 @@ export default function UserManagementView({ group }: { group: UserGroup }) {
     e.preventDefault();
     setSubmitError(null);
     const needsClient = form.role === "Client" || (form.role === "Viewer" && !editingId);
-    if (needsClient && !form.customerId?.trim()) {
-      setSubmitError(`Client wajib dipilih untuk role ${form.role}.`);
+    if (needsClient && !form.customerIds?.length) {
+      setSubmitError(`Pilih minimal 1 Client untuk role ${form.role}.`);
       return;
     }
     if (form.role === "Mitra" && !form.mitraId?.trim()) {
@@ -230,7 +231,7 @@ export default function UserManagementView({ group }: { group: UserGroup }) {
         role: form.role,
         fotoDataUrl: form.fotoDataUrl,
         driverId: form.role === "Driver" ? form.driverId ?? null : null,
-        customerId: form.role === "Client" || form.role === "Viewer" ? form.customerId?.trim() || null : null,
+        customerIds: form.role === "Client" || form.role === "Viewer" ? form.customerIds ?? [] : [],
         mitraId: form.role === "Mitra" ? form.mitraId?.trim() || null : null,
         ...(form.password ? { password: form.password } : {}),
       };
@@ -416,8 +417,10 @@ export default function UserManagementView({ group }: { group: UserGroup }) {
                 {!isDriverGroup && (
                   <td className="whitespace-nowrap px-4 py-3">
                     <RoleBadge role={u.role} />
-                    {(u.role === "Client" || u.role === "Viewer") && u.customerId && (
-                      <span className="mt-1 block text-[11px] text-slate-400">{u.customerId}</span>
+                    {(u.role === "Client" || u.role === "Viewer") && (u.customerIds?.length ?? 0) > 0 && (
+                      <span className="mt-1 block max-w-[12rem] truncate text-[11px] text-slate-400" title={u.customerIds!.join(", ")}>
+                        {u.customerIds!.join(", ")}
+                      </span>
                     )}
                     {u.role === "Mitra" && u.mitraId && <span className="mt-1 block text-[11px] text-slate-400">{u.mitraId}</span>}
                   </td>
@@ -527,10 +530,10 @@ export default function UserManagementView({ group }: { group: UserGroup }) {
                     <dd className="text-slate-800">{detail.driverTelepon || "-"}</dd>
                   </>
                 )}
-                {(detail.role === "Client" || detail.role === "Viewer") && detail.customerId && (
+                {(detail.role === "Client" || detail.role === "Viewer") && (detail.customerIds?.length ?? 0) > 0 && (
                   <>
                     <dt className="text-slate-400">Client ID</dt>
-                    <dd className="text-slate-800">{detail.customerId}</dd>
+                    <dd className="text-slate-800">{detail.customerIds!.join(", ")}</dd>
                   </>
                 )}
                 {detail.role === "Mitra" && detail.mitraId && (
@@ -693,25 +696,21 @@ export default function UserManagementView({ group }: { group: UserGroup }) {
                 )}
 
                 {(form.role === "Client" || form.role === "Viewer") && (
-                  <label className="block">
-                    <span className="mb-1.5 block text-xs font-medium text-slate-600">Client</span>
-                    <select
-                      required={form.role === "Client" || !editingId}
-                      className={inputClass}
-                      value={form.customerId ?? ""}
-                      onChange={(e) => setForm({ ...form, customerId: e.target.value })}
-                    >
-                      <option value="">Pilih Client...</option>
-                      {clientOptions.map((c) => (
-                        <option key={c.customerId} value={c.customerId}>
-                          {c.nama && c.nama !== c.customerId ? `${c.customerId} - ${c.nama}` : c.customerId}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="mt-1.5 block text-[11px] text-slate-400">
-                      Akun ini hanya akan melihat data pengiriman milik Client yang dipilih. Client belum ada di daftar? Tambahkan dulu di menu Clients.
+                  <div className="block">
+                    <span className="mb-1.5 flex items-baseline justify-between text-xs font-medium text-slate-600">
+                      Client
+                      {(form.customerIds?.length ?? 0) > 0 && <span className="font-normal text-slate-400">{form.customerIds!.length} dipilih</span>}
                     </span>
-                  </label>
+                    <ClientMultiPicker
+                      options={clientOptions}
+                      value={form.customerIds ?? []}
+                      onChange={(customerIds) => setForm({ ...form, customerIds })}
+                    />
+                    <span className="mt-1.5 block text-[11px] text-slate-400">
+                      Bisa pilih lebih dari satu (mis. TATA dan TATALK). Akun ini hanya melihat data pengiriman milik Client yang dipilih.
+                      Client belum ada di daftar? Tambahkan dulu di menu Clients.
+                    </span>
+                  </div>
                 )}
 
                 {form.role === "Mitra" && (

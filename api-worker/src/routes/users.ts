@@ -7,6 +7,7 @@ import { hashPassword, newId } from "../crypto";
 import { requireAuth, requirePermission } from "../authMiddleware";
 import { writeAuditLog } from "../audit";
 import { parsePagination, pageMeta, likeTerm } from "../pagination";
+import { USER_CLIENT_PAIRS_SQL, clientFrozenSql } from "../clientScope";
 
 const ROLES = ["Admin", "Driver", "Viewer", "Client", "Mitra"] as const;
 const EMAIL_TAKEN = "Email sudah digunakan oleh user lain.";
@@ -91,6 +92,7 @@ export function registerUserRoutes(router: Router) {
     const total = await ctx.env.DB.prepare(`SELECT COUNT(*) as c FROM users u ${whereSql}`).bind(...params).first<{ c: number }>();
     const rows = await ctx.env.DB.prepare(
       `SELECT u.id, u.nama, u.email, u.role, u.aktif, u.foto_file_id, u.last_login_at, u.created_at, u.customer_id, u.mitra_id,
+              (SELECT group_concat(p.customer_id, ',') FROM ${USER_CLIENT_PAIRS_SQL} p WHERE p.user_id = u.id) AS customer_ids,
               (SELECT group_concat(t.nomor_unit, ', ') FROM drivers d JOIN trucks t ON t.driver_id = d.id WHERE d.user_id = u.id) AS nopol,
               (SELECT d.telepon FROM drivers d WHERE d.user_id = u.id) AS driver_telepon
        FROM users u ${whereSql}
@@ -159,13 +161,14 @@ export function registerUserRoutes(router: Router) {
     // just the page on screen below.
     const [clients, userClientIds, shipmentCounts, accountHits] = await Promise.all([
       ctx.env.DB.prepare(`SELECT customer_id, nama, kota, kontrak_no_pelanggan, aktif, created_at FROM clients WHERE deleted_at IS NULL`).all<{ customer_id: string; nama: string; kota: string | null; kontrak_no_pelanggan: string | null; aktif: number; created_at: string }>(),
-      ctx.env.DB.prepare(`SELECT DISTINCT customer_id FROM users WHERE customer_id IS NOT NULL AND deleted_at IS NULL`).all<{ customer_id: string }>(),
+      ctx.env.DB.prepare(`SELECT DISTINCT p.customer_id FROM ${USER_CLIENT_PAIRS_SQL} p JOIN users u ON u.id = p.user_id WHERE u.deleted_at IS NULL`).all<{ customer_id: string }>(),
       ctx.env.DB.prepare(
         `SELECT customer_id, COUNT(*) as c FROM shipments WHERE customer_id IS NOT NULL AND deleted_at IS NULL GROUP BY customer_id`,
       ).all<{ customer_id: string; c: number }>(),
       q
         ? ctx.env.DB.prepare(
-            `SELECT DISTINCT customer_id FROM users WHERE customer_id IS NOT NULL AND deleted_at IS NULL AND (LOWER(nama) LIKE ? ESCAPE '\\' OR LOWER(email) LIKE ? ESCAPE '\\')`,
+            `SELECT DISTINCT p.customer_id FROM ${USER_CLIENT_PAIRS_SQL} p JOIN users u ON u.id = p.user_id
+             WHERE u.deleted_at IS NULL AND (LOWER(u.nama) LIKE ? ESCAPE '\\' OR LOWER(u.email) LIKE ? ESCAPE '\\')`,
           )
             .bind(likeTerm(q), likeTerm(q))
             .all<{ customer_id: string }>()
@@ -213,8 +216,10 @@ export function registerUserRoutes(router: Router) {
     if (pageRows.length > 0) {
       const ids = pageRows.map((r) => r.customerId);
       const accounts = await ctx.env.DB.prepare(
-        `SELECT id, nama, email, aktif, created_at, customer_id, role
-         FROM users WHERE customer_id IN (${ids.map(() => "?").join(",")}) AND deleted_at IS NULL ORDER BY created_at ASC`,
+        // One account holding several Client IDs is listed under each of them.
+        `SELECT u.id, u.nama, u.email, u.aktif, u.created_at, p.customer_id, u.role
+         FROM ${USER_CLIENT_PAIRS_SQL} p JOIN users u ON u.id = p.user_id
+         WHERE p.customer_id IN (${ids.map(() => "?").join(",")}) AND u.deleted_at IS NULL ORDER BY u.created_at ASC`,
       )
         .bind(...ids)
         .all<{ id: string; nama: string; email: string; aktif: number; created_at: string; customer_id: string; role: string }>();
@@ -258,7 +263,7 @@ export function registerUserRoutes(router: Router) {
     // a clients row, so the same Client can't be created twice.
     const exists = await ctx.env.DB.prepare(
       `SELECT 1 FROM clients WHERE customer_id = ?
-       UNION SELECT 1 FROM users WHERE customer_id = ? COLLATE NOCASE
+       UNION SELECT 1 FROM ${USER_CLIENT_PAIRS_SQL} p WHERE p.customer_id = ? COLLATE NOCASE
        UNION SELECT 1 FROM shipments WHERE customer_id = ? COLLATE NOCASE LIMIT 1`,
     ).bind(customerId, customerId, customerId).first();
     if (exists) throw Errors.conflict(`Client ID "${customerId}" sudah terdaftar.`);
@@ -311,11 +316,13 @@ export function registerUserRoutes(router: Router) {
       .bind(...values, client.customer_id)
       .run();
 
-    // Kill live sessions of a just-deactivated Client so nobody stays logged in.
+    // Kill live sessions of accounts left with NO active Client ID by this deactivation. An account that
+    // still holds another active Client ID stays logged in; the deactivated one simply drops out of its scope.
     if (aktif === false && client.aktif === 1) {
       await ctx.env.DB.prepare(
         `UPDATE sessions SET revoked_at = ? WHERE revoked_at IS NULL
-         AND user_id IN (SELECT id FROM users WHERE customer_id = ?)`,
+         AND user_id IN (SELECT p.user_id FROM ${USER_CLIENT_PAIRS_SQL} p WHERE p.customer_id = ?)
+         AND NOT EXISTS (SELECT 1 FROM ${USER_CLIENT_PAIRS_SQL} p2 WHERE p2.user_id = sessions.user_id AND NOT ${clientFrozenSql("p2.customer_id")})`,
       ).bind(new Date().toISOString(), client.customer_id).run();
     }
 
@@ -363,27 +370,22 @@ export function registerUserRoutes(router: Router) {
     const password = reqString(body, "password", { min: 8 });
     const fotoFileId = optString(body, "fotoFileId");
     const driverId = optString(body, "driverId");
-    let customerId = optString(body, "customerId");
+    const requestedCustomerIds = readCustomerIds(body) ?? [];
     let mitraId = optString(body, "mitraId");
 
     if (actor.role === "Admin" && role === "Admin") {
       throw Errors.forbidden("Admin tidak dapat menambah akun dengan role Admin. Hubungi Superadmin.");
     }
 
-    if ((role === "Client" || role === "Viewer") && !customerId) {
+    if ((role === "Client" || role === "Viewer") && requestedCustomerIds.length === 0) {
       throw Errors.badRequest(`Client ID wajib diisi untuk role ${role}.`);
     }
-    if (customerId && role !== "Client" && role !== "Viewer") {
+    if (requestedCustomerIds.length > 0 && role !== "Client" && role !== "Viewer") {
       throw Errors.badRequest("Client ID hanya berlaku untuk role Client dan Viewer.");
     }
-    if (customerId) {
-      const known = await ctx.env.DB.prepare(`SELECT customer_id, aktif FROM clients WHERE customer_id = ? AND deleted_at IS NULL`)
-        .bind(customerId)
-        .first<{ customer_id: string; aktif: number }>();
-      if (!known) throw Errors.badRequest("Client ID belum terdaftar. Tambahkan dulu di menu Clients.");
-      if (known.aktif !== 1) throw Errors.badRequest("Client nonaktif. Aktifkan dulu di menu Clients.");
-      customerId = known.customer_id; // canonical spelling from the master table
-    }
+    // Canonical spelling from the master table; every ID must exist and be active.
+    const customerIds = await canonicalCustomerIds(ctx.env.DB, requestedCustomerIds, { requireActive: true });
+    const customerId = customerIds[0];
 
     if (role === "Mitra" && !mitraId) {
       throw Errors.badRequest("Mitra wajib dipilih untuk role Mitra.");
@@ -432,6 +434,8 @@ export function registerUserRoutes(router: Router) {
       throw err;
     }
 
+    if (customerIds.length > 0) await ctx.env.DB.batch(replaceUserClientsStmts(ctx.env.DB, id, customerIds, actor.id, now));
+
     if (driverId) {
       await ctx.env.DB.prepare(`UPDATE drivers SET user_id = ?, updated_at = ? WHERE id = ? AND user_id IS NULL`)
         .bind(id, now, driverId)
@@ -442,10 +446,10 @@ export function registerUserRoutes(router: Router) {
       action: "CREATE_USER",
       actionLabel: "CREATE USER",
       module: "User",
-      description: `User "${nama}" (${role}) ditambahkan.`,
+      description: `User "${nama}" (${role}) ditambahkan${customerIds.length ? ` · Client ID: ${customerIds.join(", ")}` : ""}.`,
     });
 
-    return ok({ id, nama, email, role, aktif: 1, customerId: customerId ?? null, mitraId: mitraId ?? null }, {}, 201);
+    return ok({ id, nama, email, role, aktif: 1, customerId: customerId ?? null, customerIds, mitraId: mitraId ?? null }, {}, 201);
   });
 
   router.patch("/api/users/:id", async (ctx: Ctx, params) => {
@@ -477,15 +481,17 @@ export function registerUserRoutes(router: Router) {
     const fotoFileId = optString(body, "fotoFileId");
     const driverIdProvided = Object.prototype.hasOwnProperty.call(body, "driverId");
     const driverId = driverIdProvided ? optString(body, "driverId") ?? null : undefined;
-    const customerIdProvided = Object.prototype.hasOwnProperty.call(body, "customerId");
-    let customerId = customerIdProvided ? optString(body, "customerId") ?? null : undefined;
-    if (customerId && customerId !== target.customer_id) {
-      const known = await ctx.env.DB.prepare(`SELECT customer_id FROM clients WHERE customer_id = ? AND deleted_at IS NULL`)
-        .bind(customerId)
-        .first<{ customer_id: string }>();
-      if (!known) throw Errors.badRequest("Client ID belum terdaftar. Tambahkan dulu di menu Clients.");
-      customerId = known.customer_id;
-    }
+    const requestedCustomerIds = readCustomerIds(body);
+    const customerIdProvided = requestedCustomerIds !== undefined;
+    const currentCustomerIds = (
+      (await ctx.env.DB.prepare(`SELECT p.customer_id FROM ${USER_CLIENT_PAIRS_SQL} p WHERE p.user_id = ?`).bind(params.id).all<{ customer_id: string }>())
+        .results ?? []
+    ).map((r) => r.customer_id);
+    // IDs already on the account may stay even if their Client is now inactive; newly added ones must be active.
+    const newCustomerIds = customerIdProvided
+      ? await canonicalCustomerIds(ctx.env.DB, requestedCustomerIds, { requireActive: true, alreadyHeld: currentCustomerIds })
+      : undefined;
+    const customerId = newCustomerIds ? newCustomerIds[0] ?? null : undefined;
     const mitraIdProvided = Object.prototype.hasOwnProperty.call(body, "mitraId");
     let mitraId = mitraIdProvided ? optString(body, "mitraId") ?? null : undefined;
     if (mitraId && mitraId !== target.mitra_id) {
@@ -496,7 +502,7 @@ export function registerUserRoutes(router: Router) {
       mitraId = known.kode_mitra;
     }
     const effectiveRole = role ?? target.role;
-    const effectiveCustomerId = customerIdProvided ? customerId : target.customer_id;
+    const effectiveCustomerId = customerIdProvided ? customerId : (target.customer_id ?? currentCustomerIds[0] ?? null);
     const effectiveMitraId = mitraIdProvided ? mitraId : target.mitra_id;
 
     if (driverId && effectiveRole !== "Driver") {
@@ -546,15 +552,19 @@ export function registerUserRoutes(router: Router) {
     if (aktif !== undefined) { sets.push("aktif = ?"); values.push(aktif ? 1 : 0); }
     if (fotoFileId) { sets.push("foto_file_id = ?"); values.push(fotoFileId); }
     if (password) { sets.push("password_hash = ?"); values.push(await hashPassword(password)); }
+    // users.customer_id keeps the primary (first) Client ID for older code; user_clients holds them all.
+    let clientIdsToStore: string[] | undefined;
     if (customerIdProvided) {
       sets.push("customer_id = ?");
       values.push(customerId);
+      clientIdsToStore = newCustomerIds;
     } else if (role && role !== "Client" && role !== "Viewer" && (target.role === "Client" || target.role === "Viewer")) {
       // Role moved away from Client without explicitly clearing the
       // Client ID - clear it so a re-promotion later doesn't inherit
       // a stale customer scope.
       sets.push("customer_id = ?");
       values.push(null);
+      clientIdsToStore = [];
     }
     if (mitraIdProvided) {
       sets.push("mitra_id = ?");
@@ -580,6 +590,8 @@ export function registerUserRoutes(router: Router) {
       }
     }
 
+    if (clientIdsToStore) await ctx.env.DB.batch(replaceUserClientsStmts(ctx.env.DB, params.id, clientIdsToStore, actor.id, now));
+
     if (password) {
       await ctx.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`)
         .bind(new Date().toISOString(), params.id)
@@ -604,9 +616,77 @@ export function registerUserRoutes(router: Router) {
       action: aktif !== undefined ? "UPDATE_USER" : "UPDATE_USER",
       actionLabel: aktif === false ? "DEACTIVATE USER" : aktif === true ? "ACTIVATE USER" : "UPDATE USER",
       module: "User",
-      description: `Data user (${params.id}) diperbarui oleh ${actor.nama}.`,
+      description: `Data user (${params.id}) diperbarui oleh ${actor.nama}.${
+        clientIdsToStore && clientIdsToStore.join(",") !== currentCustomerIds.join(",")
+          ? ` Client ID: ${currentCustomerIds.join(", ") || "-"} → ${clientIdsToStore.join(", ") || "-"}.`
+          : ""
+      }`,
     });
 
     return ok({ updated: true });
   });
+}
+
+/** Max Client IDs on one account (keeps SQL parameter lists small). */
+const MAX_CLIENT_IDS_PER_USER = 50;
+
+/**
+ * Client IDs sent for a user: `customerIds` (array, the multi select) or legacy `customerId` (one string / null).
+ * undefined = not sent at all (PATCH leaves them unchanged).
+ */
+export function readCustomerIds(body: Record<string, unknown>): string[] | undefined {
+  let raw: unknown[];
+  if (Object.prototype.hasOwnProperty.call(body, "customerIds")) {
+    if (body.customerIds === null) raw = [];
+    else if (!Array.isArray(body.customerIds)) throw Errors.badRequest("customerIds harus berupa daftar Client ID.");
+    else raw = body.customerIds;
+  } else if (Object.prototype.hasOwnProperty.call(body, "customerId")) {
+    raw = body.customerId === null || body.customerId === undefined ? [] : [body.customerId];
+  } else {
+    return undefined;
+  }
+  const out: string[] = [];
+  for (const v of raw) {
+    if (typeof v !== "string") throw Errors.badRequest("Client ID tidak valid.");
+    const id = v.trim();
+    if (!id || id.length > 50) throw Errors.badRequest("Client ID tidak valid.");
+    if (!out.some((x) => x.toLowerCase() === id.toLowerCase())) out.push(id);
+  }
+  if (out.length > MAX_CLIENT_IDS_PER_USER) throw Errors.badRequest(`Maksimal ${MAX_CLIENT_IDS_PER_USER} Client ID per akun.`);
+  return out;
+}
+
+/** Looks every ID up in the clients master (order kept), returning the canonical spelling. */
+async function canonicalCustomerIds(
+  db: D1Database,
+  ids: string[],
+  opts: { requireActive: boolean; alreadyHeld?: string[] },
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows =
+    (
+      await db
+        .prepare(`SELECT customer_id, aktif FROM clients WHERE customer_id IN (${ids.map(() => "?").join(",")}) AND deleted_at IS NULL`)
+        .bind(...ids)
+        .all<{ customer_id: string; aktif: number }>()
+    ).results ?? [];
+  const held = new Set((opts.alreadyHeld ?? []).map((x) => x.toLowerCase()));
+  return ids.map((id) => {
+    const known = rows.find((r) => r.customer_id.toLowerCase() === id.toLowerCase());
+    if (!known) throw Errors.badRequest(`Client ID ${id} belum terdaftar. Tambahkan dulu di menu Clients.`);
+    if (opts.requireActive && known.aktif !== 1 && !held.has(id.toLowerCase())) {
+      throw Errors.badRequest(`Client ${known.customer_id} nonaktif. Aktifkan dulu di menu Clients.`);
+    }
+    return known.customer_id;
+  });
+}
+
+/** Statements that make user_clients hold exactly `ids` for the user. */
+function replaceUserClientsStmts(db: D1Database, userId: string, ids: string[], actorId: string, now: string): D1PreparedStatement[] {
+  return [
+    db.prepare(`DELETE FROM user_clients WHERE user_id = ?`).bind(userId),
+    ...ids.map((cid) =>
+      db.prepare(`INSERT OR IGNORE INTO user_clients (user_id, customer_id, created_at, created_by) VALUES (?, ?, ?, ?)`).bind(userId, cid, now, actorId),
+    ),
+  ];
 }

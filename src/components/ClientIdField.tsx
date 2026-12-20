@@ -82,3 +82,18 @@ export function ClientIdInput({
     </>
   );
 }
+
+/** For a Client account holding several Client IDs: choose which one this order is for.
+ * No default on purpose, so the AWB prefix is always a conscious choice. Server re-checks ownership. */
+export function OwnClientIdSelect({ value, onChange, ids }: { value: string; onChange: (v: string) => void; ids: string[] }) {
+  return (
+    <select required className={`${inputClass} h-[38px]`} value={value} onChange={(e) => onChange(e.target.value)} aria-label="Client ID">
+      <option value="">Pilih Client ID...</option>
+      {ids.map((id) => (
+        <option key={id} value={id}>
+          {id}
+        </option>
+      ))}
+    </select>
+  );
+}

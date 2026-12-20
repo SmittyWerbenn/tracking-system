@@ -32,7 +32,7 @@ export async function exportUsersXlsx(users: AppUser[], group: UserGroup): Promi
       u.nama,
       u.email,
       roleLabel(u.role),
-      u.customerId ?? u.mitraId ?? "-",
+      (u.customerIds?.length ? u.customerIds.join(", ") : u.customerId) ?? u.mitraId ?? "-",
       u.aktif ? "Aktif" : "Nonaktif",
       dateOrDash(u.lastLogin),
       dateOrDash(u.createdAt),

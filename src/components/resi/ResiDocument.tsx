@@ -189,8 +189,8 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
           )}
         </div>
 
-        {(pickupTanggal || pickupJam || shipment.pod) && (
-          <div className="mt-[7px] grid grid-cols-4 gap-3 border-t-2 border-slate-500 pt-[7px]">
+        {/* Selalu tampil: kalau belum diterima, kolom Diterima dibiarkan kosong untuk diisi tangan. */}
+        <div className="mt-[7px] grid grid-cols-4 gap-3 border-t-2 border-slate-500 pt-[7px]">
             <div className="min-w-0">
               <p className="text-[8.5px] leading-[1.3] text-slate-400">Tanggal Pickup</p>
               <p className="text-[10.5px] font-medium leading-[1.35] text-slate-700">{pickupTanggal ? formatTanggalPanjang(pickupTanggal) : "-"}</p>
@@ -199,22 +199,25 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
               <p className="text-[8.5px] leading-[1.3] text-slate-400">Waktu Pickup</p>
               <p className="text-[10.5px] font-medium leading-[1.35] text-slate-700">{pickupJam ? `${pickupJam} WIB` : "-"}</p>
             </div>
-            {shipment.pod && (
-              <>
-                <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <p className="text-[8.5px] leading-[1.3] text-slate-400">Diterima oleh :</p>
-                  <p className="text-[10.5px] font-semibold leading-[1.35] text-slate-900">{shipment.pod.namaPenerima}</p>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[8.5px] leading-[1.3] text-slate-400">Tanggal &amp; Waktu Diterima :</p>
-                  <p className="text-[10.5px] font-medium leading-[1.35] text-slate-800">
-                    {formatTanggalPanjang(shipment.pod.tanggal)} · {formatJam(shipment.pod.jam)}
-                  </p>
-                </div>
-              </>
-            )}
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <p className="text-[8.5px] leading-[1.3] text-slate-400">Diterima oleh :</p>
+              {shipment.pod ? (
+                <p className="text-[10.5px] font-semibold leading-[1.35] text-slate-900">{shipment.pod.namaPenerima}</p>
+              ) : (
+                <div className="h-[28px]" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="text-[8.5px] leading-[1.3] text-slate-400">Tanggal &amp; Waktu Diterima :</p>
+              {shipment.pod ? (
+                <p className="text-[10.5px] font-medium leading-[1.35] text-slate-800">
+                  {formatTanggalPanjang(shipment.pod.tanggal)} · {formatJam(shipment.pod.jam)}
+                </p>
+              ) : (
+                <div className="h-[28px]" />
+              )}
+            </div>
           </div>
-        )}
       </div>
     </div>
   );

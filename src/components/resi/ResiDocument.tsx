@@ -72,7 +72,7 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
 }
 
 /**
- * The compact printed resi (eAWB): kop top-right, QR AWB top-left, 6-column details. No tracking QR, no penerima email.
+ * The compact printed resi (eAWB): kop top-left, AWB + QR AWB top-right, 6-column details. No tracking QR, no penerima email.
  * Fixed at A4 width with plain screen styles (no `print:` variants), so what is measured on screen is exactly
  * what lands in the PDF: no zoom / shrink-to-fit, long text just makes the page taller.
  */
@@ -92,7 +92,8 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
     >
       <div className="flex items-start justify-between gap-3">
         <ResiKop className="flex" />
-        <div className="flex items-start gap-3">
+        {/* Blok AWB di kanan: teks rata kanan, QR AWB di ujung kanan. */}
+        <div className="flex flex-row-reverse items-start gap-3 text-right">
           <div className="flex shrink-0 flex-col items-center gap-0.5">
             <QRCode data={shipment.awb} size={64} className="p-1" />
             <p className="text-[8px] leading-tight text-slate-400">QR AWB</p>

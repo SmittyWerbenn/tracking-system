@@ -359,15 +359,15 @@ export default function ShipmentDetail() {
           <RefreshButton onClick={handleRefresh} refreshing={refreshing} soft />
           {/* Versi resi = pilihan untuk Cetak & Download, dikelompokkan supaya tidak terbaca sebagai tombol aksi. */}
           <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Versi resi</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="pl-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Versi resi</span>
               <ResiVersionToggle value={resiVariant} onChange={setResiVariant} />
               <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
               <button
                 onClick={() => makeResiPdf("print", resiVariant)}
                 disabled={!!pdfBusy}
                 title={`Cetak Resi ${PRINT_MODE_LABEL[resiVariant]} (lebar A4, tinggi mengikuti isi)`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
               >
                 {pdfBusy === `print-${resiVariant}` ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />} Cetak Resi
               </button>
@@ -375,13 +375,13 @@ export default function ShipmentDetail() {
                 onClick={() => makeResiPdf("download", resiVariant)}
                 disabled={!!pdfBusy}
                 title={`Unduh PDF Resi ${PRINT_MODE_LABEL[resiVariant]}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2 text-sm font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-60"
               >
                 {busyIcon(`download-${resiVariant}`)} Download Resi
               </button>
             </div>
             {resiVariant === "external" && (
-              <p className="px-1 text-xs text-slate-500">External: tanpa ETA, telepon &amp; alamat pengirim.</p>
+              <p className="pl-1 text-xs text-slate-500">External: tanpa ETA, telepon &amp; alamat pengirim.</p>
             )}
           </div>
           {podBarangUrls.length > 0 && (

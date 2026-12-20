@@ -21,6 +21,7 @@ import { shipmentFleets } from "../../utils/fleets";
 import { SHIPMENT_STATUS_OPTIONS } from "../../utils/status";
 import { CancelOrderActions } from "../../components/CancelOrderActions";
 import { HoldOrderActions } from "../../components/HoldOrderActions";
+import { MultiSelectFilter } from "../../components/MultiSelectFilter";
 
 const NO_CLIENT = "__none__";
 
@@ -34,6 +35,13 @@ function isShipmentStatus(value: string): value is ShipmentStatus {
 /** Fully server-side list: search (debounced), status, Client ID, date range
  * and "macet" are all sent to the API, which filters -> sorts -> LIMIT/OFFSETs
  * so only the visible page is ever loaded. */
+/** "TATA-TATALK_" for the export file name (Client IDs are [A-Z0-9._-], safe in file names); "" when not filtered. */
+function exportClientTag(ids: string[]): string {
+  if (!ids.length) return "";
+  const names = ids.map((v) => (v === NO_CLIENT ? "TanpaClientID" : v));
+  return `${names.length > 5 ? `${names.slice(0, 5).join("-")}-dll` : names.join("-")}_`;
+}
+
 function pickupOf(s: Shipment): string | undefined {
   return (s.timeline ?? []).find((e) => e.ltlStage === "PICKED_UP" || (e.type === "Di pickup" && !e.ltlStage))?.tanggal?.slice(0, 10) ?? s.pickupAt?.slice(0, 10);
 }
@@ -53,7 +61,11 @@ export default function ShipmentList() {
   const [debouncedQuery, setDebouncedQuery] = useState(() => (searchParams.get("q") ?? "").trim());
   const [dateFrom, setDateFrom] = useState(() => searchParams.get("from") ?? "");
   const [dateTo, setDateTo] = useState(() => searchParams.get("to") ?? "");
-  const [clientFilter, setClientFilter] = useState(() => searchParams.get("client") ?? "");
+  // Client ID filter is multi select; kept in the URL / API as a comma-separated list ("TATA,TATALK").
+  const [clientFilter, setClientFilter] = useState<string[]>(() =>
+    (searchParams.get("client") ?? "").split(",").map((v) => v.trim()).filter(Boolean),
+  );
+  const clientFilterParam = clientFilter.join(",");
   const [viewMode, setViewMode] = useState<"ringkas" | "detail">(() => (searchParams.get("view") === "detail" ? "detail" : "ringkas"));
   const [pendingClaims, setPendingClaims] = useState<PendingClaim[]>([]);
   const [claimActionAwb, setClaimActionAwb] = useState<string | null>(null);
@@ -139,7 +151,7 @@ export default function ShipmentList() {
         const next = new URLSearchParams(prev);
         const put = (key: string, value: string) => (value ? next.set(key, value) : next.delete(key));
         put("q", query);
-        put("client", clientFilter);
+        put("client", clientFilterParam);
         put("from", dateFrom);
         put("to", dateTo);
         put("view", viewMode === "detail" ? "detail" : "");
@@ -148,14 +160,14 @@ export default function ShipmentList() {
       { replace: true },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, clientFilter, dateFrom, dateTo, viewMode]);
+  }, [query, clientFilterParam, dateFrom, dateTo, viewMode]);
 
   const [pageSize, setPageSize] = usePageSize();
   const macetDays = macetOnly ? settings.stagnantThresholdDays : undefined;
   const filterParams = {
     status: statusFilter === "Semua" ? undefined : statusFilter,
     q: debouncedQuery || undefined,
-    customer: clientFilter || undefined,
+    customer: clientFilterParam || undefined,
     from: dateFrom || undefined,
     to: dateTo || undefined,
     macet: macetDays,
@@ -245,8 +257,8 @@ export default function ShipmentList() {
       // Ringkas = the file handed to clients: no Keterangan Internal. Detail = internal archive.
       const detail = viewMode === "detail";
       const all = await fetchAllShipments(filterParams);
-      // File name: "Gms Logistics_data-pengiriman-YYYY-MM-DD.csv" (same for every filter / view).
-      exportShipmentsCsv(all, `Gms Logistics_data-pengiriman-${todayISO()}.csv`, { includeInternalNotes: detail });
+      // File name: "Gms Logistics_data-pengiriman-YYYY-MM-DD.csv", or "..._TATA-TATALK-YYYY-MM-DD.csv" when filtered by Client ID.
+      exportShipmentsCsv(all, `Gms Logistics_data-pengiriman-${exportClientTag(clientFilter)}${todayISO()}.csv`, { includeInternalNotes: detail });
     } finally {
       setExporting(false);
     }
@@ -413,19 +425,15 @@ export default function ShipmentList() {
           <option value="pending">DO Balik Belum Kembali</option>
         </select>
         {showClientPicker && (
-          <select
+          <MultiSelectFilter
+            options={clientOptions}
             value={clientFilter}
-            onChange={(e) => setClientFilter(e.target.value)}
-            aria-label="Filter Client ID"
-            className="w-full max-w-full rounded-lg border border-slate-300 sm:w-auto sm:max-w-[14rem] px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-          >
-            <option value="">Semua Client ID</option>
-            {clientOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label} ({o.count})
-              </option>
-            ))}
-          </select>
+            onChange={setClientFilter}
+            allLabel="Semua Client ID"
+            noun="Client ID"
+            ariaLabel="Filter Client ID"
+            className="w-full sm:w-auto sm:min-w-[11rem] sm:max-w-[16rem]"
+          />
         )}
         <div className="flex w-full items-center gap-1.5 sm:w-auto">
           <input
@@ -442,13 +450,13 @@ export default function ShipmentList() {
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
-        {(query || statusFilter !== "Semua" || dateFrom || dateTo || macetOnly || clientFilter || doBalikFilter) && (
+        {(query || statusFilter !== "Semua" || dateFrom || dateTo || macetOnly || clientFilter.length > 0 || doBalikFilter) && (
           <button
             onClick={() => {
               setQuery("");
               setDateFrom("");
               setDateTo("");
-              setClientFilter("");
+              setClientFilter([]);
               setSearchParams((prev) => {
                 const next = new URLSearchParams(prev);
                 next.delete("status");

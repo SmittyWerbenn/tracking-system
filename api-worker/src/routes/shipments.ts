@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { customerFilterSql, parseCustomerFilter } from "../customerFilter";
 import type { Ctx, AuthedUser } from "../types";
 import { ok, Errors, HttpError } from "../http";
 import { parseJsonBody, reqString, reqEnum, reqNumber, reqEmail, optString, optNumber } from "../validate";
@@ -280,9 +281,9 @@ export function registerShipmentRoutes(router: Router) {
     }
     // Client ID filter ("__none__" = orders without one), created-date range
     // and stagnant ("macet" = no tracking update for N days, not yet delivered).
-    const customer = url.searchParams.get("customer");
-    if (customer === "__none__") where.push("s.customer_id IS NULL");
-    else if (customer) { where.push("s.customer_id = ?"); params.push(customer); }
+    // `customer` may hold several Client IDs separated by commas (multi select), see customerFilter.ts.
+    const customerFilter = customerFilterSql(parseCustomerFilter(url.searchParams.get("customer")), "s.customer_id");
+    if (customerFilter) { where.push(customerFilter.sql); params.push(...customerFilter.params); }
     const dateFrom = url.searchParams.get("from");
     const dateTo = url.searchParams.get("to");
     if (dateFrom) { where.push("s.tanggal_dibuat >= ?"); params.push(dateFrom); }

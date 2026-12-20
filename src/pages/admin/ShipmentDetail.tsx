@@ -787,7 +787,7 @@ export default function ShipmentDetail() {
             </>
             )}
 
-            <div className={`mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3 lg:grid-cols-5 print:grid-cols-4">
+            <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3 lg:grid-cols-5 print:grid-cols-4">
               <div className="min-w-0 break-words">
                 <p className="text-xs text-slate-400">Tanggal Pickup</p>
                 <p className="flex items-center gap-1.5 font-medium text-slate-700">

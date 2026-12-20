@@ -517,6 +517,10 @@ export function registerUserRoutes(router: Router) {
     if (effectiveRole === "Viewer" && !effectiveCustomerId && role && role !== target.role) {
       throw Errors.badRequest("Client ID wajib diisi untuk role Viewer.");
     }
+    // A client-bound Viewer must never silently become an internal (unscoped) Viewer by losing all its Client IDs.
+    if (effectiveRole === "Viewer" && customerIdProvided && !effectiveCustomerId && currentCustomerIds.length > 0) {
+      throw Errors.badRequest("Viewer yang terikat Client wajib punya minimal 1 Client ID.");
+    }
     if (effectiveCustomerId && effectiveRole !== "Client" && effectiveRole !== "Viewer") {
       throw Errors.badRequest("Client ID hanya berlaku untuk role Client dan Viewer.");
     }

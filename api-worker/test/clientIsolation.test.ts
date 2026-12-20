@@ -225,6 +225,10 @@ describe("user management with several Client IDs", () => {
     expect((await call(TOKENS.admin, "POST", "/api/users", { ...base, customerIds: ["OLD"] })).status).toBe(400);
     expect((await call(TOKENS.admin, "POST", "/api/users", { ...base, customerIds: [] })).status).toBe(400);
   });
+  it("a client-bound Viewer cannot be turned into an unscoped Viewer by clearing its Client IDs", async () => {
+    expect((await call(TOKENS.admin, "PATCH", "/api/users/u-legacy-viewer", { customerIds: [] })).status).toBe(400);
+    expect(awbsOf(await call(TOKENS.legacyViewer, "GET", "/api/shipments"))).toEqual(["TATALK0001"]);
+  });
   it("legacy single customerId field still works", async () => {
     const r = await call(TOKENS.admin, "POST", "/api/users", { nama: "Y", email: "y@test.local", role: "Client", password: "rahasia123", customerId: "TEST" });
     expect(r.status).toBe(201);

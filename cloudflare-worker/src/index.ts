@@ -315,8 +315,12 @@ export default {
       if (!env.REPORT_API_TOKEN || typeof data.token !== "string" || !safeEqual(data.token, env.REPORT_API_TOKEN)) {
         return json({ ok: false, error: "Unauthorized" }, 403, cors);
       }
-      if (!data.to || !data.subject || !data.html || !data.csvContent || !data.csvFilename) {
-        return json({ ok: false, error: "Data laporan tidak lengkap (to/subject/html/csvContent/csvFilename wajib diisi)." }, 400, cors);
+      if (!data.to || !data.subject || !data.html) {
+        return json({ ok: false, error: "Data laporan tidak lengkap (to/subject/html wajib diisi)." }, 400, cors);
+      }
+      // The CSV attachment is optional (claim notifications send HTML only), but it comes as a pair.
+      if (!!data.csvContent !== !!data.csvFilename) {
+        return json({ ok: false, error: "csvContent dan csvFilename harus diisi bersamaan." }, 400, cors);
       }
       const toList = cleanEmailList(data.toList);
       const ccList = cleanEmailList(data.cc);
@@ -343,13 +347,17 @@ export default {
           ...(ccList.length ? { cc: ccList } : {}),
           subject: data.subject,
           html: data.html,
-          attachments: [
-            {
-              filename: data.csvFilename,
-              content: data.csvContent,
-              mimeType: "text/csv; charset=utf-8",
-            },
-          ],
+          ...(data.csvContent && data.csvFilename
+            ? {
+                attachments: [
+                  {
+                    filename: data.csvFilename,
+                    content: data.csvContent,
+                    mimeType: "text/csv; charset=utf-8",
+                  },
+                ],
+              }
+            : {}),
         });
 
         return json({ ok: true }, 200, cors);

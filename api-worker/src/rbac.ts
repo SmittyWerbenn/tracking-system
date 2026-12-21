@@ -22,7 +22,11 @@ export type Permission =
   | "recovery.review"
   | "recycle.manage"
   | "client_logos.manage"
-  | "client_reports.manage";
+  | "client_reports.manage"
+  | "claims.view"
+  | "claims.review"
+  | "claims.confirm"
+  | "external_users.view";
 
 const ALL: Permission[] = [
   "users.manage",
@@ -50,6 +54,11 @@ const ALL: Permission[] = [
   "client_logos.manage",
   // Laporan Otomatis per Client ID: Superadmin and Admin.
   "client_reports.manage",
+  // Claim module: GMS staff see and review every claim.
+  "claims.view",
+  "claims.review",
+  // External User profiles (gms-mobile accounts): GMS staff only.
+  "external_users.view",
 ];
 
 const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
@@ -75,6 +84,9 @@ const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
     "files.upload",
     "recovery.review",
     "client_reports.manage",
+    "claims.view",
+    "claims.review",
+    "external_users.view",
   ]),
   Driver: new Set([
     "shipments.view",
@@ -101,6 +113,9 @@ const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
     "shipments.view",
     "shipments.create",
     "shipments.hold",
+    // Claims on the client's own AWBs (scoped in routes/claims.ts): view, then confirm or reject.
+    "claims.view",
+    "claims.confirm",
     "fleet.view",
     "locations.view",
     "feedback.view",

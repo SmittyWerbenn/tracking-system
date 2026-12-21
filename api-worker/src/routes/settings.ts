@@ -16,6 +16,7 @@ const KEYS = [
   "contact_email",
   "contact_hours",
   "office_head",
+  "claim_notification_email",
 ] as const;
 type Key = (typeof KEYS)[number];
 
@@ -35,7 +36,33 @@ const DEFAULTS: Record<Key, string> = {
   contact_hours: "Senin - Sabtu, 08.00 - 18.00 WIB",
   // The company address shown on the Compro ("Head Office"): ONE address, editable under Pengaturan.
   office_head: "Surabaya",
+  // Where new / client-confirmed claims are emailed. Empty = falls back to contact_email.
+  claim_notification_email: "",
 };
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Parses a comma/semicolon separated email list. Returns null when any entry is invalid. */
+export function parseEmailList(raw: string): string[] | null {
+  const list = raw
+    .split(/[,;]/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (list.some((e) => !EMAIL_RE.test(e) || e.length > 120)) return null;
+  return [...new Set(list)];
+}
+
+/** Emails that receive claim notifications for GMS: the Superadmin setting, else the public contact email. */
+export async function loadClaimNotificationEmails(db: D1Database): Promise<string[]> {
+  const rows = await db
+    .prepare(`SELECT key, value FROM settings WHERE key IN ('claim_notification_email','contact_email')`)
+    .all<{ key: string; value: string }>();
+  const v: Record<string, string> = {};
+  for (const r of rows.results ?? []) v[r.key] = r.value;
+  const configured = parseEmailList(v.claim_notification_email ?? "") ?? [];
+  if (configured.length) return configured;
+  return parseEmailList(v.contact_email || DEFAULTS.contact_email) ?? [];
+}
 
 /** Contact details shown on the public Contact page. Shared by the admin
  * settings endpoint and the public one so both always agree. */
@@ -88,6 +115,7 @@ export function registerSettingsRoutes(router: Router) {
       contactEmail: values.contact_email,
       contactHours: values.contact_hours,
       headOffice: values.office_head,
+      claimNotificationEmail: values.claim_notification_email,
     });
   });
 
@@ -129,6 +157,14 @@ export function registerSettingsRoutes(router: Router) {
       return v;
     };
     const headOffice = readOffice("headOffice", "Alamat Head Office");
+    let claimNotificationEmail: string | undefined;
+    if (body.claimNotificationEmail !== undefined) {
+      if (typeof body.claimNotificationEmail !== "string") throw Errors.badRequest("Email notifikasi claim harus berupa teks.");
+      const list = parseEmailList(body.claimNotificationEmail);
+      if (!list) throw Errors.badRequest("Email notifikasi claim harus berisi email yang valid (pisahkan dengan koma).");
+      if (list.length > 10) throw Errors.badRequest("Email notifikasi claim maksimal 10 alamat.");
+      claimNotificationEmail = list.join(", ");
+    }
 
     // Nomor Bantuan and the Contact page details are Superadmin-only - they're
     // meant to stay stable across an Admin/GMS-Admin turnover, so a GMS-Admin
@@ -141,7 +177,8 @@ export function registerSettingsRoutes(router: Router) {
       contactEmail !== undefined ||
       contactPhone !== undefined ||
       contactHours !== undefined ||
-      headOffice !== undefined;
+      headOffice !== undefined ||
+      claimNotificationEmail !== undefined;
     if (touchesContact && actor.role !== "Superadmin") {
       throw Errors.forbidden("Hanya Superadmin yang dapat mengubah informasi kontak.");
     }
@@ -155,6 +192,15 @@ export function registerSettingsRoutes(router: Router) {
     if (contactEmail !== undefined) await upsert(ctx, "contact_email", contactEmail, now, actor.id);
     if (contactPhone !== undefined) await upsert(ctx, "contact_phone", contactPhone, now, actor.id);
     if (contactHours !== undefined) await upsert(ctx, "contact_hours", contactHours, now, actor.id);
+    if (claimNotificationEmail !== undefined) {
+      await upsert(ctx, "claim_notification_email", claimNotificationEmail, now, actor.id);
+      await writeAuditLog(ctx.env, actor, {
+        action: "UPDATE_CLAIM_EMAIL",
+        actionLabel: "UPDATE CLAIM EMAIL",
+        module: "Pengaturan",
+        description: `Email notifikasi claim diubah menjadi "${claimNotificationEmail || "(kosong, pakai email kontak)"}".`,
+      });
+    }
     if (headOffice !== undefined) {
       const before = await ctx.env.DB.prepare(`SELECT value FROM settings WHERE key = 'office_head'`).first<{ value: string }>();
       const prev = before?.value ?? DEFAULTS.office_head;

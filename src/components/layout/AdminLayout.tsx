@@ -1,6 +1,8 @@
 import { adminPath } from "../../utils/urls";
 import {
   Building2,
+  ShieldAlert,
+  UserRound,
   CalendarOff,
   CircleHelp,
   ChevronRight,
@@ -91,6 +93,7 @@ function getNavGroups(role: UserRole): { title: string; items: NavItem[] }[] {
         { to: adminPath("/pengiriman"), label: isMitra ? "Paket Saya" : "Data Pengiriman", icon: Package, end: true, tour: "nav-data" },
         { to: adminPath("/pemulihan-order"), label: "Pemulihan Order", icon: RotateCcw, end: true, roles: ADMIN_ONLY_ROLES, tour: "nav-recovery" },
         { to: adminPath("/feedback"), label: "Feedback Customer", icon: MessageSquare, end: true, roles: NON_MITRA_ROLES, tour: "nav-feedback" },
+        { to: adminPath("/claim"), label: "Claim", icon: ShieldAlert, end: false, roles: ["Superadmin", "Admin", "Viewer", "Client"] },
       ],
     },
     {
@@ -109,6 +112,7 @@ function getNavGroups(role: UserRole): { title: string; items: NavItem[] }[] {
         { to: adminPath("/users-driver"), label: "User Driver", icon: Truck, end: true, roles: ADMIN_ONLY_ROLES },
         { to: adminPath("/customer"), label: "Clients", icon: Building2, end: true, roles: ADMIN_ONLY_ROLES },
         { to: adminPath("/mitra"), label: "Mitra", icon: Handshake, end: true, roles: ADMIN_ONLY_ROLES },
+        { to: adminPath("/pengguna-external"), label: "Pengguna External", icon: UserRound, end: false, roles: ADMIN_ONLY_ROLES },
       ],
     },
     {

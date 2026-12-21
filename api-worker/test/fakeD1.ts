@@ -7,12 +7,26 @@ import { DatabaseSync } from "node:sqlite";
 type Val = string | number | bigint | null | Uint8Array;
 const norm = (v: unknown): Val => (v === undefined ? null : typeof v === "boolean" ? (v ? 1 : 0) : (v as Val));
 
+/** Parameter count as SQLite numbers them: each bare `?` is max+1, `?N` raises the max to N. */
+function paramCount(sql: string): number {
+  const code = sql.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "");
+  let n = 0;
+  for (const m of code.matchAll(/\?(\d*)/g)) n = m[1] ? Math.max(n, Number(m[1])) : n + 1;
+  return n;
+}
+
 class Stmt {
   constructor(private db: DatabaseSync, readonly sql: string, private args: Val[] = []) {}
   bind(...args: unknown[]) {
     return new Stmt(this.db, this.sql, args.map(norm));
   }
   private prep() {
+    // Real D1 rejects a statement whose bound values don't match its parameters
+    // ("Wrong number of parameter bindings"); node:sqlite would silently bind NULL instead.
+    const expected = paramCount(this.sql);
+    if (this.args.length !== expected) {
+      throw new Error(`D1_ERROR: Wrong number of parameter bindings for SQL query. (expected ${expected}, got ${this.args.length})`);
+    }
     return this.db.prepare(this.sql);
   }
   async first<T>(col?: string): Promise<T | null> {

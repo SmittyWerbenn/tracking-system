@@ -13,7 +13,8 @@ export type ShipmentStatus =
   | "Dibatalkan"
   | "Re-route"
   | "Penarikan"
-  | "Hold";
+  | "Hold"
+  | "Hold Delivery";
 
 export type TimelineEventType =
   | "Barang Diterima"
@@ -26,7 +27,8 @@ export type TimelineEventType =
   | "Tiba di Tujuan"
   | "Selesai / Terkirim"
   | "Re-route"
-  | "Penarikan";
+  | "Penarikan"
+  | "Hold Delivery";
 
 export const TIMELINE_EVENT_TYPES: TimelineEventType[] = [
   "Barang Diterima",
@@ -40,6 +42,7 @@ export const TIMELINE_EVENT_TYPES: TimelineEventType[] = [
   "Selesai / Terkirim",
   "Re-route",
   "Penarikan",
+  "Hold Delivery",
 ];
 
 const PIPELINE_RANK: Record<string, number> = {
@@ -67,10 +70,22 @@ export function eventTypeToShipmentStatus(type: TimelineEventType): ShipmentStat
   return type as ShipmentStatus;
 }
 
+/** Hold Delivery pauses a shipment without moving it: the pipeline continues from where it was held. For the
+ * forward-only rule a held shipment therefore counts as the status of its newest log before the hold
+ * (`events` oldest first). Any other status is returned unchanged. */
+export function statusForPipeline<S extends string>(status: S, events: ReadonlyArray<{ type: string }>): S | ShipmentStatus {
+  if (status !== "Hold Delivery") return status;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const t = events[i].type;
+    if (t !== "Hold Delivery" && t !== "Kendala" && t !== "Dibatalkan") return eventTypeToShipmentStatus(t as TimelineEventType);
+  }
+  return "Dalam Persiapan";
+}
+
 export function isForwardTransition(currentStatus: string, nextType: TimelineEventType): boolean {
   if (nextType === "Barang Diterima") return false;
-  // Kendala can be reported at any point until the hand-over (Selesai / Terkirim is locked by the caller).
-  if (nextType === "Kendala") return currentStatus !== "Selesai / Terkirim";
+  // Kendala and Hold Delivery can be reported at any point until the hand-over (Selesai / Terkirim is locked by the caller).
+  if (nextType === "Kendala" || nextType === "Hold Delivery") return currentStatus !== "Selesai / Terkirim";
   return pipelineRank(nextType) >= pipelineRank(currentStatus);
 }
 

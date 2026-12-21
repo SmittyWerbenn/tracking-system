@@ -37,7 +37,7 @@ import {
 import { formatJam, formatTanggalPanjang, nowHHMM, todayISO, isoToWib } from "../../utils/format";
 import { newestFirst } from "../../utils/timelineOrder";
 import { currentLtlIndex, getLtlStage, isLtlLayanan, nextLtlStages, renderLtlDescription } from "../../utils/ltlPipeline";
-import { getAllowedNextEvents } from "../../utils/status";
+import { getAllowedNextEvents, statusForPipeline } from "../../utils/status";
 
 function formatCoord(n: number): string {
   return n.toFixed(5);
@@ -203,18 +203,19 @@ export default function DriverShipmentDetail() {
   }
 
   // Statuses this driver may log next. LTL: the pipeline statuses from the current one onward (POD Kembali is an admin step), plus Kendala.
-  // Other layanan: the plain event types. Transfer Unit / Re-route / Penarikan stay admin-only.
+  // Other layanan: the plain event types. Transfer Unit / Re-route / Penarikan / Hold Delivery stay admin-only, and so does
+  // Penanganan Khusus (warehouse work, not a driver step).
   const statusChoices: { value: string; label: string; type: TimelineEventType; ltlStage?: string; lokasi?: string; keterangan?: string }[] = (() => {
     if (!data || data.shipment.status === SELESAI_STATUS) return [];
     const s = data.shipment;
     if (!isLtlLayanan(s.layanan)) {
-      return getAllowedNextEvents(s.status as ShipmentStatus)
-        .filter((t) => t !== "Transfer Unit" && t !== "Re-route" && t !== "Penarikan")
+      return getAllowedNextEvents(statusForPipeline(s.status as ShipmentStatus, data.timeline))
+        .filter((t) => t !== "Transfer Unit" && t !== "Re-route" && t !== "Penarikan" && t !== "Hold Delivery")
         .map((t) => ({ value: t, label: t, type: t }));
     }
     const current = currentLtlIndex(data.timeline.map((e) => ({ type: e.type, ltlStage: e.ltl_stage })), s.status);
     return [
-      ...nextLtlStages(current).filter((st) => st.code !== "POD_RETURNED").map((st) => ({
+      ...nextLtlStages(current).filter((st) => st.code !== "POD_RETURNED" && !st.optional).map((st) => ({
         value: st.code as string,
         label: st.label,
         type: st.type as TimelineEventType,

@@ -21,15 +21,18 @@ const STATUS_EN: Record<string, string> = {
   "Re-route": "Re-routed",
   Penarikan: "Returned to Origin",
   Hold: "On Hold",
+  "Hold Delivery": "Delivery On Hold",
 };
 
 const LTL_EN: Record<LtlStageCode, string> = {
   ORDER_RECEIVED: "Order Received",
   PICKED_UP: "Picked Up",
   ARRIVED_ORIGIN_HUB: "Arrived at Origin Hub",
+  SPECIAL_HANDLING_ORIGIN: "Special Handling",
   DEPARTED: "Departed",
   IN_TRANSIT: "On the Way",
   ARRIVED_DESTINATION_HUB: "Arrived at Destination Hub",
+  SPECIAL_HANDLING_DESTINATION: "Special Handling",
   DOORING_SCHEDULED: "Dooring Process",
   OUT_FOR_DELIVERY: "Out for Delivery",
   DELIVERED: "Delivered",
@@ -76,6 +79,17 @@ const KETERANGAN_TEMPLATES: [string, string][] = [
   ["Barang diterima dengan lengkap", "Goods received in complete condition"], // older logs
   ["Menunggu serah terima & POD", "Awaiting handover & POD"],
   ["Dokumen POD / Surat Jalan asli telah kembali dan diterima", "Original POD / Delivery Order document has been returned and received"],
+  // Penanganan Khusus (T1 packing kayu / T2 repacking) at the origin or destination warehouse
+  ["Barang berada di gudang asal, dalam proses penanganan tambahan (packing kayu)", "Goods are at the origin warehouse, undergoing additional handling (wooden packing)"],
+  ["Barang berada di gudang asal, dalam proses penanganan tambahan (repacking)", "Goods are at the origin warehouse, undergoing additional handling (repacking)"],
+  ["Barang berada di gudang asal, dalam proses penanganan tambahan", "Goods are at the origin warehouse, undergoing additional handling"],
+  ["Barang berada di gudang tujuan, dalam proses penanganan tambahan (packing kayu)", "Goods are at the destination warehouse, undergoing additional handling (wooden packing)"],
+  ["Barang berada di gudang tujuan, dalam proses penanganan tambahan (repacking)", "Goods are at the destination warehouse, undergoing additional handling (repacking)"],
+  ["Barang berada di gudang tujuan, dalam proses penanganan tambahan", "Goods are at the destination warehouse, undergoing additional handling"],
+  // Hold Delivery (T1 client request / T2 national-holiday traffic restriction)
+  ["Barang ditunda pengirimannya oleh client", "Delivery has been postponed at the client's request"],
+  ["Barang ditunda pengirimannya, karena pembatasan lalu lintas libur nasional", "Delivery has been postponed due to national holiday traffic restrictions"],
+  ["Pengiriman barang ditunda sementara", "Delivery is temporarily on hold"],
   // Non-LTL quick-select defaults (trackingPresets.ts) and older system texts
   ["Paket telah di-pickup", "Package has been picked up"],
   ["Paket telah diberangkatkan", "Package has departed"],

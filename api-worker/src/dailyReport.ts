@@ -161,7 +161,8 @@ function csvFilename(date: string, slot: ReportSlot): string {
 export function statusGroup(status: string): string {
   if (status === "Selesai / Terkirim") return "Terikirim";
   if (status === "Dibatalkan") return "Dibatalkan";
-  if (status === "Hold") return "Hold";
+  // Hold Delivery (a pause mid-delivery) is reported with the other held orders.
+  if (status === "Hold" || status === "Hold Delivery") return "Hold";
   if (status === "Kendala") return "Bermasalah";
   if (status === "Dalam Persiapan") return "Pending";
   if (status === "Berangkat" || status === "Transit" || status === "Dalam Perjalanan" || status === "Tiba di Tujuan" || status === "Transfer Unit" || status === "Re-route" || status === "Penarikan")

@@ -1,4 +1,4 @@
-// LTL (Less Than Truckload) tracking pipeline: 10 ordered statuses. Pure module with no
+// LTL (Less Than Truckload) tracking pipeline: 12 ordered statuses (2 of them optional). Pure module with no
 // imports - the file is mirrored byte-for-byte at src/utils/ltlPipeline.ts (same
 // pattern as status.ts) so the API (source of truth) and the UI never disagree.
 //
@@ -10,10 +10,12 @@
 // back then keep their old `ltl_stage` code in the database; LEGACY_STAGE_MAP folds
 // each of them into one of the 9 statuses at read time, so nothing is migrated.
 // Packing kayu, insurance and DO Balik are shipment attributes (header badges), not steps.
+// Penanganan Khusus (extra handling in a warehouse: packing kayu / repacking) is an optional status right after
+// each hub arrival; a shipment without it simply skips it, and the customer stepper never shows it as a milestone.
 
 export type LtlStageCode =
-  | "ORDER_RECEIVED" | "PICKED_UP" | "ARRIVED_ORIGIN_HUB" | "DEPARTED"
-  | "IN_TRANSIT" | "ARRIVED_DESTINATION_HUB" | "DOORING_SCHEDULED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "POD_RETURNED";
+  | "ORDER_RECEIVED" | "PICKED_UP" | "ARRIVED_ORIGIN_HUB" | "SPECIAL_HANDLING_ORIGIN" | "DEPARTED"
+  | "IN_TRANSIT" | "ARRIVED_DESTINATION_HUB" | "SPECIAL_HANDLING_DESTINATION" | "DOORING_SCHEDULED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "POD_RETURNED";
 
 /** Legacy event types an LTL status can map to. */
 type LegacyType = "Di pickup" | "Berangkat" | "Dalam Perjalanan" | "Tiba di Tujuan" | "Selesai / Terkirim";
@@ -30,15 +32,33 @@ export interface LtlStageDef {
   city: LtlCity;
   /** May be logged again while it is the current status (one log per transit point). */
   repeatable?: boolean;
+  /** Only logged when it applies (Penanganan Khusus): never the default pick, never a milestone of the customer stepper. */
+  optional?: boolean;
+  /** Kinds the admin picks from (e.g. T1 packing kayu / T2 repacking); each gives its own default Keterangan. */
+  variants?: readonly LtlVariant[];
 }
+
+export interface LtlVariant {
+  code: string;
+  label: string;
+  description: string;
+}
+
+/** T1 / T2 of Penanganan Khusus, the same at the origin and the destination warehouse. */
+const SPECIAL_HANDLING_VARIANTS = (where: string): LtlVariant[] => [
+  { code: "T1", label: "Packing Kayu", description: `Barang berada di ${where}, dalam proses penanganan tambahan (packing kayu)` },
+  { code: "T2", label: "Repacking", description: `Barang berada di ${where}, dalam proses penanganan tambahan (repacking)` },
+];
 
 export const LTL_STAGES: readonly LtlStageDef[] = [
   { code: "ORDER_RECEIVED", label: "Order Dibuat", description: "Pesanan {origin} → {destination} diproses", type: "Di pickup", city: "origin" },
   { code: "PICKED_UP", label: "Di-Pickup", description: "Cargo diambil dari shipper", type: "Di pickup", city: "origin" },
   { code: "ARRIVED_ORIGIN_HUB", label: "Tiba di Gudang Asal", description: "Cek fisik, packing kayu, asuransi & konsolidasi selesai", type: "Di pickup", city: "origin" },
+  { code: "SPECIAL_HANDLING_ORIGIN", label: "Penanganan Khusus", description: "Barang berada di gudang asal, dalam proses penanganan tambahan", type: "Di pickup", city: "origin", repeatable: true, optional: true, variants: SPECIAL_HANDLING_VARIANTS("gudang asal") },
   { code: "DEPARTED", label: "Berangkat", description: "Armada linehaul berangkat dari {origin}", type: "Berangkat", city: "origin" },
   { code: "IN_TRANSIT", label: "Dalam Perjalanan", description: "Cargo menuju area hub tujuan", type: "Dalam Perjalanan", city: "transit", repeatable: true },
   { code: "ARRIVED_DESTINATION_HUB", label: "Tiba di Gudang Tujuan", description: "Menunggu proses bongkar & sortir", type: "Tiba di Tujuan", city: "destination" },
+  { code: "SPECIAL_HANDLING_DESTINATION", label: "Penanganan Khusus", description: "Barang berada di gudang tujuan, dalam proses penanganan tambahan", type: "Tiba di Tujuan", city: "destination", repeatable: true, optional: true, variants: SPECIAL_HANDLING_VARIANTS("gudang tujuan") },
   { code: "DOORING_SCHEDULED", label: "Proses Dooring", description: "Pengantaran (dooring) ke alamat penerima telah dijadwalkan", type: "Tiba di Tujuan", city: "destination" },
   { code: "OUT_FOR_DELIVERY", label: "Sedang Diantar", description: "Sedang menuju ke alamat penerima", type: "Tiba di Tujuan", city: "destination" },
   { code: "DELIVERED", label: "Terkirim", description: "Barang diterima dengan baik dan lengkap", type: "Selesai / Terkirim", city: "destination" },
@@ -47,10 +67,11 @@ export const LTL_STAGES: readonly LtlStageDef[] = [
 ];
 
 /** The hand-over to the consignee; everything up to it is the delivery itself, POD_RETURNED is the paperwork after it. */
-export const LTL_DELIVERED_INDEX = 8;
-export const LTL_FINAL_INDEX = 9;
-
 export const LTL_STAGE_CODES: readonly LtlStageCode[] = LTL_STAGES.map((s) => s.code);
+
+/** Logs store the stage code, never its position, so inserting a status into the pipeline needs no data migration. */
+export const LTL_DELIVERED_INDEX = LTL_STAGE_CODES.indexOf("DELIVERED");
+export const LTL_FINAL_INDEX = LTL_STAGE_CODES.indexOf("POD_RETURNED");
 
 /** Codes of the retired 25-stage pipeline -> the status that replaces them. Codes that kept their name are not listed. */
 const LEGACY_STAGE_MAP: Record<string, LtlStageCode> = {
@@ -99,7 +120,7 @@ export function getLtlStage(code: string | null | undefined): LtlStageDef | unde
   return current ? LTL_STAGES.find((s) => s.code === current) : undefined;
 }
 
-/** Position (0-9) of a stored code in the pipeline; -1 when it is not an LTL status. */
+/** Position (0-11) of a stored code in the pipeline; -1 when it is not an LTL status. */
 export function ltlStageIndex(code: string | null | undefined): number {
   const current = normalizeLtlStage(code);
   return current ? LTL_STAGE_CODES.indexOf(current) : -1;
@@ -120,6 +141,7 @@ const TYPE_FLOOR: Record<string, LtlStageCode> = {
 const STATUS_FLOOR: Record<string, LtlStageCode> = {
   "Dalam Persiapan": "ORDER_RECEIVED",
   Hold: "ORDER_RECEIVED",
+  "Hold Delivery": "ORDER_RECEIVED",
   Berangkat: "DEPARTED",
   Transit: "IN_TRANSIT",
   "Dalam Perjalanan": "IN_TRANSIT",
@@ -136,9 +158,9 @@ export function ltlIndexOfEvent(e: { ltlStage?: string | null; type?: string | n
   return byStage >= 0 ? byStage : ltlStageIndex(TYPE_FLOOR[e.type ?? ""]);
 }
 
-/** Index (0-9) of the shipment's current status. `events` must be chronological (oldest first, as the API sends them):
+/** Index (0-11) of the shipment's current status. `events` must be chronological (oldest first, as the API sends them):
  * the newest log that carries a pipeline position decides - the same log that sits on the top "TERBARU" row
- * (exceptions such as Kendala are stepped over). With no such log it falls back to the coarse status.
+ * (exceptions such as Kendala and Hold Delivery are stepped over). With no such log it falls back to the coarse status.
  * A delivered shipment is at Terkirim, or at POD Kembali once that was logged (whatever the dates on the logs). */
 export function currentLtlIndex(events: ReadonlyArray<{ ltlStage?: string | null; type?: string | null }>, status: string): number {
   if (status === "Selesai / Terkirim") {
@@ -164,9 +186,16 @@ export function nextLtlStages(currentIndex: number): LtlStageDef[] {
   return LTL_STAGES.filter((s) => canLogLtlStage(s, currentIndex));
 }
 
-/** Default Keterangan of a status. The origin-hub text only mentions packing kayu / asuransi when the shipment has them. */
-export function renderLtlDescription(stage: LtlStageDef, origin: string, destination: string, flags: LtlFlags = { packingKayu: true, asuransi: true }): string {
-  let text = stage.description;
+/** Default Keterangan of a status (of one of its variants when `variantCode` names one).
+ * The origin-hub text only mentions packing kayu / asuransi when the shipment has them. */
+export function renderLtlDescription(
+  stage: LtlStageDef,
+  origin: string,
+  destination: string,
+  flags: LtlFlags = { packingKayu: true, asuransi: true },
+  variantCode?: string,
+): string {
+  let text = stage.variants?.find((v) => v.code === variantCode)?.description ?? stage.description;
   if (stage.code === "ARRIVED_ORIGIN_HUB") {
     const steps = ["Cek fisik", ...(flags.packingKayu ? ["packing kayu"] : []), ...(flags.asuransi ? ["asuransi"] : [])];
     text = `${steps.join(", ")} & konsolidasi selesai`;

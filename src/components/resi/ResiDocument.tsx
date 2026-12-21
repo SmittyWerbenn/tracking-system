@@ -95,7 +95,7 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
         {/* Blok AWB di kanan: teks rata kanan, QR AWB di ujung kanan. */}
         <div className="flex flex-row-reverse items-start gap-3 text-right">
           <div className="flex shrink-0 flex-col items-center gap-0.5">
-            <QRCode data={shipment.awb} size={64} className="p-1" />
+            <QRCode data={shipment.awb} size={48} className="p-1" />
             <p className="text-[8px] leading-tight text-slate-400">QR AWB</p>
           </div>
           <div>
@@ -109,7 +109,7 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
         </div>
       </div>
 
-      <div className="mt-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+      <div className="mt-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
         {/* Penerima gets the wider column so a long address wraps into fewer lines. */}
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4">
           <div className="min-w-0 [overflow-wrap:anywhere]">

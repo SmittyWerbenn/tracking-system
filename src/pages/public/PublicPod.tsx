@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { FileX2, Loader2, Search, ShieldCheck } from "lucide-react";
+import { FileX2, Loader2, Search } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PublicLayout } from "../../components/layout/PublicLayout";
-import { Captcha, type CaptchaHandle } from "../../components/Captcha";
 import { PodPhotoPanel } from "../../components/resi/PodPhotoPanel";
 import { ResiDocument, type ResiShipment } from "../../components/resi/ResiDocument";
-import { useLanguage } from "../../store/LanguageContext";
 import { ApiError, api } from "../../utils/apiClient";
-import { CAPTCHA_MESSAGES, captchaFailureOf, clearHumanPass, getHumanPass, verifyTrackingCaptcha } from "../../utils/captchaApi";
 import { formatTanggalPanjang, resiFilename } from "../../utils/format";
 import { downloadPhotosAsJpg } from "../../utils/podDownload";
 import { buildResiPdf, downloadResiPdf } from "../../utils/resiPdf";
@@ -25,24 +22,19 @@ const GROUPS: { key: Group; title: string; subtitle: string; pdfTitle: string }[
   { key: "suratJalan", title: "Photo & Signature", subtitle: "Foto surat jalan bertanda tangan", pdfTitle: "Photo & Signature - Foto Surat Jalan" },
 ];
 
-/** gms-logistics.id/photo-sign/view/awb/{AWB}: POD Photo + Photo & Signature tanpa login. AWB bisa ditebak,
- * jadi halaman ini selalu minta CAPTCHA (sekali per 15 menit, lalu bebas ganti AWB di akhir link). */
+/** gms-logistics.id/photo-sign/view/awb/{AWB}: POD Photo + Photo & Signature tanpa login dan tanpa CAPTCHA
+ * (dibatasi rate limit per IP di server). Ganti AWB di akhir link untuk membuka pengiriman lain. */
 export default function PublicPod() {
   const { awb = "" } = useParams();
-  // key: a new AWB in the link (or "Cek AWB lain") starts fresh, reusing the pass already held.
+  // key: a new AWB in the link (or "Cek AWB lain") starts fresh.
   return <PublicPodView key={awb} awb={awb.trim().toUpperCase()} />;
 }
 
 function PublicPodView({ awb }: { awb: string }) {
   const navigate = useNavigate();
-  const { language } = useLanguage();
-  const [state, setState] = useState<"captcha" | "loading" | "ready" | "notfound" | "error">(() => (getHumanPass() ? "loading" : "captcha"));
+  const [state, setState] = useState<"loading" | "ready" | "notfound" | "error">("loading");
   const [data, setData] = useState<{ shipment: ResiShipment; photos: PublicPodResponse["podPhotos"] } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [captchaError, setCaptchaError] = useState("");
-  const [verifying, setVerifying] = useState(false);
-  const captchaRef = useRef<CaptchaHandle>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [otherAwb, setOtherAwb] = useState("");
   const docRef = useRef<HTMLDivElement>(null);
@@ -55,11 +47,9 @@ function PublicPodView({ awb }: { awb: string }) {
   });
 
   useEffect(() => {
-    if (state !== "loading") return;
-    const pass = getHumanPass();
     let cancelled = false;
     api
-      .get<PublicPodResponse>(`/api/public/pod/${encodeURIComponent(awb)}`, { auth: false, headers: pass ? { "X-Human-Pass": pass } : undefined })
+      .get<PublicPodResponse>(`/api/public/pod/${encodeURIComponent(awb)}`, { auth: false })
       .then(({ shipment: s, podPhotos }) => {
         if (cancelled) return;
         const { pickup, ...rest } = s;
@@ -69,10 +59,7 @@ function PublicPodView({ awb }: { awb: string }) {
       })
       .catch((e) => {
         if (cancelled) return;
-        if (e instanceof ApiError && e.status === 428) {
-          clearHumanPass();
-          setState("captcha");
-        } else if (e instanceof ApiError && e.status === 404) setState("notfound");
+        if (e instanceof ApiError && e.status === 404) setState("notfound");
         else {
           setErrorMsg(e instanceof ApiError ? e.message : "Tidak dapat memuat POD. Periksa koneksi lalu coba lagi.");
           setState("error");
@@ -81,27 +68,7 @@ function PublicPodView({ awb }: { awb: string }) {
     return () => {
       cancelled = true;
     };
-  }, [state, awb]);
-
-  async function verify() {
-    const c = code.trim();
-    if (!c) {
-      setCaptchaError(CAPTCHA_MESSAGES.required[language]);
-      captchaRef.current?.focus();
-      return;
-    }
-    setVerifying(true);
-    setCaptchaError("");
-    try {
-      await verifyTrackingCaptcha(captchaRef.current?.id() ?? "", c);
-      setState("loading");
-    } catch (err) {
-      setCaptchaError(CAPTCHA_MESSAGES[captchaFailureOf(err) ?? "server"][language]);
-      captchaRef.current?.refresh();
-    } finally {
-      setVerifying(false);
-    }
-  }
+  }, [awb]);
 
   async function downloadPdf(g: (typeof GROUPS)[number]) {
     if (!data || !docRef.current || busy) return;
@@ -153,36 +120,6 @@ function PublicPodView({ awb }: { awb: string }) {
       </button>
     </form>
   );
-
-  if (state === "captcha") {
-    return (
-      <PublicLayout>
-        <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-            <ShieldCheck size={15} /> Bukti Serah Terima (POD)
-          </p>
-          <h1 className="mt-1 font-mono text-xl font-bold text-slate-900">{awb}</h1>
-          <p className="mt-2 text-sm text-slate-600">Untuk melindungi data penerima, masukkan kode verifikasi dulu. Setelah itu Anda bisa membuka AWB lain selama 15 menit tanpa verifikasi ulang.</p>
-          <form
-            className="mt-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void verify();
-            }}
-          >
-            <Captcha ref={captchaRef} idPrefix="pod" value={code} onChange={(v) => { setCode(v); if (v) setCaptchaError(""); }} error={captchaError} />
-            <button
-              type="submit"
-              disabled={verifying}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-sky-300 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-60"
-            >
-              {verifying && <Loader2 size={16} className="animate-spin" />} Lihat POD
-            </button>
-          </form>
-        </div>
-      </PublicLayout>
-    );
-  }
 
   if (state === "loading") {
     return (

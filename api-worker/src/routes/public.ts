@@ -187,12 +187,10 @@ export function registerPublicRoutes(router: Router) {
   });
 
   // Link POD publik (gms-logistics.id/photo-sign/view/awb/{AWB}): POD Photo + Photo & Signature without login.
-  // The AWB is guessable (older ones are sequential), so - unlike the token resi link - every lookup needs a
-  // human pass (solved CAPTCHA, 15 min / 60 uses) plus a per-IP cap, ALWAYS, whatever TRACKING_CAPTCHA_ENABLED
-  // says. Only delivered shipments; anything else answers the same 404 so the page can't probe AWBs.
+  // No CAPTCHA (owner decision 2026-12-21): the per-IP cap is the only brake on someone stepping through AWBs.
+  // Only delivered shipments; anything else answers the same 404 so the page can't probe AWBs.
   router.get("/api/public/pod/:awb", async (ctx: Ctx, params) => {
-    await rateLimit(ctx.env, `pod:${clientIp(ctx)}`, 60, 10 * 60 * 1000);
-    await requirePass(ctx.env, ctx.request.headers.get("X-Human-Pass"));
+    await rateLimit(ctx.env, `pod:${clientIp(ctx)}`, 60, 10 * 60 * 1000, "Terlalu banyak permintaan POD. Coba lagi dalam beberapa menit.");
     const awb = String(params.awb ?? "").trim().toUpperCase().slice(0, 50);
     const row = await ctx.env.DB.prepare(`SELECT * FROM shipments WHERE awb = ? AND deleted_at IS NULL AND status = 'Selesai / Terkirim'`)
       .bind(awb)

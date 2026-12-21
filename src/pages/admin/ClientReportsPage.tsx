@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ClientMultiPicker } from "../../components/ClientMultiPicker";
 import { AdminLayout } from "../../components/layout/AdminLayout";
 import { ApiError, api } from "../../utils/apiClient";
 
@@ -9,6 +10,8 @@ interface ClientRow {
   nama: string;
   configured: boolean;
   aktif: boolean;
+  /** Other Client IDs included in this client's report. */
+  extraClientIds: string[];
   jumlahTo: number;
   jumlahCc: number;
   diubahOleh: string | null;
@@ -18,6 +21,7 @@ interface ClientRow {
 
 interface Settings {
   clientId: string;
+  extraClientIds: string[];
   aktif: boolean;
   subject: string;
   body: string;
@@ -65,6 +69,11 @@ function slotLabel(slot: string): string {
   return slot === "test" ? "Kirim Uji" : `Jadwal ${slot}:00`;
 }
 
+/** Active reports that already send this client's data: its own, and any other report that includes it. */
+function activeReportsWith(clients: ClientRow[], id: string): string[] {
+  return clients.filter((c) => c.aktif && (c.clientId === id || c.extraClientIds.includes(id))).map((c) => c.clientId);
+}
+
 function RunStatus({ status }: { status: string }) {
   const cls =
     status === "sent"
@@ -105,12 +114,12 @@ export default function ClientReportsPage() {
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Laporan Otomatis per Client</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Email laporan harian berisi pengiriman milik satu Client ID saja (dibuat hari ini sampai jam laporan), dengan lampiran CSV yang bisa dibuka di
-          Excel. Dikirim otomatis pukul 11:00 dan 17:00 WIB untuk client berstatus Aktif.
+          Email laporan harian berisi pengiriman yang dibuat hari ini sampai jam laporan, dengan lampiran CSV yang bisa dibuka di Excel. Satu laporan
+          bisa menyertakan beberapa Client ID. Dikirim otomatis pukul 11:00 dan 17:00 WIB untuk client berstatus Aktif.
         </p>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 p-3">
             <input
@@ -122,39 +131,44 @@ export default function ClientReportsPage() {
           </div>
           {listError && <p className="p-3 text-sm text-red-600">{listError}</p>}
           <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
-            {shown.map((c) => (
-              <li key={c.clientId}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(c.clientId)}
-                  className={`flex w-full items-start justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-slate-50 ${selected === c.clientId ? "bg-slate-100" : ""}`}
-                >
-                  <div className="min-w-0">
-                    <div className="font-mono font-semibold text-slate-900">{c.clientId}</div>
-                    <div className="truncate text-slate-600">{c.nama}</div>
-                    {c.lastRun && (
-                      <div className="mt-1 text-xs text-slate-500">
-                        Terakhir: {fmtTime(c.lastRun.at)} · {c.lastRun.status === "sent" ? "terkirim" : c.lastRun.status === "failed" ? "gagal" : c.lastRun.status}
-                      </div>
-                    )}
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
-                      c.aktif ? "bg-emerald-100 text-emerald-700" : c.configured ? "bg-slate-100 text-slate-600" : "bg-slate-50 text-slate-400"
-                    }`}
+            {shown.map((c) => {
+              const includedBy = activeReportsWith(clients, c.clientId).filter((id) => id !== c.clientId);
+              return (
+                <li key={c.clientId}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(c.clientId)}
+                    className={`flex w-full items-start justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-slate-50 ${selected === c.clientId ? "bg-slate-100" : ""}`}
                   >
-                    {c.aktif ? "Aktif" : c.configured ? "Non-aktif" : "Belum diatur"}
-                  </span>
-                </button>
-              </li>
-            ))}
+                    <div className="min-w-0">
+                      <div className="font-mono font-semibold text-slate-900">{c.clientId}</div>
+                      <div className="truncate text-slate-600">{c.nama}</div>
+                      {c.extraClientIds.length > 0 && <div className="mt-1 text-xs text-blue-800">Menyertakan {c.extraClientIds.join(", ")}</div>}
+                      {includedBy.length > 0 && <div className="mt-1 text-xs text-blue-800">Ikut laporan {includedBy.join(", ")}</div>}
+                      {c.lastRun && (
+                        <div className="mt-1 text-xs text-slate-500">
+                          Terakhir: {fmtTime(c.lastRun.at)} · {c.lastRun.status === "sent" ? "terkirim" : c.lastRun.status === "failed" ? "gagal" : c.lastRun.status}
+                        </div>
+                      )}
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
+                        c.aktif ? "bg-emerald-100 text-emerald-700" : c.configured ? "bg-slate-100 text-slate-600" : "bg-slate-50 text-slate-400"
+                      }`}
+                    >
+                      {c.aktif ? "Aktif" : c.configured ? "Non-aktif" : "Belum diatur"}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
             {shown.length === 0 && !listError && <li className="px-4 py-6 text-center text-sm text-slate-500">Tidak ada client.</li>}
           </ul>
         </section>
 
         <section>
           {selected ? (
-            <ClientReportEditor key={selected} clientId={selected} onSaved={loadList} />
+            <ClientReportEditor key={selected} clientId={selected} clients={clients} onSaved={loadList} />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
               Pilih client di sebelah kiri untuk mengatur laporannya.
@@ -166,13 +180,15 @@ export default function ClientReportsPage() {
   );
 }
 
-function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: () => void }) {
+function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; clients: ClientRow[]; onSaved: () => void }) {
   const [nama, setNama] = useState("");
   const [aktif, setAktif] = useState(false);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [toText, setToText] = useState("");
   const [ccText, setCcText] = useState("");
+  const [extraIds, setExtraIds] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState(false);
   const [meta, setMeta] = useState<{ diubahOleh: string | null; diubahPada: string | null; configured: boolean }>({
     diubahOleh: null,
     diubahPada: null,
@@ -185,8 +201,8 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const snapshot = (s: { aktif: boolean; subject: string; body: string; to: string; cc: string }) => JSON.stringify(s);
-  const current = snapshot({ aktif, subject, body, to: splitEmails(toText).join(","), cc: splitEmails(ccText).join(",") });
+  const snapshot = (s: { aktif: boolean; subject: string; body: string; to: string; cc: string; extra: string[] }) => JSON.stringify(s);
+  const current = snapshot({ aktif, subject, body, to: splitEmails(toText).join(","), cc: splitEmails(ccText).join(","), extra: extraIds });
   const dirty = busy !== "load" && current !== saved;
 
   const loadRuns = useCallback(async () => {
@@ -200,7 +216,8 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
     setBody(s.body);
     setToText(s.to.join("\n"));
     setCcText(s.cc.join("\n"));
-    setSaved(snapshot({ aktif: s.aktif, subject: s.subject, body: s.body, to: s.to.join(","), cc: s.cc.join(",") }));
+    setSaved(snapshot({ aktif: s.aktif, subject: s.subject, body: s.body, to: s.to.join(","), cc: s.cc.join(","), extra: s.extraClientIds }));
+    setExtraIds(s.extraClientIds);
   }, []);
 
   useEffect(() => {
@@ -230,12 +247,18 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
   if (!subject.trim()) clientErrors.push("Subject wajib diisi.");
   if (!body.trim()) clientErrors.push("Isi email wajib diisi.");
 
+  const namaOf = (id: string) => clients.find((c) => c.clientId === id)?.nama ?? id;
+  // Clients whose data would reach someone twice: another active report already sends it.
+  const duplicates = [clientId, ...extraIds]
+    .map((id) => ({ id, reports: activeReportsWith(clients, id).filter((r) => r !== clientId) }))
+    .filter((d) => d.reports.length > 0);
+
   async function doPreview() {
     setError(null);
     setNotice(null);
     setBusy("preview");
     try {
-      setPreview(await api.post<Preview>(`/api/admin/client-reports/${encodeURIComponent(clientId)}/preview`, { subject, body }));
+      setPreview(await api.post<Preview>(`/api/admin/client-reports/${encodeURIComponent(clientId)}/preview`, { subject, body, extraClientIds: extraIds }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Gagal membuat pratinjau.");
     } finally {
@@ -243,7 +266,14 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
     }
   }
 
+  // A combined report sends other clients' data to these recipients, so show exactly who gets what first.
+  function requestSave() {
+    if (extraIds.length > 0) setConfirming(true);
+    else void save();
+  }
+
   async function save() {
+    setConfirming(false);
     setError(null);
     setNotice(null);
     setBusy("save");
@@ -254,6 +284,7 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
         body,
         to: toList,
         cc: ccList,
+        extraClientIds: extraIds,
       });
       apply(res.settings);
       setMeta({ diubahOleh: res.settings.diubahOleh, diubahPada: res.settings.diubahPada, configured: true });
@@ -316,6 +347,27 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
         </div>
         {!aktif && <p className="mt-2 text-xs text-slate-500">Non-aktif: laporan terjadwal tidak dikirim. Pengaturan tetap tersimpan.</p>}
 
+        <div className="mt-4 text-sm">
+          <span className="block text-slate-600">Client ID lain yang disertakan (opsional)</span>
+          <p className="mb-1 text-xs text-slate-500">
+            Pengiriman {clientId} selalu masuk. Client ID yang dipilih di sini digabung ke email dan CSV yang sama, dengan kolom Client ID.
+          </p>
+          <ClientMultiPicker
+            options={clients.filter((c) => c.clientId !== clientId).map((c) => ({ customerId: c.clientId, nama: c.nama }))}
+            value={extraIds}
+            onChange={setExtraIds}
+          />
+          {aktif && duplicates.length > 0 && (
+            <ul className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              {duplicates.map((d) => (
+                <li key={d.id}>
+                  Data {d.id} juga dikirim lewat laporan aktif {d.reports.join(", ")}, jadi bisa terkirim dua kali.
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <label className="text-sm">
             <span className="block text-slate-600">Penerima (To)</span>
@@ -377,7 +429,7 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
           </button>
           <button
             type="button"
-            onClick={save}
+            onClick={requestSave}
             disabled={!!busy || clientErrors.length > 0 || !dirty}
             className="rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
           >
@@ -395,6 +447,39 @@ function ClientReportEditor({ clientId, onSaved }: { clientId: string; onSaved: 
         </div>
         {dirty && meta.configured && <p className="mt-2 text-xs text-amber-700">Ada perubahan yang belum disimpan. Kirim Uji memakai pengaturan tersimpan.</p>}
       </div>
+
+      {confirming && (
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-black/50 p-4" onClick={() => setConfirming(false)} role="presentation">
+          <div
+            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="gabung-title"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.key === "Escape" && setConfirming(false)}
+          >
+            <h2 id="gabung-title" className="text-lg font-semibold text-slate-900">Simpan laporan gabungan?</h2>
+            <p className="mt-3 text-sm text-slate-600">Data pengiriman client ini:</p>
+            <ul className="mt-1 space-y-1 text-sm text-slate-900">
+              {[clientId, ...extraIds].map((id) => (
+                <li key={id}>
+                  <span className="font-mono font-semibold">{id}</span> · {id === clientId ? nama : namaOf(id)}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-sm text-slate-600">akan dikirim ke:</p>
+            <p className="mt-1 break-words text-sm text-slate-900">{[...toList, ...ccList].join(", ") || "Belum ada penerima"}</p>
+            <div className="mt-6 grid grid-cols-2 gap-2.5">
+              <button type="button" autoFocus onClick={() => setConfirming(false)} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                Batal
+              </button>
+              <button type="button" onClick={save} className="rounded-lg border border-blue-300 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100">
+                Ya, simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {preview && (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -1,7 +1,7 @@
 // Laporan harian otomatis per Client ID - extends the admin daily report (dailyReport.ts) with one email per
 // client that has an ACTIVE row in client_report_settings. Same schedule (11:00 / 17:00 WIB cron) and the same
-// period rule (shipments created today 00:00 - slot time WIB), but each email only carries that client's own
-// shipments and only client-facing columns (never Keterangan Internal, truck / driver, or who created it).
+// period rule (shipments created today 00:00 - slot time WIB), but each email only carries the shipments of that
+// client, plus any extra Client IDs an admin added to the setting (client_ids_tambahan), and only client-facing columns (never Keterangan Internal, truck / driver, or who created it).
 //
 // Double sends are prevented by the unique (client_id, tanggal, slot) index on client_report_runs: the run row is
 // claimed with INSERT ... ON CONFLICT DO NOTHING before anything is sent. Every send and every settings change is
@@ -30,10 +30,14 @@ Terima kasih,
 GMS Logistics`;
 
 export const MAX_RECIPIENTS = 20;
+/** Extra Client IDs per report, besides the client that owns the setting. */
+export const MAX_EXTRA_CLIENTS = 20;
 const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 export interface ClientReportSettings {
   clientId: string;
+  /** Other Client IDs whose shipments are included in the same email (never contains clientId itself). */
+  extraClientIds: string[];
   aktif: boolean;
   subject: string;
   body: string;
@@ -50,11 +54,12 @@ interface SettingsRow {
   body: string;
   penerima_to: string;
   penerima_cc: string;
+  client_ids_tambahan: string;
   diubah_oleh: string | null;
   diubah_pada: string | null;
 }
 
-function parseList(json: string | null): string[] {
+export function parseList(json: string | null): string[] {
   try {
     const v = JSON.parse(json ?? "[]");
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
@@ -66,6 +71,7 @@ function parseList(json: string | null): string[] {
 export function rowToSettings(row: SettingsRow): ClientReportSettings {
   return {
     clientId: row.client_id,
+    extraClientIds: parseList(row.client_ids_tambahan),
     aktif: !!row.aktif,
     subject: row.subject,
     body: row.body,
@@ -111,6 +117,7 @@ function escapeHtml(s: string): string {
 }
 
 export interface ClientShipmentRow {
+  customer_id: string;
   awb: string;
   tanggal_dibuat: string;
   jam_dibuat: string;
@@ -147,11 +154,13 @@ const CSV_COLUMNS = [
   "Keterangan Tracking Terbaru",
 ];
 
-export function buildClientCsv(rows: ClientShipmentRow[]): string {
-  const lines = [CSV_COLUMNS.join(",")];
+/** `withClientId` adds a leading Client ID column, for reports that combine several Client IDs. */
+export function buildClientCsv(rows: ClientShipmentRow[], withClientId = false): string {
+  const lines = [(withClientId ? ["Client ID", ...CSV_COLUMNS] : CSV_COLUMNS).join(",")];
   for (const r of rows) {
     lines.push(
       [
+        ...(withClientId ? [r.customer_id] : []),
         r.awb,
         r.tanggal_dibuat,
         r.jam_dibuat,
@@ -175,25 +184,30 @@ export function buildClientCsv(rows: ClientShipmentRow[]): string {
   return "\uFEFF" + lines.join("\r\n");
 }
 
-export async function fetchClientShipments(db: D1Database, clientId: string, date: string, cutoff: string): Promise<ClientShipmentRow[]> {
+export async function fetchClientShipments(db: D1Database, clientIds: string[], date: string, cutoff: string): Promise<ClientShipmentRow[]> {
   const rows = await db
     .prepare(
-      `SELECT s.awb, s.tanggal_dibuat, s.jam_dibuat, s.reference, s.pengirim_nama, s.penerima_nama, s.kota_asal, s.kota_tujuan,
+      `SELECT s.customer_id, s.awb, s.tanggal_dibuat, s.jam_dibuat, s.reference, s.pengirim_nama, s.penerima_nama, s.kota_asal, s.kota_tujuan,
               s.layanan, s.berat_kg, s.jumlah_koli, s.asuransi, s.estimasi_tiba, s.status,
               (SELECT e.keterangan FROM shipment_timeline_events e WHERE e.awb = s.awb ORDER BY ${timelineOrderSql("DESC", "e")} LIMIT 1) AS last_keterangan
        FROM shipments s
-       WHERE s.customer_id = ? AND s.tanggal_dibuat = ? AND s.jam_dibuat <= ? AND s.deleted_at IS NULL
+       WHERE s.customer_id IN (${clientIds.map(() => "?").join(", ")}) AND s.tanggal_dibuat = ? AND s.jam_dibuat <= ? AND s.deleted_at IS NULL
        ORDER BY s.jam_dibuat ASC, s.awb ASC`,
     )
-    .bind(clientId, date, cutoff)
+    .bind(...clientIds, date, cutoff)
     .all<ClientShipmentRow>();
   return rows.results ?? [];
 }
 
 const GROUP_LABEL: Record<string, string> = { Terikirim: "Terkirim" };
 
-/** Email HTML: the admin's body text (escaped, line breaks kept) + a status summary. */
-export function buildClientHtml(bodyText: string, rows: ClientShipmentRow[], namaClient: string): string {
+function summaryRow(label: string, count: number): string {
+  return `<tr><td style="padding:6px 12px;border-bottom:1px solid #e2e8f0;">${escapeHtml(label)}</td><td style="padding:6px 12px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600;">${count}</td></tr>`;
+}
+
+/** Email HTML: the admin's body text (escaped, line breaks kept) + a status summary, and a count per
+ * Client ID (zero included) when the report combines several. */
+export function buildClientHtml(bodyText: string, rows: ClientShipmentRow[], namaClient: string, clientIds: string[] = []): string {
   const counts = new Map<string, number>();
   for (const r of rows) {
     const g = statusGroup(r.status);
@@ -202,11 +216,10 @@ export function buildClientHtml(bodyText: string, rows: ClientShipmentRow[], nam
   const order = ["Pending", "Dalam Perjalanan", "Terikirim", "Bermasalah", "Hold", "Dibatalkan", "Lainnya"];
   const summary = order
     .filter((g) => counts.has(g))
-    .map(
-      (g) =>
-        `<tr><td style="padding:6px 12px;border-bottom:1px solid #e2e8f0;">${GROUP_LABEL[g] ?? g}</td><td style="padding:6px 12px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600;">${counts.get(g)}</td></tr>`,
-    )
+    .map((g) => summaryRow(GROUP_LABEL[g] ?? g, counts.get(g) ?? 0))
     .join("");
+  const perClient =
+    clientIds.length > 1 ? clientIds.map((id) => summaryRow(id, rows.filter((r) => r.customer_id === id).length)).join("") : "";
   const body = escapeHtml(bodyText).replace(/\r?\n/g, "<br>");
   return `<!DOCTYPE html>
 <html lang="id">
@@ -219,6 +232,12 @@ export function buildClientHtml(bodyText: string, rows: ClientShipmentRow[], nam
     </td></tr>
     <tr><td style="padding:24px 28px;font-size:14px;line-height:1.6;color:#334155;">
       <div>${body}</div>
+      ${
+        perClient
+          ? `<h2 style="margin:24px 0 8px;font-size:14px;color:#071B41;">Jumlah per Client ID</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;color:#334155;"><tbody>${perClient}</tbody></table>`
+          : ""
+      }
       ${
         summary
           ? `<h2 style="margin:24px 0 8px;font-size:14px;color:#071B41;">Ringkasan Status (saat ini)</h2>
@@ -247,12 +266,24 @@ export async function clientName(db: D1Database, clientId: string): Promise<stri
   return row?.nama ?? clientId;
 }
 
+/** Client IDs a report covers: the owner first, then the extra ones that still exist in master clients. */
+export async function reportClientIds(db: D1Database, clientId: string, extraClientIds: string[]): Promise<string[]> {
+  if (!extraClientIds.length) return [clientId];
+  const rows = await db
+    .prepare(`SELECT customer_id FROM clients WHERE deleted_at IS NULL AND customer_id IN (${extraClientIds.map(() => "?").join(", ")})`)
+    .bind(...extraClientIds)
+    .all<{ customer_id: string }>();
+  const existing = new Set((rows.results ?? []).map((r) => r.customer_id));
+  return [clientId, ...extraClientIds.filter((id) => id !== clientId && existing.has(id))];
+}
+
 export interface RenderedReport {
   subject: string;
   html: string;
   bodyText: string;
   csv: string;
   csvFilename: string;
+  clientIds: string[];
   total: number;
   values: PlaceholderValues;
 }
@@ -260,14 +291,20 @@ export interface RenderedReport {
 export async function renderClientReport(
   db: D1Database,
   clientId: string,
-  tpl: { subject: string; body: string },
+  tpl: { subject: string; body: string; extraClientIds: string[] },
   date: string,
   slot: ReportSlot,
 ): Promise<RenderedReport> {
   const cutoff = slotLabel(slot);
-  const [rows, nama] = await Promise.all([fetchClientShipments(db, clientId, date, cutoff), clientName(db, clientId)]);
+  const clientIds = await reportClientIds(db, clientId, tpl.extraClientIds);
+  const combined = clientIds.length > 1;
+  const [rows, names] = await Promise.all([
+    fetchClientShipments(db, clientIds, date, cutoff),
+    Promise.all(clientIds.map((id) => clientName(db, id))),
+  ]);
+  const nama = [...new Set(names)].join(", ");
   const values: PlaceholderValues = {
-    client_id: clientId,
+    client_id: clientIds.join(", "),
     nama_client: nama,
     tanggal: tanggalPanjang(date),
     jam_laporan: `${cutoff} WIB`,
@@ -278,9 +315,10 @@ export async function renderClientReport(
   return {
     subject,
     bodyText,
-    html: buildClientHtml(bodyText, rows, nama),
-    csv: buildClientCsv(rows),
-    csvFilename: `laporan_${clientId}_${date}_${slot}00.csv`,
+    html: buildClientHtml(bodyText, rows, nama, clientIds),
+    csv: buildClientCsv(rows, combined),
+    csvFilename: `laporan_${clientIds.slice(0, 3).join("_")}${clientIds.length > 3 ? "_dll" : ""}_${date}_${slot}00.csv`,
+    clientIds,
     total: rows.length,
     values,
   };
@@ -348,7 +386,7 @@ export async function sendClientReport(
     action: result.ok ? "CLIENT_REPORT_SENT" : "CLIENT_REPORT_FAILED",
     actionLabel: result.ok ? "CLIENT REPORT SENT" : "CLIENT REPORT FAILED",
     module: "LaporanOtomatis",
-    description: `client=${clientId}|date=${opts.date}|slot=${slotKey}|count=${rendered?.total ?? "-"}|${recipientsText(settings.to, settings.cc)}${result.ok ? "" : `|error=${result.error ?? "unknown"}`}`,
+    description: `client=${rendered?.clientIds.join(",") ?? clientId}|date=${opts.date}|slot=${slotKey}|count=${rendered?.total ?? "-"}|${recipientsText(settings.to, settings.cc)}${result.ok ? "" : `|error=${result.error ?? "unknown"}`}`,
   });
   return { clientId, status: result.ok ? "sent" : "failed", total: rendered?.total, error: result.error };
 }

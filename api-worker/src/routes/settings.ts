@@ -101,7 +101,7 @@ async function upsert(ctx: Ctx, key: Key, value: string, now: string, userId: st
 
 export function registerSettingsRoutes(router: Router) {
   router.get("/api/settings", async (ctx: Ctx) => {
-    requirePermission(ctx, "settings.view");
+    const viewer = requirePermission(ctx, "settings.view");
     const rows = await ctx.env.DB.prepare(`SELECT key, value FROM settings`).all<{ key: string; value: string }>();
     const values: Record<string, string> = { ...DEFAULTS };
     for (const row of rows.results ?? []) values[row.key] = row.value;
@@ -115,7 +115,8 @@ export function registerSettingsRoutes(router: Router) {
       contactEmail: values.contact_email,
       contactHours: values.contact_hours,
       headOffice: values.office_head,
-      claimNotificationEmail: values.claim_notification_email,
+      // Internal GMS inbox: only shown to GMS staff, not to Client/Viewer accounts.
+      ...(viewer.role === "Superadmin" || viewer.role === "Admin" ? { claimNotificationEmail: values.claim_notification_email } : {}),
     });
   });
 

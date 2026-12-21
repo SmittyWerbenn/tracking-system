@@ -312,3 +312,10 @@ describe("Claim flow", () => {
     expect((await call("tok-admin", "PATCH", "/api/settings", { claimNotificationEmail: "x@gms.id" })).status).toBe(403);
   });
 });
+
+describe("claim email setting visibility", () => {
+  it("is hidden from client accounts", async () => {
+    expect((await call("tok-tata", "GET", "/api/settings")).data.claimNotificationEmail).toBeUndefined();
+    expect((await call("tok-admin", "GET", "/api/settings")).data.claimNotificationEmail).toBe("claim@gms.test");
+  });
+});

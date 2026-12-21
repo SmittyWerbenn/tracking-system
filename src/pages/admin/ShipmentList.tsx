@@ -22,6 +22,7 @@ import { SHIPMENT_STATUS_OPTIONS } from "../../utils/status";
 import { CancelOrderActions } from "../../components/CancelOrderActions";
 import { HoldOrderActions } from "../../components/HoldOrderActions";
 import { MultiSelectFilter } from "../../components/MultiSelectFilter";
+import { ExportResiPdfButton } from "../../components/resi/ExportResiPdfButton";
 
 const NO_CLIENT = "__none__";
 
@@ -479,6 +480,7 @@ export default function ShipmentList() {
         >
           {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Export CSV
         </button>
+        <ExportResiPdfButton total={listMeta.total} loadShipments={() => fetchAllShipments(filterParams)} fileTag={exportClientTag(clientFilter)} />
         <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
           <span className="hidden whitespace-nowrap text-xs text-slate-400 sm:inline">{listMeta.total.toLocaleString("id-ID")} pengiriman</span>
           <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">

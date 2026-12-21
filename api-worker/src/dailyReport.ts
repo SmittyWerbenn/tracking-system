@@ -14,6 +14,7 @@ import { timelineOrderSql } from "./status";
 import type { Env } from "./types";
 import { wibNow } from "./wib";
 import { writeAuditLog } from "./audit";
+import { postSendReport } from "./reportEmail";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 
@@ -304,29 +305,14 @@ async function sendReportEmail(
   csv: string,
   filename: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const endpoint = `${env.EMAIL_API_URL.replace(/\/+$/, "")}/send-report`;
-  try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        token: env.REPORT_API_TOKEN,
-        to: recipient.email,
-        toName: recipient.nama,
-        subject,
-        html,
-        csvContent: csv,
-        csvFilename: filename,
-      }),
-    });
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-    if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error ?? `HTTP ${res.status}` };
-    }
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Network error" };
-  }
+  return postSendReport(env, {
+    to: recipient.email,
+    toName: recipient.nama,
+    subject,
+    html,
+    csvContent: csv,
+    csvFilename: filename,
+  });
 }
 
 // ---------------------------------------------------------------------------

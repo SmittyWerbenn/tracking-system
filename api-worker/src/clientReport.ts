@@ -13,6 +13,7 @@ import { writeAuditLog } from "./audit";
 import { newId } from "./crypto";
 import { wibNow } from "./wib";
 import type { AuthedUser, Env } from "./types";
+import { postSendReport } from "./reportEmail";
 
 export const PLACEHOLDERS = ["client_id", "nama_client", "tanggal", "jam_laporan", "jumlah_pengiriman"] as const;
 export type PlaceholderValues = Record<(typeof PLACEHOLDERS)[number], string>;
@@ -286,28 +287,15 @@ export async function renderClientReport(
 }
 
 async function sendEmail(env: Env, to: string[], cc: string[], r: RenderedReport): Promise<{ ok: boolean; error?: string }> {
-  const endpoint = `${env.EMAIL_API_URL.replace(/\/+$/, "")}/send-report`;
-  try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        token: env.REPORT_API_TOKEN,
-        to: to[0],
-        toList: to,
-        cc,
-        subject: r.subject,
-        html: r.html,
-        csvContent: r.csv,
-        csvFilename: r.csvFilename,
-      }),
-    });
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-    if (!res.ok || !data.ok) return { ok: false, error: data.error ?? `HTTP ${res.status}` };
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Network error" };
-  }
+  return postSendReport(env, {
+    to: to[0],
+    toList: to,
+    cc,
+    subject: r.subject,
+    html: r.html,
+    csvContent: r.csv,
+    csvFilename: r.csvFilename,
+  });
 }
 
 function recipientsText(to: string[], cc: string[]): string {

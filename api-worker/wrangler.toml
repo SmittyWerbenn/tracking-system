@@ -35,6 +35,12 @@ CHAT_MONTHLY_BUDGET_USD = "3"
 binding = "AI"
 remote = true
 
+# Service binding to gms-email-api. Worker-to-worker fetch() via *.workers.dev in the same account returns 404,
+# so report emails (/send-report) must go through this binding.
+[[services]]
+binding = "EMAIL_API"
+service = "gms-email-api"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "gms-db"

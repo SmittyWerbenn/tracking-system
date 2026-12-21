@@ -16,7 +16,7 @@ import { usePageSize } from "../../utils/usePagedList";
 import { api } from "../../utils/apiClient";
 import type { Shipment, ShipmentStatus } from "../../types";
 import { exportShipmentsCsv } from "../../utils/exportCsv";
-import { formatTanggalJam, formatTanggalPendek, stripKeteranganMeta, todayISO, isoToWib } from "../../utils/format";
+import { exportFilePrefix, formatTanggalJam, formatTanggalPendek, stripKeteranganMeta, todayISO, isoToWib } from "../../utils/format";
 import { shipmentFleets } from "../../utils/fleets";
 import { SHIPMENT_STATUS_OPTIONS } from "../../utils/status";
 import { CancelOrderActions } from "../../components/CancelOrderActions";
@@ -36,13 +36,6 @@ function isShipmentStatus(value: string): value is ShipmentStatus {
 /** Fully server-side list: search (debounced), status, Client ID, date range
  * and "macet" are all sent to the API, which filters -> sorts -> LIMIT/OFFSETs
  * so only the visible page is ever loaded. */
-/** "TATA-TATALK_" for the export file name (Client IDs are [A-Z0-9._-], safe in file names); "" when not filtered. */
-function exportClientTag(ids: string[]): string {
-  if (!ids.length) return "";
-  const names = ids.map((v) => (v === NO_CLIENT ? "TanpaClientID" : v));
-  return `${names.length > 5 ? `${names.slice(0, 5).join("-")}-dll` : names.join("-")}_`;
-}
-
 function pickupOf(s: Shipment): string | undefined {
   return (s.timeline ?? []).find((e) => e.ltlStage === "PICKED_UP" || (e.type === "Di pickup" && !e.ltlStage))?.tanggal?.slice(0, 10) ?? s.pickupAt?.slice(0, 10);
 }
@@ -247,6 +240,22 @@ export default function ShipmentList() {
       .catch(() => {});
   }, [showClientPicker]);
 
+  // Client names (master data) for the export file names: "PT Tata Logistik_data-pengiriman-YYYY-MM-DD.csv".
+  const [clientNames, setClientNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    api
+      .get<{ items: string[]; clients?: { customerId: string; nama: string | null }[] }>("/api/customer-ids")
+      .then((res) => setClientNames(Object.fromEntries((res.clients ?? []).filter((c) => c.nama).map((c) => [c.customerId, c.nama as string]))))
+      .catch(() => {});
+  }, []);
+  // A Client account without the picker only ever sees its own Client ID, so its file carries its own name.
+  const exportClientIds = clientFilter.length
+    ? clientFilter
+    : profile?.role === "Client" && !showClientPicker
+      ? (profile.customerIds?.length ? profile.customerIds : profile.customerId ? [profile.customerId] : [])
+      : [];
+  const exportPrefix = exportFilePrefix(exportClientIds, (id) => (id === NO_CLIENT ? "Tanpa Client ID" : clientNames[id]));
+
   const filtered = shipments;
 
   // Exports every order matching the active filters (all pages), not just the
@@ -259,8 +268,8 @@ export default function ShipmentList() {
       // Ringkas = the file handed to clients: no Keterangan Internal. Detail = internal archive.
       const detail = viewMode === "detail";
       const all = await fetchAllShipments(filterParams);
-      // File name: "Gms Logistics_data-pengiriman-YYYY-MM-DD.csv", or "..._TATA-TATALK-YYYY-MM-DD.csv" when filtered by Client ID.
-      exportShipmentsCsv(all, `Gms Logistics_data-pengiriman-${exportClientTag(clientFilter)}${todayISO()}.csv`, { includeInternalNotes: detail });
+      // File name: "{Nama Client}_data-pengiriman-YYYY-MM-DD.csv"; "Gms Logistics_..." when not filtered by Client ID.
+      exportShipmentsCsv(all, `${exportPrefix}_data-pengiriman-${todayISO()}.csv`, { includeInternalNotes: detail });
     } finally {
       setExporting(false);
     }
@@ -480,7 +489,7 @@ export default function ShipmentList() {
         >
           {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Export CSV
         </button>
-        <ExportResiPdfButton total={listMeta.total} loadShipments={() => fetchAllShipments(filterParams)} fileTag={exportClientTag(clientFilter)} />
+        <ExportResiPdfButton total={listMeta.total} loadShipments={() => fetchAllShipments(filterParams)} filePrefix={exportPrefix} />
         <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
           <span className="hidden whitespace-nowrap text-xs text-slate-400 sm:inline">{listMeta.total.toLocaleString("id-ID")} pengiriman</span>
           <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">

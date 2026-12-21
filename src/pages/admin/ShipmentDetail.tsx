@@ -944,8 +944,8 @@ export default function ShipmentDetail() {
         </div>
       )}
       {manualLink && (
-        <div className="no-print fixed bottom-4 left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg" role="dialog" aria-label="Link resi">
-          <p className="mb-1.5 font-medium text-slate-700">Salin link resi ini:</p>
+        <div className="no-print fixed bottom-4 left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg" role="dialog" aria-label="Salin link">
+          <p className="mb-1.5 font-medium text-slate-700">Salin link ini:</p>
           <input readOnly value={manualLink} onFocus={(e) => e.currentTarget.select()} autoFocus className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono text-xs" />
           <button type="button" onClick={() => setManualLink(null)} className="mt-2 text-xs font-medium text-slate-500 underline">Tutup</button>
         </div>

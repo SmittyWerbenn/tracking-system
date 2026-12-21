@@ -422,8 +422,10 @@ export interface AppUser {
    * resolve to a viewable URL with `useFileUrl`, never a raw image itself. */
   foto?: string;
   /** Client ID - set only for role "Client", scopes that account
-   * to just its own customer's shipments. */
+   * to just its own customer's shipments. Primary (first) of customerIds. */
   customerId?: string | null;
+  /** Every Client ID the account holds (Client / Viewer can hold several). */
+  customerIds?: string[];
   /** Kode Mitra - set only for role "Mitra", scopes that account to just
    * the shipments forwarded/assigned to this Mitra. */
   mitraId?: string | null;

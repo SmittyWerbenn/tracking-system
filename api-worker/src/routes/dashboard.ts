@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { isCustomerScoped, customerScopeSql } from "../clientScope";
 import type { Ctx } from "../types";
 import { ok } from "../http";
 import { requirePermission } from "../authMiddleware";
@@ -15,11 +16,12 @@ export function registerDashboardRoutes(router: Router) {
     // customer-scoped data. Mitra is scoped the same way, by mitra_id.
     // Dashboard feedback stats (avgRating) must also respect scoping:
     // Client/Viewer with customerId only sees ratings for their own AWBs.
-    const custScope = actor.role === "Client" || (actor.role === "Viewer" && !!actor.customerId);
+    const custScope = isCustomerScoped(actor);
     const mitraScope = actor.role === "Mitra";
-    const custWhere = custScope ? `AND customer_id = ?` : mitraScope ? `AND mitra_id = ?` : "";
+    const custScopeSql = customerScopeSql(actor, "customer_id");
+    const custWhere = custScope ? `AND ${custScopeSql.sql}` : mitraScope ? `AND mitra_id = ?` : "";
     const custBind = (...extra: unknown[]) =>
-      custScope ? [...extra, actor.customerId] : mitraScope ? [...extra, actor.mitraId] : extra;
+      custScope ? [...extra, ...custScopeSql.params] : mitraScope ? [...extra, actor.mitraId] : extra;
     // Cancelled orders are internal-admin/owning-customer data only - never
     // counted or listed for Viewer/Driver/Mitra, even in aggregate stats.
     const hideCancelled = actor.role === "Viewer" || actor.role === "Driver" || actor.role === "Mitra";
@@ -29,11 +31,11 @@ export function registerDashboardRoutes(router: Router) {
 
     // Average rating: scoped for Client/Viewer/Mitra, global for others.
     const ratingWhere = custScope
-      ? "WHERE f.awb IN (SELECT awb FROM shipments WHERE customer_id = ?)"
+      ? `WHERE f.awb IN (SELECT awb FROM shipments WHERE ${custScopeSql.sql})`
       : mitraScope
         ? "WHERE f.awb IN (SELECT awb FROM shipments WHERE mitra_id = ?)"
         : "";
-    const ratingBind: unknown[] = custScope ? [actor.customerId] : mitraScope ? [actor.mitraId] : [];
+    const ratingBind: unknown[] = custScope ? custScopeSql.params : mitraScope ? [actor.mitraId] : [];
 
     const [byStatus, total, stagnant, trucks, avgRating, recent] = await Promise.all([
       ctx.env.DB.prepare(`SELECT status, COUNT(*) as c FROM shipments WHERE deleted_at IS NULL ${custWhere} ${cancelWhere} GROUP BY status`)
@@ -52,9 +54,12 @@ export function registerDashboardRoutes(router: Router) {
         ? Promise.resolve({ results: [] as { status: string; c: number }[] })
         : custScope
         ? ctx.env.DB.prepare(
-            `SELECT t.status, COUNT(*) as c FROM trucks t JOIN fleet_client_assignments a ON a.truck_id = t.id AND a.status = 'ACTIVE' AND a.customer_id = ?
-             WHERE t.deleted_at IS NULL GROUP BY t.status`,
-          ).bind(actor.customerId).all<{ status: string; c: number }>()
+            // A truck dedicated to several of the account's Client IDs is still counted once.
+            `SELECT t.status, COUNT(*) as c FROM trucks t
+             WHERE t.deleted_at IS NULL
+               AND EXISTS (SELECT 1 FROM fleet_client_assignments a WHERE a.truck_id = t.id AND a.status = 'ACTIVE' AND ${customerScopeSql(actor, "a.customer_id").sql})
+             GROUP BY t.status`,
+          ).bind(...customerScopeSql(actor, "a.customer_id").params).all<{ status: string; c: number }>()
         : ctx.env.DB.prepare(`SELECT status, COUNT(*) as c FROM trucks WHERE deleted_at IS NULL GROUP BY status`).all<{ status: string; c: number }>(),
       ctx.env.DB.prepare(
         `SELECT AVG(f.rating) as avg FROM feedback f ${ratingWhere}`,

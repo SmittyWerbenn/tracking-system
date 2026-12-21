@@ -228,7 +228,8 @@ export default function ShipmentList() {
 
   // Client ID options for the filter come from the API (distinct Client IDs the
   // user may see), not from whatever rows happen to be on screen.
-  const showClientPicker = profile?.role !== "Client";
+  // Client accounts only get the filter when they hold several Client IDs (options come from their own scope).
+  const showClientPicker = profile?.role !== "Client" || (profile?.customerIds?.length ?? 0) > 1;
   const [clientOptions, setClientOptions] = useState<{ value: string; count: number; label: string }[]>([]);
   useEffect(() => {
     if (!showClientPicker) return;

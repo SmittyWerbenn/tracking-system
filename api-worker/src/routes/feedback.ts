@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { isCustomerScoped, customerScopeSql } from "../clientScope";
 import type { Ctx } from "../types";
 import { ok } from "../http";
 import { requirePermission } from "../authMiddleware";
@@ -13,14 +14,14 @@ export function registerFeedbackRoutes(router: Router) {
     // Client accounts and Viewers with a linked customer_id only see feedback
     // for AWB/resi belonging to their own customer (shipments.customer_id).
     // Superadmin/Admin/Driver/Mitra see all feedback globally.
-    const custScope = actor.role === "Client" || (actor.role === "Viewer" && !!actor.customerId);
+    const custScope = isCustomerScoped(actor);
     const mitraScope = actor.role === "Mitra";
     const where = custScope
-      ? "WHERE f.awb IN (SELECT awb FROM shipments WHERE customer_id = ?)"
+      ? `WHERE f.awb IN (SELECT awb FROM shipments WHERE ${customerScopeSql(actor, "customer_id").sql})`
       : mitraScope
         ? "WHERE f.awb IN (SELECT awb FROM shipments WHERE mitra_id = ?)"
         : "";
-    const bind: unknown[] = custScope ? [actor.customerId] : mitraScope ? [actor.mitraId] : [];
+    const bind: unknown[] = custScope ? customerScopeSql(actor, "customer_id").params : mitraScope ? [actor.mitraId] : [];
 
     const total = await ctx.env.DB.prepare(
       `SELECT COUNT(*) as c FROM feedback f ${where}`,

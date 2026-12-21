@@ -1,4 +1,5 @@
 import type { Router } from "../router";
+import { ownsCustomer, customerScopeSql } from "../clientScope";
 import type { Ctx } from "../types";
 import { ok, Errors } from "../http";
 import { parseJsonBody } from "../validate";
@@ -54,7 +55,7 @@ export function registerCancellationRoutes(router: Router) {
     if (actor.role !== "Client" && actor.role !== "Superadmin" && actor.role !== "Admin") throw Errors.forbidden();
     const row = await loadPolicyRow(ctx.env, params.awb);
     if (!row) throw Errors.notFound("AWB tidak ditemukan.");
-    if (actor.role === "Client" && (!actor.customerId || row.customer_id !== actor.customerId)) {
+    if (actor.role === "Client" && !ownsCustomer(actor, row.customer_id)) {
       throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
     }
     const body = await parseJsonBody(ctx.request).catch(() => ({}) as Record<string, unknown>);
@@ -148,7 +149,7 @@ export function registerCancellationRoutes(router: Router) {
     const row = await loadPolicyRow(ctx.env, params.awb);
     // Ownership first, so another Client's order isn't confirmed to exist.
     if (!row) throw Errors.notFound("AWB tidak ditemukan.");
-    if (!actor.customerId || row.customer_id !== actor.customerId) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
+    if (!ownsCustomer(actor, row.customer_id)) throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
 
     const body = await parseJsonBody(ctx.request).catch(() => ({}) as Record<string, unknown>);
     const decision = body.decision;
@@ -262,9 +263,9 @@ export function registerCancellationRoutes(router: Router) {
     const where: string[] = ["s.deleted_at IS NULL"];
     const binds: unknown[] = [];
     if (actor.role === "Client") {
-      if (!actor.customerId) throw Errors.forbidden();
-      where.push("c.customer_id = ?");
-      binds.push(actor.customerId);
+      const scope = customerScopeSql(actor, "c.customer_id");
+      where.push(scope.sql);
+      binds.push(...scope.params);
     }
     const status = url.searchParams.get("status");
     if (status) {

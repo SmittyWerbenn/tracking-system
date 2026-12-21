@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { slaBreakdownText } from "../../utils/sla";
-import { ClientIdInput, ClientPreview, type ClientOption } from "../../components/ClientIdField";
+import { ClientIdInput, ClientPreview, OwnClientIdSelect, type ClientOption } from "../../components/ClientIdField";
 import { LtlHandlingFields } from "../../components/LtlHandlingFields";
 import { isLtlLayanan } from "../../utils/ltlPipeline";
 import { useEffect, useState, type FormEvent } from "react";
@@ -114,11 +114,13 @@ export default function CreateShipment() {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const isCustAdmin = profile?.role === "Client";
+  const ownClientIds = isCustAdmin ? profile?.customerIds ?? [] : [];
 
   const [mode, setMode] = useState<"single" | "bulk">("bulk");
   const [form, setForm] = useState<ShipmentFormData>(() => ({
     ...emptyForm,
-    customerId: isCustAdmin ? profile?.customerId ?? "" : "",
+    // Client with one Client ID: fixed. With several: must pick one per order (no default).
+    customerId: isCustAdmin && (profile?.customerIds?.length ?? 0) <= 1 ? profile?.customerId ?? "" : "",
   }));
   const [clients, setClients] = useState<ClientOption[]>([]);
 
@@ -459,17 +461,21 @@ export default function CreateShipment() {
             </select>
           </Field>
           <Field label="Client ID">
-            <ClientIdInput
-              id="customer-id-suggestions"
-              value={form.customerId ?? ""}
-              onChange={(v) => update("customerId", v)}
-              clients={clients}
-              disabled={isCustAdmin}
-            />
+            {ownClientIds.length > 1 ? (
+              <OwnClientIdSelect value={form.customerId ?? ""} onChange={(v) => update("customerId", v)} ids={ownClientIds} />
+            ) : (
+              <ClientIdInput
+                id="customer-id-suggestions"
+                value={form.customerId ?? ""}
+                onChange={(v) => update("customerId", v)}
+                clients={clients}
+                disabled={isCustAdmin}
+              />
+            )}
             {!isCustAdmin && <ClientPreview value={form.customerId ?? ""} clients={clients} className="mt-2" />}
             {isCustAdmin && (
               <p className="mt-1.5 text-xs text-slate-400">
-                Terkunci ke Client ID akun Anda.
+                {ownClientIds.length > 1 ? "Nomor AWB memakai awalan Client ID yang dipilih." : "Terkunci ke Client ID akun Anda."}
               </p>
             )}
           </Field>

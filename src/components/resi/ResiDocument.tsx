@@ -47,7 +47,7 @@ export type ResiShipment = Pick<
     >
   >;
 
-/** internal = lengkap; external = tanpa ETA / Estimasi Tiba / Nilai Asuransi dan tanpa telepon & alamat pengirim (email tidak pernah tampil di resi). */
+/** internal = lengkap; external = tanpa ETA / Estimasi Tiba dan tanpa telepon & alamat pengirim (email tidak pernah tampil di resi). */
 export type ResiVariant = "internal" | "external";
 
 /** A4 width in CSS px (210mm at 96dpi). The PDF page is exactly this wide; its height is the rendered height. */
@@ -158,7 +158,10 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
           {shipment.asuransi && (
             <>
               <Field label="Koli Diasuransi">{shipment.koliAsuransi ? commaSpace(String(shipment.koliAsuransi)) : "-"}</Field>
-              {!external && <Field label="Nilai Asuransi">Rp{shipment.nilaiAsuransi?.toLocaleString("id-ID") ?? "-"}</Field>}
+              {/* Internal & External sama-sama menampilkan Nilai Asuransi; link publik tidak menerima nilainya (null) jadi disembunyikan di sana. */}
+              {(!external || shipment.nilaiAsuransi != null) && (
+                <Field label="Nilai Asuransi">Rp{shipment.nilaiAsuransi?.toLocaleString("id-ID") ?? "-"}</Field>
+              )}
             </>
           )}
         </div>

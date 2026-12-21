@@ -119,7 +119,8 @@ export default function ShipmentDetail() {
   // foto barang serah terima, "Photo & Signature" = Resi External + foto surat
   // jalan (bertanda tangan); the photos print on their own page after the resi.
   const [resiType, setResiType] = useState<PrintMode>("internal");
-  const [resiVariant, setResiVariant] = useState<ResiVariant>("internal");
+  // Default External: versi yang dikirim ke customer.
+  const [resiVariant, setResiVariant] = useState<ResiVariant>("external");
   const [pdfBusy, setPdfBusy] = useState<string | null>(null);
   const [linkState, setLinkState] = useState<"idle" | "busy" | "copied">("idle");
   const [manualLink, setManualLink] = useState<string | null>(null);

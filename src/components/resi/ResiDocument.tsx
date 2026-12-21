@@ -47,7 +47,7 @@ export type ResiShipment = Pick<
     >
   >;
 
-/** internal = lengkap; external = tanpa ETA / Estimasi Tiba / Nilai Asuransi dan tanpa telepon, email & alamat pengirim. */
+/** internal = lengkap; external = tanpa ETA / Estimasi Tiba dan tanpa telepon & alamat pengirim (email tidak pernah tampil di resi). */
 export type ResiVariant = "internal" | "external";
 
 /** A4 width in CSS px (210mm at 96dpi). The PDF page is exactly this wide; its height is the rendered height. */
@@ -72,7 +72,7 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
 }
 
 /**
- * The compact printed resi (eAWB): kop top-left, AWB + QR AWB top-right, 6-column details. No tracking QR, no penerima email.
+ * The compact printed resi (eAWB): kop top-left, AWB + QR AWB top-right, 6-column details. No tracking QR, no email (pengirim & penerima).
  * Fixed at A4 width with plain screen styles (no `print:` variants), so what is measured on screen is exactly
  * what lands in the PDF: no zoom / shrink-to-fit, long text just makes the page taller.
  */
@@ -120,7 +120,6 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
             {!external && (
               <>
                 <p className="text-[10.5px] leading-[1.35] text-slate-500">{shipment.pengirim.telepon}</p>
-                <p className="text-[10.5px] leading-[1.35] text-slate-500">{shipment.pengirim.email}</p>
                 <p className="mt-0.5 whitespace-pre-line text-[10.5px] leading-[1.35] text-slate-600">{shipment.alamatAsal}</p>
               </>
             )}
@@ -159,7 +158,10 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
           {shipment.asuransi && (
             <>
               <Field label="Koli Diasuransi">{shipment.koliAsuransi ? commaSpace(String(shipment.koliAsuransi)) : "-"}</Field>
-              {!external && <Field label="Nilai Asuransi">Rp{shipment.nilaiAsuransi?.toLocaleString("id-ID") ?? "-"}</Field>}
+              {/* Internal & External sama-sama menampilkan Nilai Asuransi; link publik tidak menerima nilainya (null) jadi disembunyikan di sana. */}
+              {(!external || shipment.nilaiAsuransi != null) && (
+                <Field label="Nilai Asuransi">Rp{shipment.nilaiAsuransi?.toLocaleString("id-ID") ?? "-"}</Field>
+              )}
             </>
           )}
         </div>

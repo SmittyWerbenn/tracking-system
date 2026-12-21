@@ -119,7 +119,8 @@ export default function ShipmentDetail() {
   // foto barang serah terima, "Photo & Signature" = Resi External + foto surat
   // jalan (bertanda tangan); the photos print on their own page after the resi.
   const [resiType, setResiType] = useState<PrintMode>("internal");
-  const [resiVariant, setResiVariant] = useState<ResiVariant>("internal");
+  // Default External: versi yang dikirim ke customer.
+  const [resiVariant, setResiVariant] = useState<ResiVariant>("external");
   const [pdfBusy, setPdfBusy] = useState<string | null>(null);
   const [linkState, setLinkState] = useState<"idle" | "busy" | "copied">("idle");
   const [manualLink, setManualLink] = useState<string | null>(null);
@@ -473,7 +474,7 @@ export default function ShipmentDetail() {
                 <p className="text-sm font-medium text-slate-900 break-words">{shipment.pengirim.nama}</p>
                 <div className={isExternal ? "print:hidden" : undefined}>
                   <p className="text-sm text-slate-500 break-words">{shipment.pengirim.telepon}</p>
-                  <p className="text-sm text-slate-500 break-words">{shipment.pengirim.email}</p>
+                  <p className="text-sm text-slate-500 break-words print:hidden">{shipment.pengirim.email}</p>
                   <p className="mt-2 text-sm text-slate-600 break-words whitespace-pre-line">{shipment.alamatAsal}</p>
                 </div>
                 <p className="text-sm font-medium text-slate-700 break-words whitespace-pre-line">{shipment.kotaAsal}</p>

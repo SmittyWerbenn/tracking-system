@@ -58,3 +58,9 @@ export function driverPath(path: string): string {
 export function publicResiUrl(resiToken: string): string {
   return `${PUBLIC_BASE_URL}/resi/${resiToken}`;
 }
+
+/** Public POD link for one AWB (POD Photo + Photo & Signature, no login; the page asks for a CAPTCHA).
+ * Swap the AWB at the end to open another shipment. */
+export function publicPodUrl(awb: string): string {
+  return `${PUBLIC_BASE_URL}/photo-sign/view/awb/${encodeURIComponent(awb)}`;
+}

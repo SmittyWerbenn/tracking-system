@@ -15,6 +15,7 @@ import {
   XCircle,
   Link2,
   Check,
+  Eye,
 } from "lucide-react";
 import { effectiveSlaDays } from "../../utils/sla";
 import { DoBalikBadge } from "../../components/DoBalikBadge";
@@ -35,7 +36,9 @@ import type { Shipment } from "../../types";
 import { api } from "../../utils/apiClient";
 import { formatJam, formatTanggalJam, formatTanggalPanjang, isoToWib, formatTimestampWib, resiFilename } from "../../utils/format";
 import { shipmentFleets } from "../../utils/fleets";
-import { adminPath, publicResiUrl, trackingUrl as publicTrackingUrl } from "../../utils/urls";
+import { adminPath, publicPodUrl, publicResiUrl } from "../../utils/urls";
+import { PodViewerModal } from "../../components/resi/PodPhotoPanel";
+import { downloadPhotosAsJpg } from "../../utils/podDownload";
 import { fetchResiLink } from "../../utils/resiLink";
 import { CancelOrderActions, CancellationInfo } from "../../components/CancelOrderActions";
 import { HoldInfo, HoldOrderActions } from "../../components/HoldOrderActions";
@@ -124,6 +127,15 @@ export default function ShipmentDetail() {
   const [pdfBusy, setPdfBusy] = useState<string | null>(null);
   const [linkState, setLinkState] = useState<"idle" | "busy" | "copied">("idle");
   const [manualLink, setManualLink] = useState<string | null>(null);
+  // POD Photo / Photo & Signature: preview first, then Unduh PDF / Unduh JPG from the dialog.
+  const [podView, setPodView] = useState<"pod-barang" | "pod-surat-jalan" | null>(null);
+  const [jpgBusy, setJpgBusy] = useState(false);
+  const [podLinkCopied, setPodLinkCopied] = useState(false);
+  useEffect(() => {
+    if (!podLinkCopied) return;
+    const t = setTimeout(() => setPodLinkCopied(false), 2500);
+    return () => clearTimeout(t);
+  }, [podLinkCopied]);
   useEffect(() => {
     if (linkState !== "copied") return;
     const t = setTimeout(() => setLinkState("idle"), 2500);
@@ -254,7 +266,6 @@ export default function ShipmentDetail() {
     );
   }
 
-  const trackingUrl = publicTrackingUrl(shipment.awb);
   // Mirrors PATCH /api/shipments/:awb: Admin/Superadmin may correct the data until the
   // shipment is closed (Selesai / Terkirim, Dibatalkan); a Client only while still preparing.
   const isAdminRole = profile?.role === "Superadmin" || profile?.role === "Admin";
@@ -326,6 +337,30 @@ export default function ShipmentDetail() {
   const isTerkirim = shipment.status === "Selesai / Terkirim";
   const podBarangUrls = isTerkirim ? podSlotUrls(shipment.pod?.fotoBarangSlots, shipment.pod?.fotoBarang) : [];
   const podSuratJalanUrls = isTerkirim ? podSlotUrls(shipment.pod?.fotoSuratJalanSlots, shipment.pod?.fotoSuratJalan) : [];
+  const hasPod = podBarangUrls.length > 0 || podSuratJalanUrls.length > 0;
+  const podViewUrls = podView === "pod-barang" ? podBarangUrls : podView === "pod-surat-jalan" ? podSuratJalanUrls : [];
+  async function copyPodLink() {
+    if (!shipment) return;
+    const url = publicPodUrl(shipment.awb);
+    try {
+      await navigator.clipboard.writeText(url);
+      setPodLinkCopied(true);
+      setManualLink(null);
+    } catch {
+      setManualLink(url);
+    }
+  }
+  async function downloadPodJpg() {
+    if (!shipment || !podView || jpgBusy) return;
+    setJpgBusy(true);
+    setPdfError(null);
+    try {
+      const saved = await downloadPhotosAsJpg(podViewUrls, `${shipment.awb} - ${PRINT_MODE_LABEL[podView]}`);
+      if (saved < podViewUrls.length) setPdfError("Sebagian foto gagal diunduh. Coba lagi.");
+    } finally {
+      setJpgBusy(false);
+    }
+  }
 
   return (
     <AdminLayout>
@@ -392,22 +427,20 @@ export default function ShipmentDetail() {
           </div>
           {podBarangUrls.length > 0 && (
             <button
-              onClick={() => makeResiPdf("download", "pod-barang")}
-              disabled={!!pdfBusy}
-              title="PDF: Resi External + foto barang saat diterima"
+              onClick={() => setPodView("pod-barang")}
+              title="Lihat foto barang saat diterima, lalu unduh PDF / JPG"
               className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300 bg-cyan-50 px-3.5 py-2 text-sm font-medium text-cyan-800 hover:bg-cyan-100 disabled:opacity-60"
             >
-              {busyIcon("download-pod-barang")} POD Photo
+              <Eye size={15} /> POD Photo
             </button>
           )}
           {podSuratJalanUrls.length > 0 && (
             <button
-              onClick={() => makeResiPdf("download", "pod-surat-jalan")}
-              disabled={!!pdfBusy}
-              title="PDF: Resi External + foto surat jalan bertanda tangan"
+              onClick={() => setPodView("pod-surat-jalan")}
+              title="Lihat foto surat jalan bertanda tangan, lalu unduh PDF / JPG"
               className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3.5 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100 disabled:opacity-60"
             >
-              {busyIcon("download-pod-surat-jalan")} Photo &amp; Signature
+              <Eye size={15} /> Photo &amp; Signature
             </button>
           )}
         </div>
@@ -422,6 +455,17 @@ export default function ShipmentDetail() {
             >
               {linkState === "busy" ? <Loader2 size={15} className="animate-spin" /> : linkState === "copied" ? <Check size={15} className="text-emerald-600" /> : <Link2 size={15} />}
               {linkState === "copied" ? "Link Disalin" : "Salin Link Resi"}
+            </button>
+          )}
+          {canCopyResiLink && hasPod && (
+            <button
+              type="button"
+              onClick={copyPodLink}
+              title="Salin link POD Photo & Photo & Signature (bisa dibuka tanpa login, dengan CAPTCHA)"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300 bg-cyan-50 px-3.5 py-2 text-sm font-medium text-cyan-800 hover:bg-cyan-100"
+            >
+              {podLinkCopied ? <Check size={15} className="text-emerald-600" /> : <Link2 size={15} />}
+              {podLinkCopied ? "Link Disalin" : "Salin Link POD"}
             </button>
           )}
           <Link
@@ -882,16 +926,6 @@ export default function ShipmentDetail() {
               </a>
             </div>
           )}
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center shadow-sm print:hidden">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              QR Tracking
-            </p>
-            <QRCode data={trackingUrl} size={160} />
-            <p className="break-all text-[11px] text-slate-400">{trackingUrl}</p>
-            <p className="text-xs text-slate-500">
-              Scan QR untuk membuka halaman tracking publik AWB ini.
-            </p>
-          </div>
           {profile?.role !== "Viewer" && profile?.role !== "Client" && (
             <Link
               to={adminPath(`/update-tracking/${shipment.awb}`)}
@@ -910,8 +944,8 @@ export default function ShipmentDetail() {
         </div>
       )}
       {manualLink && (
-        <div className="no-print fixed bottom-4 left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg" role="dialog" aria-label="Link resi">
-          <p className="mb-1.5 font-medium text-slate-700">Salin link resi ini:</p>
+        <div className="no-print fixed bottom-4 left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg" role="dialog" aria-label="Salin link">
+          <p className="mb-1.5 font-medium text-slate-700">Salin link ini:</p>
           <input readOnly value={manualLink} onFocus={(e) => e.currentTarget.select()} autoFocus className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono text-xs" />
           <button type="button" onClick={() => setManualLink(null)} className="mt-2 text-xs font-medium text-slate-500 underline">Tutup</button>
         </div>
@@ -937,6 +971,18 @@ export default function ShipmentDetail() {
       )}
       {orderDateOpen && <OrderDateModal awb={shipment.awb} tanggal={shipment.tanggalDibuat} jam={shipment.jamDibuat} onClose={() => setOrderDateOpen(false)} onSaved={() => reload()} />}
       {editOpen && <EditShipmentModal shipment={shipment} onClose={() => setEditOpen(false)} onSaved={() => reload()} />}
+      <PodViewerModal
+        open={!!podView}
+        onClose={() => setPodView(null)}
+        title={podView ? PRINT_MODE_LABEL[podView] : ""}
+        subtitle={podView === "pod-barang" ? "Foto barang saat diterima" : "Foto surat jalan bertanda tangan"}
+        awb={shipment.awb}
+        urls={podViewUrls}
+        onDownloadPdf={() => podView && makeResiPdf("download", podView)}
+        pdfBusy={!!podView && pdfBusy === `download-${podView}`}
+        onDownloadJpg={downloadPodJpg}
+        jpgBusy={jpgBusy}
+      />
     </AdminLayout>
   );
 }

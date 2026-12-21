@@ -7,6 +7,7 @@ import { newId, RESI_TOKEN_RE } from "../crypto";
 import { presignGet } from "../storage";
 import { likeTerm } from "../pagination";
 import { maskSenderName } from "../mask";
+import { podPhotoKeys } from "../podPhotos";
 import { timelineOrderSql } from "../status";
 import { TRACKING_CAPTCHA_ENABLED, clientIp, rateLimit, requirePass } from "../captcha";
 
@@ -47,6 +48,74 @@ function shipmentSummary(row: Record<string, unknown>) {
     asuransi: !!row.asuransi,
     hasTransit: !!row.has_transit,
   };
+}
+
+type ResiExtras = {
+  pickup: { tanggal: string; jam: string } | null;
+  pod: { tanggal: string; jam: string; nama_penerima: string } | null;
+  fotoBarang: string | null;
+  fotoSuratJalan: string | null;
+};
+
+/** Exactly what the "External" printed resi shows: no sender phone/email/address, no ETA / Nilai Asuransi,
+ * no truck / driver / mitra / claim data. Shared by the token resi link and the public POD page. */
+function externalResiShipment(row: Record<string, unknown>, { pickup, pod, fotoBarang, fotoSuratJalan }: ResiExtras) {
+  const awb = row.awb as string;
+  return {
+    awb,
+    status: row.status,
+    reference: row.reference ?? null,
+    customerId: row.customer_id ?? null,
+    pengirim: { nama: row.pengirim_nama, telepon: "", email: "" },
+    penerima: { nama: row.penerima_nama, telepon: row.penerima_telepon, email: row.penerima_email },
+    alamatAsal: "",
+    kotaAsal: row.kota_asal,
+    alamatTujuan: row.alamat_tujuan,
+    kotaTujuan: row.kota_tujuan,
+    deskripsiBarang: row.deskripsi_barang,
+    layanan: row.layanan,
+    beratKg: row.berat_kg,
+    jumlahKoli: row.jumlah_koli,
+    estimasiTiba: null,
+    slaValue: row.sla_value ?? null,
+    asuransi: !!row.asuransi,
+    koliAsuransi: row.koli_asuransi ?? null,
+    nilaiAsuransi: null,
+    requiresDoBalik: !!row.requires_do_balik,
+    doBalikStatus: row.requires_do_balik ? (row.do_balik_status === "returned" ? "returned" : "pending") : null,
+    packingKayu: !!row.packing_kayu,
+    woodenPackingColli: row.wooden_packing_colli ?? null,
+    hasTransit: !!row.has_transit,
+    fotoBarang,
+    fotoSuratJalan,
+    pickup: pickup ? { tanggal: pickup.tanggal, jam: pickup.jam } : null,
+    pod: pod ? { namaPenerima: pod.nama_penerima, tanggal: pod.tanggal, jam: pod.jam } : null,
+  };
+}
+
+/** The External resi of one shipment row (with its pickup time, POD receiver and pickup photos). */
+async function loadExternalResi(ctx: Ctx, row: Record<string, unknown>) {
+  const awb = row.awb as string;
+
+  const [pickup, pod, files] = await Promise.all([
+    ctx.env.DB.prepare(
+      `SELECT e.tanggal, e.jam FROM shipment_timeline_events e
+       WHERE e.awb = ? AND (e.ltl_stage = 'PICKED_UP' OR (e.type = 'Di pickup' AND e.ltl_stage IS NULL))
+       ORDER BY ${timelineOrderSql("ASC", "e")} LIMIT 1`,
+    ).bind(awb).first<{ tanggal: string; jam: string }>(),
+    ctx.env.DB.prepare(`SELECT tanggal, jam, nama_penerima FROM shipment_pod WHERE awb = ?`).bind(awb).first<{ tanggal: string; jam: string; nama_penerima: string }>(),
+    ctx.env.DB.prepare(
+      `SELECT entity_type, object_key FROM files WHERE entity_type IN ('shipment_photo','shipment_surat_jalan') AND entity_id = ? ORDER BY created_at DESC`,
+    ).bind(awb).all<{ entity_type: string; object_key: string }>(),
+  ]);
+  const latest = (type: string) => (files.results ?? []).find((f) => f.entity_type === type)?.object_key;
+  const photo = async (type: string) => {
+    const key = latest(type);
+    return key ? await presignGet(ctx.env, key).catch(() => null) : null;
+  };
+  const [fotoBarang, fotoSuratJalan] = await Promise.all([photo("shipment_photo"), photo("shipment_surat_jalan")]);
+
+  return externalResiShipment(row, { pickup, pod, fotoBarang, fotoSuratJalan });
 }
 
 export function registerPublicRoutes(router: Router) {
@@ -114,59 +183,34 @@ export function registerPublicRoutes(router: Router) {
       .bind(token)
       .first<Record<string, unknown>>();
     if (!row) throw notFound();
-    const awb = row.awb as string;
+    return ok({ shipment: await loadExternalResi(ctx, row) }, { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+  });
 
-    const [pickup, pod, files] = await Promise.all([
-      ctx.env.DB.prepare(
-        `SELECT e.tanggal, e.jam FROM shipment_timeline_events e
-         WHERE e.awb = ? AND (e.ltl_stage = 'PICKED_UP' OR (e.type = 'Di pickup' AND e.ltl_stage IS NULL))
-         ORDER BY ${timelineOrderSql("ASC", "e")} LIMIT 1`,
-      ).bind(awb).first<{ tanggal: string; jam: string }>(),
-      ctx.env.DB.prepare(`SELECT tanggal, jam, nama_penerima FROM shipment_pod WHERE awb = ?`).bind(awb).first<{ tanggal: string; jam: string; nama_penerima: string }>(),
-      ctx.env.DB.prepare(
-        `SELECT entity_type, object_key FROM files WHERE entity_type IN ('shipment_photo','shipment_surat_jalan') AND entity_id = ? ORDER BY created_at DESC`,
-      ).bind(awb).all<{ entity_type: string; object_key: string }>(),
-    ]);
-    const latest = (type: string) => (files.results ?? []).find((f) => f.entity_type === type)?.object_key;
-    const photo = async (type: string) => {
-      const key = latest(type);
-      return key ? await presignGet(ctx.env, key).catch(() => null) : null;
+  // Link POD publik (gms-logistics.id/photo-sign/view/awb/{AWB}): POD Photo + Photo & Signature without login.
+  // The AWB is guessable (older ones are sequential), so - unlike the token resi link - every lookup needs a
+  // human pass (solved CAPTCHA, 15 min / 60 uses) plus a per-IP cap, ALWAYS, whatever TRACKING_CAPTCHA_ENABLED
+  // says. Only delivered shipments; anything else answers the same 404 so the page can't probe AWBs.
+  router.get("/api/public/pod/:awb", async (ctx: Ctx, params) => {
+    await rateLimit(ctx.env, `pod:${clientIp(ctx)}`, 60, 10 * 60 * 1000);
+    await requirePass(ctx.env, ctx.request.headers.get("X-Human-Pass"));
+    const awb = String(params.awb ?? "").trim().toUpperCase().slice(0, 50);
+    const row = await ctx.env.DB.prepare(`SELECT * FROM shipments WHERE awb = ? AND deleted_at IS NULL AND status = 'Selesai / Terkirim'`)
+      .bind(awb)
+      .first<Record<string, unknown>>();
+    if (!row) throw Errors.notFound("POD untuk AWB ini tidak ditemukan atau pengiriman belum selesai.");
+    const files = await ctx.env.DB.prepare(
+      `SELECT entity_type, object_key, slot FROM files WHERE entity_type IN ('pod_barang','pod_surat_jalan') AND entity_id = ? ORDER BY created_at DESC`,
+    )
+      .bind(row.awb)
+      .all<{ entity_type: string; object_key: string; slot: number | null }>();
+    const urls = async (type: string) => {
+      const keys = podPhotoKeys((files.results ?? []).filter((f) => f.entity_type === type));
+      const signed = await Promise.all(keys.map((k) => presignGet(ctx.env, k).catch(() => null)));
+      return signed.filter((u): u is string => !!u);
     };
-    const [fotoBarang, fotoSuratJalan] = await Promise.all([photo("shipment_photo"), photo("shipment_surat_jalan")]);
-
+    const [barang, suratJalan] = await Promise.all([urls("pod_barang"), urls("pod_surat_jalan")]);
     return ok(
-      {
-        shipment: {
-          awb,
-          status: row.status,
-          reference: row.reference ?? null,
-          customerId: row.customer_id ?? null,
-          pengirim: { nama: row.pengirim_nama, telepon: "", email: "" },
-          penerima: { nama: row.penerima_nama, telepon: row.penerima_telepon, email: row.penerima_email },
-          alamatAsal: "",
-          kotaAsal: row.kota_asal,
-          alamatTujuan: row.alamat_tujuan,
-          kotaTujuan: row.kota_tujuan,
-          deskripsiBarang: row.deskripsi_barang,
-          layanan: row.layanan,
-          beratKg: row.berat_kg,
-          jumlahKoli: row.jumlah_koli,
-          estimasiTiba: null,
-          slaValue: row.sla_value ?? null,
-          asuransi: !!row.asuransi,
-          koliAsuransi: row.koli_asuransi ?? null,
-          nilaiAsuransi: null,
-          requiresDoBalik: !!row.requires_do_balik,
-          doBalikStatus: row.requires_do_balik ? (row.do_balik_status === "returned" ? "returned" : "pending") : null,
-          packingKayu: !!row.packing_kayu,
-          woodenPackingColli: row.wooden_packing_colli ?? null,
-          hasTransit: !!row.has_transit,
-          fotoBarang,
-          fotoSuratJalan,
-          pickup: pickup ? { tanggal: pickup.tanggal, jam: pickup.jam } : null,
-          pod: pod ? { namaPenerima: pod.nama_penerima, tanggal: pod.tanggal, jam: pod.jam } : null,
-        },
-      },
+      { shipment: await loadExternalResi(ctx, row), podPhotos: { barang, suratJalan } },
       { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
     );
   });

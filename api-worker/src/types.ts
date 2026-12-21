@@ -10,6 +10,8 @@ export interface Env {
   EMAIL_API_URL: string;
   /** Shared secret matching gms-email-api's REPORT_API_TOKEN; authenticates /send-report calls. */
   REPORT_API_TOKEN: string;
+  /** Service binding to gms-email-api (worker-to-worker fetch via workers.dev in the same account returns 404). */
+  EMAIL_API?: Fetcher;
   /** "false" disables the daily report scheduler (manual trigger still works). */
   DAILY_REPORT_ENABLED: string;
   /** Claude API key for the chatbot (Worker secret; never sent to the browser). */

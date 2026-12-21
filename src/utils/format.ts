@@ -129,3 +129,14 @@ export function resiFilename(awb: string, namaPenerima: string): string {
   const penerima = sanitizeFilename(namaPenerima);
   return `${sanitizeFilename(awb)}${penerima ? ` - ${penerima}` : ""} _ Gms Logistics`;
 }
+
+/** Front part of a Data Pengiriman export file name (CSV / ZIP eAWB): the
+ * client name(s) of the selected Client IDs, e.g. "PT Tata Logistik" or
+ * "PT A-PT B". A Client ID without a name in master data falls back to the
+ * id itself; more than 3 clients = the first 3 + "-dll". No Client ID
+ * selected (all clients) = "Gms Logistics". */
+export function exportFilePrefix(clientIds: string[], nameOf: (id: string) => string | null | undefined): string {
+  const names = [...new Set(clientIds.map((id) => sanitizeFilename(nameOf(id)?.trim() || id)).filter(Boolean))];
+  if (!names.length) return "Gms Logistics";
+  return names.length > 3 ? `${names.slice(0, 3).join("-")}-dll` : names.join("-");
+}

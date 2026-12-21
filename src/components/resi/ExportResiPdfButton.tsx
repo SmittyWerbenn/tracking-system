@@ -23,8 +23,8 @@ interface Props {
   total: number;
   /** Loads every shipment matching the active filters (all pages). */
   loadShipments: () => Promise<Shipment[]>;
-  /** Prefix for the ZIP name, e.g. "TATA-TATALK_" when filtered by Client ID, or "". */
-  fileTag: string;
+  /** Front of the ZIP name: client name(s) of the Client ID filter, or "Gms Logistics". */
+  filePrefix: string;
 }
 
 /**
@@ -32,7 +32,7 @@ interface Props {
  * then builds one eAWB PDF per shipment with the exact same <ResiDocument> + buildResiPdf as Download Resi.
  * One result = that PDF; several = a ZIP with "{AWB}.pdf" per shipment.
  */
-export function ExportResiPdfButton({ total, loadShipments, fileTag }: Props) {
+export function ExportResiPdfButton({ total, loadShipments, filePrefix }: Props) {
   const { getByAwb } = useShipments();
   const [open, setOpen] = useState(false);
   const [variant, setVariant] = useState<ResiVariant>("internal");
@@ -104,7 +104,7 @@ export function ExportResiPdfButton({ total, loadShipments, fileTag }: Props) {
       }
 
       if (single) downloadResiPdf(single.pdf, single.title);
-      else if (files.length) downloadBlob(buildZip(files), `Gms Logistics_eAWB-${VARIANT_LABEL[variant]}_${fileTag}${todayISO()}.zip`);
+      else if (files.length) downloadBlob(buildZip(files), `${filePrefix}_eAWB-${VARIANT_LABEL[variant]}_${todayISO()}.zip`);
 
       if (failed.length) {
         const shown = failed.slice(0, 5).join(", ") + (failed.length > 5 ? ` dan ${failed.length - 5} lainnya` : "");

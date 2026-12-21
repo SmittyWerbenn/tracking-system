@@ -11,7 +11,7 @@ import { writeAuditLog } from "../audit";
 import { parsePagination, pageMeta, likeTerm, orderBy } from "../pagination";
 import { AwbClientIdError, generateClientAwb, isDuplicateAwbError } from "../awb";
 import { wibNow } from "../wib";
-import { TIMELINE_EVENT_TYPES, eventTypeToShipmentStatus, isForwardTransition, timelineOrderSql, type TimelineEventType } from "../status";
+import { TIMELINE_EVENT_TYPES, eventTypeToShipmentStatus, isForwardTransition, statusForPipeline, timelineOrderSql, type TimelineEventType } from "../status";
 import { effectiveSlaDays, etaFromPickup, firstPickupDate } from "../sla";
 import { loadHolidays } from "../holidays";
 import { syncOrderDate } from "../shipmentStateSync";
@@ -33,6 +33,7 @@ const DEFAULT_KETERANGAN: Partial<Record<TimelineEventType, string>> = {
   "Transfer Unit": "Paket dipindahkan ke unit armada lain.",
   "Re-route": "Paket dialihkan ke rute lain.",
   Penarikan: "Paket ditarik kembali ke gudang asal.",
+  "Hold Delivery": "Pengiriman barang ditunda sementara.",
 };
 
 const POD_EDIT_WINDOW_MS = 60 * 24 * 60 * 60 * 1000;
@@ -1120,7 +1121,7 @@ export function registerShipmentRoutes(router: Router) {
 
     const body = await parseJsonBody(ctx.request);
     // LTL: the client picks one of the 9 pipeline statuses (ltlStage); the stored `type` is the coarse status it maps to.
-    // Without ltlStage (Kendala / Transfer Unit / Re-route / Penarikan) the ordinary type rules apply.
+    // Without ltlStage (Kendala / Transfer Unit / Re-route / Penarikan / Hold Delivery) the ordinary type rules apply.
     const ltlStageCode = isLtl ? optString(body, "ltlStage") : undefined;
     const ltlStageDef = ltlStageCode ? LTL_STAGES.find((st) => st.code === ltlStageCode) : undefined;
     if (ltlStageCode) {
@@ -1148,11 +1149,15 @@ export function registerShipmentRoutes(router: Router) {
     if (isPodReturn && (actor.role === "Driver" || actor.role === "Mitra")) {
       throw Errors.forbidden("Status POD Kembali hanya dapat dicatat oleh admin.");
     }
+    // Penanganan Khusus is warehouse work (admin / mitra), not a driver step.
+    if (ltlStageDef?.optional && actor.role === "Driver") {
+      throw Errors.forbidden(`Status ${ltlStageDef.label} tidak dapat dicatat oleh Driver.`);
+    }
     const type: TimelineEventType = ltlStageDef
       ? ltlStageDef.type
       : reqEnum(body, "type", TIMELINE_EVENT_TYPES.filter((t) => t !== "Barang Diterima") as readonly TimelineEventType[]);
-    // Diverting or pulling back a shipment is an operations/admin decision, like a truck transfer.
-    if ((type === "Re-route" || type === "Penarikan") && (actor.role === "Driver" || actor.role === "Mitra")) {
+    // Diverting, pulling back or holding a shipment is an operations/admin decision, like a truck transfer.
+    if ((type === "Re-route" || type === "Penarikan" || type === "Hold Delivery") && (actor.role === "Driver" || actor.role === "Mitra")) {
       throw Errors.forbidden(`Status ${type} hanya dapat dicatat oleh admin.`);
     }
     // The event's own date/time (may be backdated); the timeline is ordered by it.
@@ -1196,10 +1201,20 @@ export function registerShipmentRoutes(router: Router) {
     const namaPenerima = isSelesai ? reqString(body, "namaPenerima", { max: 100 }) : undefined;
 
     // LTL status logs are ordered by the 8-status pipeline (checked above), not by the coarse status rank.
-    if (!ltlStageDef && !isForwardTransition(String(shipment.status), type)) {
-      throw Errors.unprocessable(
-        `Status "${type}" tidak bisa dipilih dari status saat ini ("${shipment.status}") - pipeline tidak bisa dibuat mundur.`,
-      );
+    if (!ltlStageDef) {
+      // Hold Delivery pauses the pipeline without moving it: a held shipment continues from the status it was held at.
+      let pipelineStatus = String(shipment.status);
+      if (pipelineStatus === "Hold Delivery") {
+        const logged = await ctx.env.DB.prepare(`SELECT type FROM shipment_timeline_events WHERE awb = ? ORDER BY ${timelineOrderSql("ASC")}`)
+          .bind(params.awb)
+          .all<{ type: string }>();
+        pipelineStatus = statusForPipeline(pipelineStatus, logged.results ?? []);
+      }
+      if (!isForwardTransition(pipelineStatus, type)) {
+        throw Errors.unprocessable(
+          `Status "${type}" tidak bisa dipilih dari status saat ini ("${shipment.status}") - pipeline tidak bisa dibuat mundur.`,
+        );
+      }
     }
     let timelineTruck: { nomor_unit: string; driver_id: string | null } | null = null;
     if (truckId) {
@@ -1313,6 +1328,7 @@ export function registerShipmentRoutes(router: Router) {
       Kendala: { action: "ADD_ISSUE", label: "ADD ISSUE", description: keterangan ? `Kendala dicatat: ${keterangan}` : "Kendala dicatat." },
       "Re-route": { action: "REROUTE_SHIPMENT", label: "REROUTE SHIPMENT", description: `Pengiriman dialihkan (re-route) di ${lokasi}${keterangan ? `: ${keterangan}` : "."}` },
       Penarikan: { action: "PULLBACK_SHIPMENT", label: "PULLBACK SHIPMENT", description: `Penarikan barang ke gudang asal dicatat di ${lokasi}${keterangan ? `: ${keterangan}` : "."}` },
+      "Hold Delivery": { action: "HOLD_DELIVERY", label: "HOLD DELIVERY", description: `Pengiriman ditunda (Hold Delivery) di ${lokasi}${keterangan ? `: ${keterangan}` : "."}` },
     };
     if (isSelesai) {
       await writeAuditLog(ctx.env, actor, { action: "UPLOAD_POD", actionLabel: "UPLOAD POD", module: "Shipment", awb: params.awb, description: "Bukti serah terima dicatat." });

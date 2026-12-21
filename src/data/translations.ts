@@ -197,6 +197,7 @@ interface Translations {
     outForDelivery: string;
     delivered: string;
     kendalaWarning: string;
+    holdDeliveryWarning: string;
   };
   timeline: {
     latest: string;
@@ -498,6 +499,8 @@ const id: Translations = {
     delivered: "Terkirim",
     kendalaWarning:
       "Ada kendala pada tahap pengiriman saat ini. Lihat detail pada riwayat perjalanan di bawah.",
+    holdDeliveryWarning:
+      "Pengiriman sedang ditunda sementara (Hold Delivery). Lihat alasannya pada riwayat perjalanan di bawah.",
   },
   timeline: {
     latest: "TERBARU",
@@ -796,6 +799,7 @@ const en: Translations = {
     outForDelivery: "Out for Delivery",
     delivered: "Delivered",
     kendalaWarning: "There's an issue at the current delivery stage. See details in the journey history below.",
+    holdDeliveryWarning: "Delivery is temporarily on hold. See the reason in the journey history below.",
   },
   timeline: {
     latest: "LATEST",

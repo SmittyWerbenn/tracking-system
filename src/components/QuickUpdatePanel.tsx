@@ -7,18 +7,18 @@ import { nowHHMM, todayISO } from "../utils/format";
 import { TransitPresetChips } from "./TransitPresetChips";
 import { DooringPresetChips } from "./DooringPresetChips";
 import { lokasiIsSuggestion } from "../utils/transitPresets";
-import { choiceDefaults, getTrackingChoices, isHandoverChoice, type TrackingChoice } from "../utils/trackingChoices";
+import { choiceDefaults, defaultChoice, getTrackingChoices, isHandoverChoice, type TrackingChoice } from "../utils/trackingChoices";
 import { LocationTextInput } from "./LocationTextInput";
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100";
 
-/** Statuses the quick form can log: no Transfer Unit (it needs a truck), and Re-route / Penarikan stay admin-only like in the API. */
+/** Statuses the quick form can log: no Transfer Unit (it needs a truck), and Re-route / Penarikan / Hold Delivery stay admin-only like in the API. */
 function quickOptions(shipment: Shipment, role: string | undefined): TrackingChoice[] {
   // LTL: the 9 pipeline statuses, from the current one onward. POD Kembali is an admin step, like Re-route / Penarikan.
   return getTrackingChoices(shipment, (c) => {
     if (c.type === "Transfer Unit") return false;
-    if (role === "Mitra" && (c.type === "Re-route" || c.type === "Penarikan" || c.ltlStage === "POD_RETURNED")) return false;
+    if (role === "Mitra" && (c.type === "Re-route" || c.type === "Penarikan" || c.type === "Hold Delivery" || c.ltlStage === "POD_RETURNED")) return false;
     return true;
   });
 }
@@ -35,7 +35,7 @@ export function QuickUpdatePanel({ shipment, onSaved }: Props) {
   const { profile } = useAuth();
   const { addTrackingUpdate } = useShipments();
   const options = quickOptions(shipment, profile?.role);
-  const first: TrackingChoice = options[0] ?? { value: "Transit", label: "Transit", type: "Transit" };
+  const first: TrackingChoice = defaultChoice(options) ?? { value: "Transit", label: "Transit", type: "Transit" };
 
   const [choiceValue, setChoiceValue] = useState(first.value);
   const choice = options.find((o) => o.value === choiceValue) ?? first;

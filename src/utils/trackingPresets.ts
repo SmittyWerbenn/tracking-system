@@ -16,6 +16,10 @@ export const KETERANGAN_PRESETS: Partial<Record<TimelineEventType, string[]>> = 
   "Transfer Unit": ["Paket dipindahkan ke unit armada lain."],
   "Re-route": ["Paket dialihkan ke rute lain."],
   Penarikan: ["Paket ditarik kembali ke gudang asal."],
+  "Hold Delivery": [
+    "Barang ditunda pengirimannya oleh client",
+    "Barang ditunda pengirimannya, karena pembatasan lalu lintas libur nasional",
+  ],
 };
 
 export function presetsFor(type: TimelineEventType, penerima: string): string[] {

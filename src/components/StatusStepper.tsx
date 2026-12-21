@@ -1,11 +1,16 @@
-import { AlertTriangle, Check, ClipboardCheck, MapPin, Navigation, PackageCheck, PackageOpen, Truck, Warehouse, FileCheck } from "lucide-react";
+import { AlertTriangle, Check, PauseCircle, ClipboardCheck, MapPin, Navigation, PackageCheck, PackageOpen, Truck, Warehouse, FileCheck } from "lucide-react";
 import { useLanguage } from "../store/LanguageContext";
 import type { ShipmentStatus } from "../types";
-import { LTL_DELIVERED_INDEX, LTL_STAGES } from "../utils/ltlPipeline";
+import { LTL_STAGES, type LtlStageCode } from "../utils/ltlPipeline";
 import { ltlStageLabel } from "../utils/trackingI18n";
 
-/** Pipeline position of Proses Dooring (hidden from the 9-milestone stepper). */
-const DOORING_INDEX = LTL_STAGES.findIndex((st) => st.code === "DOORING_SCHEDULED");
+/** Pipeline statuses that are not milestones of the 9-step stepper: Proses Dooring, and the optional Penanganan Khusus.
+ * While one of them is current, the milestone before it (Tiba di Gudang Asal / Tujuan) stays active. */
+const isMilestone = (code: LtlStageCode) => code !== "DOORING_SCHEDULED" && !LTL_STAGES.find((st) => st.code === code)?.optional;
+const LTL_MILESTONES = LTL_STAGES.filter((st) => isMilestone(st.code));
+/** Stepper step of each pipeline position: the number of milestones up to and including it, minus one. */
+const LTL_STEP_OF_INDEX = LTL_STAGES.map((_, i) => LTL_STAGES.slice(0, i + 1).filter((st) => isMilestone(st.code)).length - 1);
+const LTL_DELIVERED_STEP = LTL_MILESTONES.findIndex((st) => st.code === "DELIVERED");
 
 const STEP_ICONS = [ClipboardCheck, PackageOpen, PackageCheck, Truck, Navigation, Check];
 
@@ -26,6 +31,8 @@ function getProgress(status: ShipmentStatus, hasPickup: boolean): { index: numbe
       return { index: 3, hasKendala: false };
     case "Kendala":
       return { index: 3, hasKendala: true };
+    case "Hold Delivery":
+      return { index: 3, hasKendala: false };
     case "Tiba di Tujuan":
       return { index: 4, hasKendala: false };
     case "Selesai / Terkirim":
@@ -38,10 +45,9 @@ function getProgress(status: ShipmentStatus, hasPickup: boolean): { index: numbe
 /** LTL: one step per pipeline status (9, ending at POD Kembali). `ltlIndex` is the status of the newest log - the top row of the timeline -
  * so the stepper and the history always point at the same status (-1 = nothing yet). */
 function getLtlProgress(status: ShipmentStatus, ltlIndex: number): { index: number; hasKendala: boolean } {
-  // Proses Dooring is a pipeline status but not a milestone of its own: it keeps the Tiba di Gudang Tujuan milestone active.
-  const i = Math.max(0, ltlIndex);
-  const idx = i > DOORING_INDEX ? i - 1 : i === DOORING_INDEX ? DOORING_INDEX - 1 : i;
-  return { index: idx, hasKendala: status === "Kendala" };
+  // Proses Dooring / Penanganan Khusus are pipeline statuses but not milestones: they keep the previous milestone active.
+  const idx = LTL_STEP_OF_INDEX[Math.max(0, ltlIndex)] ?? 0;
+  return { index: Math.max(0, idx), hasKendala: status === "Kendala" };
 }
 
 /** Order Dibuat, Di-Pickup, Tiba di Gudang Asal, Berangkat, Dalam Perjalanan, Tiba di Gudang Tujuan, Sedang Diantar, Terkirim, POD Kembali. */
@@ -52,7 +58,7 @@ export function StatusStepper({ status, hasPickup = false, ltlIndex }: { status:
   const isLtl = ltlIndex !== undefined;
   const { index: current, hasKendala } = isLtl ? getLtlProgress(status, ltlIndex) : getProgress(status, hasPickup);
   const STEPS = isLtl
-    ? LTL_STAGES.filter((st) => st.code !== "DOORING_SCHEDULED").map((st, i) => ({ label: ltlStageLabel(st.code, language) ?? st.label, icon: LTL_ICONS[i] }))
+    ? LTL_MILESTONES.map((st, i) => ({ label: ltlStageLabel(st.code, language) ?? st.label, icon: LTL_ICONS[i] }))
     : [
     { label: t.stepper.orderCreated, icon: STEP_ICONS[0] },
     { label: t.stepper.pickedUp, icon: STEP_ICONS[1] },
@@ -67,6 +73,12 @@ export function StatusStepper({ status, hasPickup = false, ltlIndex }: { status:
 
   return (
     <div>
+      {status === "Hold Delivery" && (
+        <div className="mb-4 flex items-center gap-2 rounded-lg bg-yellow-50 px-3.5 py-2.5 text-sm font-medium text-yellow-800">
+          <PauseCircle size={16} className="shrink-0" />
+          {t.stepper.holdDeliveryWarning}
+        </div>
+      )}
       {hasKendala && (
         <div className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
           <AlertTriangle size={16} className="shrink-0" />
@@ -80,7 +92,7 @@ export function StatusStepper({ status, hasPickup = false, ltlIndex }: { status:
           // it" - treat it as done (emerald + check) rather than the
           // in-progress blue used for earlier current steps.
           // LTL: Terkirim is complete the moment it is reached too; only POD Kembali is still ahead.
-          const isDelivered = i === current && (isLast || (isLtl && i === LTL_DELIVERED_INDEX - 1)) && !hasKendala;
+          const isDelivered = i === current && (isLast || (isLtl && i === LTL_DELIVERED_STEP)) && !hasKendala;
           const done = i < current || isDelivered;
           const isCurrent = i === current && !isDelivered;
           const Icon = step.icon;

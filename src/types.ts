@@ -9,7 +9,8 @@ export type ShipmentStatus =
   | "Dibatalkan"
   | "Re-route"
   | "Penarikan"
-  | "Hold";
+  | "Hold"
+  | "Hold Delivery";
 
 /** A Master Layanan name (e.g. "Regular", "LTL", or any custom layanan) - the
  * valid set is managed in Master Layanan and enforced by the API. */
@@ -26,7 +27,8 @@ export type TimelineEventType =
   | "Tiba di Tujuan"
   | "Selesai / Terkirim"
   | "Re-route"
-  | "Penarikan";
+  | "Penarikan"
+  | "Hold Delivery";
 
 export interface PersonInfo {
   nama: string;

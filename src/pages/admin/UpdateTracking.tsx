@@ -36,7 +36,7 @@ import { getHolidaySet } from "../../utils/holidays";
 import { TransitPresetChips } from "../../components/TransitPresetChips";
 import { DooringPresetChips } from "../../components/DooringPresetChips";
 import { lokasiIsSuggestion } from "../../utils/transitPresets";
-import { choiceDefaults, getTrackingChoices, isHandoverChoice, isLtlShipment, isTrackingLocked, type TrackingChoice } from "../../utils/trackingChoices";
+import { choiceDefaults, defaultChoice, getTrackingChoices, isHandoverChoice, isLtlShipment, isTrackingLocked, type TrackingChoice } from "../../utils/trackingChoices";
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100";
@@ -65,8 +65,8 @@ function UpdateTrackingForm() {
   const trackingOptionsFor = (s: Shipment) =>
     getTrackingChoices(s, (c) => {
       if (isMitra && c.type === "Transfer Unit") return false;
-      // POD Kembali (dokumen asli kembali ke GMS) is an admin step.
-      if (isMitra && c.ltlStage === "POD_RETURNED") return false;
+      // POD Kembali (dokumen asli kembali ke GMS) and Hold Delivery are admin steps.
+      if (isMitra && (c.ltlStage === "POD_RETURNED" || c.type === "Hold Delivery")) return false;
       return true;
     });
 
@@ -127,7 +127,7 @@ function UpdateTrackingForm() {
       setIsLoading(false);
       if (s && initializedFor.current !== s.awb) {
         initializedFor.current = s.awb;
-        const first = trackingOptionsFor(s)[0] ?? { value: "Transit", label: "Transit", type: "Transit" as TimelineEventType };
+        const first = defaultChoice(trackingOptionsFor(s)) ?? { value: "Transit", label: "Transit", type: "Transit" as TimelineEventType };
         const d = choiceDefaults(first, s, s.penerima.nama);
         setChoiceValue(first.value);
         setLokasi(d.lokasi);
@@ -187,7 +187,7 @@ function UpdateTrackingForm() {
   }
 
   const allowedOptions = trackingOptionsFor(shipment);
-  const choice: TrackingChoice = allowedOptions.find((o) => o.value === choiceValue) ?? allowedOptions[0] ?? { value: "Transit", label: "Transit", type: "Transit" };
+  const choice: TrackingChoice = allowedOptions.find((o) => o.value === choiceValue) ?? defaultChoice(allowedOptions) ?? { value: "Transit", label: "Transit", type: "Transit" };
   const type = choice.type;
   // delivered = hand-over done (shipment data is final); locked = no tracking status left to log.
   // A delivered LTL shipment is not locked until its final step, POD Kembali, is logged.

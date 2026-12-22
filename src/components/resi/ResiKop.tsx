@@ -20,9 +20,9 @@ export function ResiKop({ className = "" }: { className?: string }) {
         <p className="mt-1 whitespace-nowrap text-[21px] font-extrabold leading-none text-[#0B2A5B]">GMS Logistics</p>
         <p className="mt-1.5 whitespace-nowrap text-[12px] font-bold leading-none text-slate-900">PT Gangsar Mitra Suatama</p>
         {hotline && (
-          <p className="mt-1 whitespace-nowrap text-[10.5px] font-semibold leading-none text-[#0B2A5B]">CS Hotline: {hotline}</p>
+          <p className="mt-1 whitespace-nowrap text-[10.5px] font-semibold leading-none text-slate-900">CS Hotline: {hotline}</p>
         )}
-        <p className="mt-1 whitespace-nowrap text-[10.5px] font-medium leading-none text-[#0B2A5B]">gms-logistics.id</p>
+        <p className="mt-1 whitespace-nowrap text-[10.5px] font-medium leading-none text-slate-900">gms-logistics.id</p>
       </div>
     </div>
   );

@@ -2,7 +2,7 @@
 // Guards data isolation between Client IDs now that one account can hold several (user_clients).
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { sha256Hex } from "../src/crypto";
+import { hashPassword, sha256Hex } from "../src/crypto";
 import { createFakeD1 } from "./fakeD1";
 import type { Env } from "../src/types";
 
@@ -118,6 +118,35 @@ describe("shipment list scope", () => {
   });
   it("legacy Viewer with only users.customer_id keeps working", async () => {
     expect(awbsOf(await call(TOKENS.legacyViewer, "GET", "/api/shipments"))).toEqual(["TATALK0001"]);
+  });
+});
+
+describe("login", () => {
+  // Regression: the Client ID query in /api/auth/login had two parameters but one bound value,
+  // so every login (admin included) failed with HTTP 500 on real D1.
+  const setPassword = async (id: string, pw: string) =>
+    db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(await hashPassword(pw), id);
+  it("admin can log in", async () => {
+    await setPassword("u-admin", "Rahasia-123");
+    const r = await call(null, "POST", "/api/auth/login", { email: "admin@test.local", password: "Rahasia-123" });
+    expect(r.status).toBe(200);
+    expect(r.data.user.role).toBe("Superadmin");
+    expect(r.data.user.customerIds).toEqual([]);
+  });
+  it("multi-ID client logs in with all its active Client IDs", async () => {
+    await setPassword("u-multi", "Rahasia-123");
+    const r = await call(null, "POST", "/api/auth/login", { email: "multi@test.local", password: "Rahasia-123" });
+    expect(r.status).toBe(200);
+    expect(r.data.user.customerIds).toEqual(["TATA", "TATALK"]);
+  });
+  it("wrong password is a 401, not a 500", async () => {
+    await setPassword("u-admin", "Rahasia-123");
+    expect((await call(null, "POST", "/api/auth/login", { email: "admin@test.local", password: "salah" })).status).toBe(401);
+  });
+  it("client whose Client IDs are all inactive is refused", async () => {
+    await setPassword("u-all-frozen", "Rahasia-123");
+    db.prepare(`UPDATE users SET email = 'frozen@test.local' WHERE id = 'u-all-frozen'`).run();
+    expect((await call(null, "POST", "/api/auth/login", { email: "frozen@test.local", password: "Rahasia-123" })).status).toBe(403);
   });
 });
 

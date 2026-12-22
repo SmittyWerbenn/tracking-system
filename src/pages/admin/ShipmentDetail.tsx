@@ -461,7 +461,7 @@ export default function ShipmentDetail() {
             <button
               type="button"
               onClick={copyPodLink}
-              title="Salin link POD Photo & Photo & Signature (bisa dibuka tanpa login, dengan CAPTCHA)"
+              title="Salin link POD Photo & Photo & Signature (bisa dibuka tanpa login)"
               className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300 bg-cyan-50 px-3.5 py-2 text-sm font-medium text-cyan-800 hover:bg-cyan-100"
             >
               {podLinkCopied ? <Check size={15} className="text-emerald-600" /> : <Link2 size={15} />}

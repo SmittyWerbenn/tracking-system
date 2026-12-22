@@ -9,12 +9,15 @@ import { wibNow } from "../wib";
 import {
   DEFAULT_BODY,
   DEFAULT_SUBJECT,
+  MAX_EXTRA_CLIENTS,
   MAX_RECIPIENTS,
   PLACEHOLDERS,
   clientName,
   loadSettings,
   normalizeEmails,
+  parseList,
   renderClientReport,
+  reportClientIds,
   sendClientReport,
   type ClientReportSettings,
 } from "../clientReport";
@@ -31,7 +34,7 @@ async function requireClient(ctx: Ctx, clientId: string): Promise<string> {
 }
 
 function defaults(clientId: string): ClientReportSettings {
-  return { clientId, aktif: false, subject: DEFAULT_SUBJECT, body: DEFAULT_BODY, to: [], cc: [], diubahOleh: null, diubahPada: null };
+  return { clientId, extraClientIds: [], aktif: false, subject: DEFAULT_SUBJECT, body: DEFAULT_BODY, to: [], cc: [], diubahOleh: null, diubahPada: null };
 }
 
 /** Validates subject / body / To / CC from a request body. Unknown placeholders are rejected so a typo
@@ -62,13 +65,29 @@ function parseRecipients(body: Record<string, unknown>) {
   return { to: to.emails, cc: ccOnly };
 }
 
+/** Extra Client IDs from a request body, checked against master clients. Unknown or deleted
+ * IDs are rejected, so a typo can never silently drop or add a client's data. */
+async function parseExtraClientIds(ctx: Ctx, clientId: string, input: unknown): Promise<string[]> {
+  if (!Array.isArray(input) || input.some((x) => typeof x !== "string")) throw Errors.badRequest("Daftar Client ID tambahan tidak valid.");
+  const wanted = [...new Set((input as string[]).map((x) => x.trim()).filter(Boolean))].filter((id) => id !== clientId);
+  if (wanted.length > MAX_EXTRA_CLIENTS) throw Errors.badRequest(`Maksimal ${MAX_EXTRA_CLIENTS} Client ID tambahan per laporan.`);
+  if (!wanted.length) return [];
+  const rows = await ctx.env.DB.prepare(`SELECT customer_id FROM clients WHERE deleted_at IS NULL AND customer_id IN (${wanted.map(() => "?").join(", ")})`)
+    .bind(...wanted)
+    .all<{ customer_id: string }>();
+  const existing = new Set((rows.results ?? []).map((r) => r.customer_id));
+  const missing = wanted.filter((id) => !existing.has(id));
+  if (missing.length) throw Errors.badRequest(`Client ID tidak ditemukan: ${missing.join(", ")}`);
+  return wanted;
+}
+
 export function registerClientReportRoutes(router: Router) {
   // Daftar client + status laporan + kiriman terakhir.
   router.get("/api/admin/client-reports", async (ctx: Ctx) => {
     requirePermission(ctx, "client_reports.manage");
     const rows = await ctx.env.DB.prepare(
       `SELECT c.customer_id, c.nama, c.aktif AS client_aktif,
-              s.aktif, s.penerima_to, s.penerima_cc, s.diubah_oleh, s.diubah_pada,
+              s.aktif, s.penerima_to, s.penerima_cc, s.client_ids_tambahan, s.diubah_oleh, s.diubah_pada,
               (SELECT r.status || '|' || r.created_at || '|' || r.slot || '|' || COALESCE(r.error, '')
                  FROM client_report_runs r WHERE r.client_id = c.customer_id ORDER BY r.created_at DESC LIMIT 1) AS last_run
        FROM clients c
@@ -91,6 +110,7 @@ export function registerClientReportRoutes(router: Router) {
           nama: r.nama,
           configured: r.aktif != null,
           aktif: r.aktif === 1,
+          extraClientIds: parseList((r.client_ids_tambahan as string | null) ?? null),
           jumlahTo: count(r.penerima_to),
           jumlahCc: count(r.penerima_cc),
           diubahOleh: r.diubah_oleh ?? null,
@@ -106,6 +126,8 @@ export function registerClientReportRoutes(router: Router) {
     requirePermission(ctx, "client_reports.manage");
     const clientId = await requireClient(ctx, params.clientId);
     const settings = (await loadSettings(ctx.env.DB, clientId)) ?? defaults(clientId);
+    // Extra clients deleted since the last save are no longer reported on, so don't offer them back to the form.
+    settings.extraClientIds = (await reportClientIds(ctx.env.DB, clientId, settings.extraClientIds)).slice(1);
     return ok({ settings, nama: await clientName(ctx.env.DB, clientId), configured: settings.diubahPada !== null });
   });
 
@@ -119,17 +141,22 @@ export function registerClientReportRoutes(router: Router) {
     if (aktif && rcpt.to.length === 0) throw Errors.badRequest("Isi minimal satu email penerima (To) sebelum mengaktifkan laporan.");
 
     const before = await loadSettings(ctx.env.DB, clientId);
+    // Field absent (a page opened before this feature) = keep the saved list.
+    const extra = body.extraClientIds === undefined ? (before?.extraClientIds ?? []) : await parseExtraClientIds(ctx, clientId, body.extraClientIds);
     const now = new Date().toISOString();
     await ctx.env.DB.prepare(
-      `INSERT INTO client_report_settings (client_id, aktif, subject, body, penerima_to, penerima_cc, diubah_oleh, diubah_pada)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO client_report_settings (client_id, aktif, subject, body, penerima_to, penerima_cc, client_ids_tambahan, diubah_oleh, diubah_pada)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(client_id) DO UPDATE SET aktif = excluded.aktif, subject = excluded.subject, body = excluded.body,
-         penerima_to = excluded.penerima_to, penerima_cc = excluded.penerima_cc, diubah_oleh = excluded.diubah_oleh, diubah_pada = excluded.diubah_pada`,
+         penerima_to = excluded.penerima_to, penerima_cc = excluded.penerima_cc,
+         client_ids_tambahan = excluded.client_ids_tambahan, diubah_oleh = excluded.diubah_oleh, diubah_pada = excluded.diubah_pada`,
     )
-      .bind(clientId, aktif ? 1 : 0, tpl.subject, tpl.body, JSON.stringify(rcpt.to), JSON.stringify(rcpt.cc), actor.nama, now)
+      .bind(clientId, aktif ? 1 : 0, tpl.subject, tpl.body, JSON.stringify(rcpt.to), JSON.stringify(rcpt.cc), JSON.stringify(extra), actor.nama, now)
       .run();
 
     const changes: string[] = [];
+    const extraBefore = before?.extraClientIds ?? [];
+    if (extraBefore.join(",") !== extra.join(",")) changes.push(`Client ID tambahan: ${extraBefore.join(", ") || "-"} -> ${extra.join(", ") || "-"}`);
     if (!before) changes.push("pengaturan dibuat");
     else {
       if (before.aktif !== aktif) changes.push(`status ${before.aktif ? "Aktif" : "Non-aktif"} -> ${aktif ? "Aktif" : "Non-aktif"}`);
@@ -147,18 +174,22 @@ export function registerClientReportRoutes(router: Router) {
     return ok({ settings: await loadSettings(ctx.env.DB, clientId) });
   });
 
-  // Pratinjau: subject + email HTML dari isian form (belum disimpan), dengan data pengiriman hari ini.
+  // Pratinjau: subject + email HTML dari isian form (belum disimpan), dengan data pengiriman bulan berjalan.
   router.post("/api/admin/client-reports/:clientId/preview", async (ctx: Ctx, params) => {
     requirePermission(ctx, "client_reports.manage");
     const clientId = await requireClient(ctx, params.clientId);
     const body = await parseJsonBody(ctx.request);
     const tpl = parseTemplate(body);
     const slot = pickSlot(typeof body.slot === "string" ? body.slot : undefined);
-    const r = await renderClientReport(ctx.env.DB, clientId, tpl, wibNow().tanggal, slot);
+    const extraClientIds =
+      body.extraClientIds === undefined
+        ? ((await loadSettings(ctx.env.DB, clientId))?.extraClientIds ?? [])
+        : await parseExtraClientIds(ctx, clientId, body.extraClientIds);
+    const r = await renderClientReport(ctx.env.DB, clientId, { ...tpl, extraClientIds }, wibNow().tanggal, slot);
     return ok({ subject: r.subject, html: r.html, bodyText: r.bodyText, total: r.total, csvFilename: r.csvFilename, values: r.values });
   });
 
-  // Kirim Uji Sekarang: pengaturan TERSIMPAN, data hari ini s.d. jadwal terdekat; tetap terkirim walau Non-aktif.
+  // Kirim Uji Sekarang: pengaturan TERSIMPAN, data bulan berjalan s.d. jadwal terdekat; tetap terkirim walau Non-aktif.
   router.post("/api/admin/client-reports/:clientId/test", async (ctx: Ctx, params) => {
     const actor = requirePermission(ctx, "client_reports.manage");
     const clientId = await requireClient(ctx, params.clientId);

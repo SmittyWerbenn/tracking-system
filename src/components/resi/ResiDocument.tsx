@@ -58,9 +58,17 @@ interface Props {
   variant: ResiVariant;
 }
 
-const LABEL = "text-[8.5px] font-semibold uppercase leading-[1.3] tracking-wide text-slate-400";
-const VALUE = "text-[10.5px] font-medium leading-[1.35] text-slate-800";
+// Label tebal & gelap supaya tetap terbaca saat dicetak hitam-putih.
+const LABEL = "text-[8.5px] font-bold uppercase leading-[1.3] tracking-wide text-slate-700";
+const VALUE = "text-[10.5px] font-medium leading-[1.35] text-slate-900";
+const DIVIDER = "border-t-2 border-slate-800";
+const NAVY = "#0B2A5B";
 const commaSpace = (v: string) => v.replace(/,(?!\s)/g, ", ");
+/** "Banjarmasin Timur, Banjarmasin" -> "Banjarmasin": kota (bagian terakhir) untuk kotak Origin / Destination. */
+const cityOf = (v: string | null | undefined) => {
+  const parts = (v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : "-";
+};
 
 function Field({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
@@ -72,7 +80,7 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
 }
 
 /**
- * The compact printed resi (eAWB): kop top-left, AWB + QR AWB top-right, 6-column details. No tracking QR, no email (pengirim & penerima).
+ * The compact printed resi (eAWB): kop top-left, Resi/AWB + QR AWB center, Origin/Destination + status top-right, 6-column details. No tracking QR, no email (pengirim & penerima).
  * Fixed at A4 width with plain screen styles (no `print:` variants), so what is measured on screen is exactly
  * what lands in the PDF: no zoom / shrink-to-fit, long text just makes the page taller.
  */
@@ -90,53 +98,59 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
       className="box-border bg-white px-[38px] py-[30px] font-sans text-slate-900"
       data-resi-document
     >
-      <div className="flex items-start justify-between gap-3">
+      {/* Header 3 kolom: kop | Resi/AWB + QR | Origin/Destination + status. */}
+      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.8fr)_minmax(0,1.15fr)] items-start gap-3">
         <ResiKop className="flex" />
-        {/* Blok AWB di kanan: teks rata kanan, QR AWB di ujung kanan. */}
-        <div className="flex flex-row-reverse items-start gap-3 text-right">
-          <div className="flex shrink-0 flex-col items-center gap-0.5">
-            <QRCode data={shipment.awb} size={48} className="p-1" />
-            <p className="text-[8px] leading-tight text-slate-400">QR AWB</p>
+        <div className="flex flex-col items-center text-center">
+          <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-700">Resi / AWB</p>
+          <p className="mt-0.5 whitespace-nowrap text-[20px] font-extrabold leading-[1.15] tracking-wide text-slate-900">{shipment.awb}</p>
+          <div className="mt-1 flex flex-col items-center gap-0.5">
+            <QRCode data={shipment.awb} size={44} className="p-1" />
+            <p className="text-[7.5px] font-semibold uppercase leading-tight text-slate-700">QR AWB</p>
           </div>
-          <div>
-            <p className="text-[8.5px] font-medium uppercase tracking-wide text-slate-400">Detail Resi / AWB</p>
-            <p className="mt-0.5 font-mono text-[17px] font-bold leading-[1.2] text-slate-900">{shipment.awb}</p>
-            {/* No CSS transform here: html2canvas drops word spacing inside scaled text. */}
-            <div className="mt-1.5">
-              <StatusBadge status={shipment.status} size="sm" timeline={shipment.timeline} />
-            </div>
+        </div>
+        <div className="flex flex-col items-stretch">
+          <div className="grid grid-cols-2 overflow-hidden rounded-[3px] border-2 text-center" style={{ borderColor: NAVY }}>
+            <p className="py-1 text-[9.5px] font-bold uppercase tracking-wide text-white" style={{ backgroundColor: NAVY }}>Origin</p>
+            <p className="border-l-2 py-1 text-[9.5px] font-bold uppercase tracking-wide text-white" style={{ backgroundColor: NAVY, borderColor: "#fff" }}>Destination</p>
+            <p className="px-1 py-1.5 text-[13px] font-bold leading-tight text-slate-900 [overflow-wrap:anywhere]">{cityOf(shipment.kotaAsal)}</p>
+            <p className="border-l-2 px-1 py-1.5 text-[13px] font-bold leading-tight text-slate-900 [overflow-wrap:anywhere]" style={{ borderColor: NAVY }}>{cityOf(shipment.kotaTujuan)}</p>
+          </div>
+          {/* No CSS transform here: html2canvas drops word spacing inside scaled text. */}
+          <div className="mt-1.5 flex justify-center">
+            <StatusBadge status={shipment.status} size="sm" timeline={shipment.timeline} />
           </div>
         </div>
       </div>
 
-      <div className="mt-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+      <div className="mt-2 rounded-xl border-2 border-slate-800 bg-white px-3.5 py-2.5">
         {/* Penerima gets the wider column so a long address wraps into fewer lines. */}
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4">
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <p className={`mb-0.5 flex items-center gap-1 ${LABEL}`}>
               <User size={10} /> Pengirim
             </p>
-            <p className="text-[10.5px] font-medium leading-[1.35] text-slate-900">{shipment.pengirim.nama}</p>
+            <p className="text-[12px] font-bold leading-[1.3] text-slate-900">{shipment.pengirim.nama}</p>
             {!external && (
               <>
-                <p className="text-[10.5px] leading-[1.35] text-slate-500">{shipment.pengirim.telepon}</p>
-                <p className="mt-0.5 whitespace-pre-line text-[10.5px] leading-[1.35] text-slate-600">{shipment.alamatAsal}</p>
+                <p className="text-[10.5px] leading-[1.35] text-slate-800">{shipment.pengirim.telepon}</p>
+                <p className="mt-0.5 whitespace-pre-line text-[10.5px] leading-[1.35] text-slate-800">{shipment.alamatAsal}</p>
               </>
             )}
-            <p className="whitespace-pre-line text-[10.5px] font-medium leading-[1.35] text-slate-700">{shipment.kotaAsal}</p>
+            <p className="whitespace-pre-line text-[10.5px] font-medium leading-[1.35] text-slate-900">{shipment.kotaAsal}</p>
           </div>
-          <div className="min-w-0 [overflow-wrap:anywhere]">
+          <div className="min-w-0 border-l-2 border-slate-800 pl-4 [overflow-wrap:anywhere]">
             <p className={`mb-0.5 flex items-center gap-1 ${LABEL}`}>
               <User size={10} /> Penerima
             </p>
-            <p className="text-[10.5px] font-medium leading-[1.35] text-slate-900">{shipment.penerima.nama}</p>
-            <p className="text-[10.5px] leading-[1.35] text-slate-500">{shipment.penerima.telepon}</p>
-            <p className="mt-0.5 whitespace-pre-line text-[10.5px] leading-[1.35] text-slate-600">{shipment.alamatTujuan}</p>
-            <p className="whitespace-pre-line text-[10.5px] font-medium leading-[1.35] text-slate-700">{shipment.kotaTujuan}</p>
+            <p className="text-[12px] font-bold leading-[1.3] text-slate-900">{shipment.penerima.nama}</p>
+            <p className="text-[10.5px] leading-[1.35] text-slate-800">{shipment.penerima.telepon}</p>
+            <p className="mt-0.5 whitespace-pre-line text-[10.5px] leading-[1.35] text-slate-800">{shipment.alamatTujuan}</p>
+            <p className="whitespace-pre-line text-[10.5px] font-medium leading-[1.35] text-slate-900">{shipment.kotaTujuan}</p>
           </div>
         </div>
 
-        <div className="mt-[7px] grid grid-cols-6 gap-x-3 gap-y-1.5 border-t-2 border-slate-500 pt-[7px]">
+        <div className={`mt-[7px] grid grid-cols-6 gap-x-3 gap-y-1.5 ${DIVIDER} pt-[7px]`}>
           {shipment.reference && (
             <Field label="Referensi">
               <span className="break-all font-mono">{shipment.reference}</span>
@@ -152,7 +166,17 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
           )}
           <Field label="Asuransi">{shipment.asuransi ? "Ya" : "Tidak"}</Field>
           <Field label="DO Balik" wide>
-            {shipment.requiresDoBalik ? (shipment.doBalikStatus === "returned" ? "YA (Sudah Kembali)" : "YA") : "Tidak"}
+            {shipment.requiresDoBalik ? (
+              shipment.doBalikStatus === "returned" ? (
+                "YA (Sudah Kembali)"
+              ) : (
+                <>
+                  YA <span className="rounded-[3px] px-1 font-semibold text-slate-900" style={{ backgroundColor: "#FCD34D" }}>(DO BALIK)</span>
+                </>
+              )
+            ) : (
+              "Tidak"
+            )}
           </Field>
           <Field label="Koli Packing Kayu">{shipment.woodenPackingColli ? commaSpace(shipment.woodenPackingColli) : "-"}</Field>
           {shipment.asuransi && (
@@ -166,11 +190,11 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
           )}
         </div>
 
-        <div className="mt-[7px] border-t-2 border-slate-500 pt-[7px]">
+        <div className={`mt-[7px] ${DIVIDER} pt-[7px]`}>
           <p className={`mb-0.5 flex items-center gap-1 ${LABEL}`}>
             <Package size={10} /> Deskripsi Barang
           </p>
-          <p className="whitespace-pre-line text-justify text-[10.5px] leading-[1.35] text-slate-700 [overflow-wrap:anywhere]">
+          <p className="whitespace-pre-line text-justify text-[10.5px] leading-[1.35] text-slate-900 [overflow-wrap:anywhere]">
             {commaSpace(shipment.deskripsiBarang ?? "")}
           </p>
           {(shipment.fotoBarang || shipment.fotoSuratJalan) && (
@@ -192,17 +216,17 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
         </div>
 
         {/* Selalu tampil: kalau belum diterima, kolom Diterima dibiarkan kosong untuk diisi tangan. */}
-        <div className="mt-[7px] grid grid-cols-4 gap-3 border-t-2 border-slate-500 pt-[7px]">
+        <div className={`mt-[7px] grid grid-cols-4 gap-3 ${DIVIDER} pt-[7px]`}>
             <div className="min-w-0">
-              <p className="text-[8.5px] leading-[1.3] text-slate-400">Tanggal Pickup</p>
-              <p className="text-[10.5px] font-medium leading-[1.35] text-slate-700">{pickupTanggal ? formatTanggalPanjang(pickupTanggal) : "-"}</p>
+              <p className="text-[8.5px] leading-[1.3] text-slate-700">Tanggal Pickup</p>
+              <p className="text-[10.5px] font-medium leading-[1.35] text-slate-900">{pickupTanggal ? formatTanggalPanjang(pickupTanggal) : "-"}</p>
             </div>
             <div className="min-w-0">
-              <p className="text-[8.5px] leading-[1.3] text-slate-400">Waktu Pickup</p>
-              <p className="text-[10.5px] font-medium leading-[1.35] text-slate-700">{pickupJam ? `${pickupJam} WIB` : "-"}</p>
+              <p className="text-[8.5px] leading-[1.3] text-slate-700">Waktu Pickup</p>
+              <p className="text-[10.5px] font-medium leading-[1.35] text-slate-900">{pickupJam ? `${pickupJam} WIB` : "-"}</p>
             </div>
             <div className="min-w-0 [overflow-wrap:anywhere]">
-              <p className="text-[8.5px] leading-[1.3] text-slate-400">Diterima oleh :</p>
+              <p className="text-[8.5px] leading-[1.3] text-slate-700">Diterima oleh :</p>
               {shipment.pod ? (
                 <p className="text-[10.5px] font-semibold leading-[1.35] text-slate-900">{shipment.pod.namaPenerima}</p>
               ) : (
@@ -210,7 +234,7 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-[8.5px] leading-[1.3] text-slate-400">Tanggal &amp; Waktu Diterima :</p>
+              <p className="text-[8.5px] leading-[1.3] text-slate-700">Tanggal &amp; Waktu Diterima :</p>
               {shipment.pod ? (
                 <p className="text-[10.5px] font-medium leading-[1.35] text-slate-800">
                   {formatTanggalPanjang(shipment.pod.tanggal)} · {formatJam(shipment.pod.jam)}

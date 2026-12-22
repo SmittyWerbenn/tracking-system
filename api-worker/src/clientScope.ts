@@ -39,8 +39,12 @@ export function splitClientIdRows(rows: { customer_id: string; frozen: number }[
   return { assigned, active };
 }
 
-/** Query + bind untuk membaca Client ID user (dipakai login dan /api/auth/me). */
-export function clientIdRowsQuery(userIdPlaceholder = "?"): string {
+/**
+ * Query + bind untuk membaca Client ID user (dipakai login dan /api/auth/me).
+ * Placeholder dipakai DUA kali di SQL, jadi harus bernomor (?1), bukan "?": D1 menolak query bila
+ * jumlah nilai bind tidak sama dengan jumlah parameter (login sempat 500 karena ini, 2026-12-21).
+ */
+export function clientIdRowsQuery(userIdPlaceholder = "?1"): string {
   return `SELECT ids.customer_id, CASE WHEN ${clientFrozenSql("ids.customer_id")} THEN 1 ELSE 0 END AS frozen
           FROM (${userClientIdsSql(userIdPlaceholder)}) ids`;
 }

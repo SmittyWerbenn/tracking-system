@@ -1,5 +1,6 @@
 import { AlertTriangle, Handshake, Loader2 } from "lucide-react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "../store/AuthContext";
 import { useMitras } from "../store/MitraContext";
 import { useShipments } from "../store/ShipmentContext";
@@ -60,8 +61,9 @@ export function ForwardMitraAction({ shipment, onDone }: Props) {
         <Handshake size={16} />
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center whitespace-normal bg-black/50 p-4">
+      {/* Portal: the Aksi column is sticky (own stacking context), so an overlay rendered inside it would sit under the other rows. */}
+      {open && createPortal(
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
           <div role="dialog" aria-modal="true" aria-label="Teruskan ke Mitra" className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
               <Handshake size={18} className="text-blue-800" /> Teruskan ke Mitra
@@ -139,7 +141,8 @@ export function ForwardMitraAction({ shipment, onDone }: Props) {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

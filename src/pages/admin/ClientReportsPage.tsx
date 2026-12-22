@@ -514,6 +514,7 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
         </div>
 
         <h3 className="mt-5 border-t border-slate-100 pt-4 text-sm font-semibold text-slate-900">Penerima email</h3>
+        <p className="text-xs text-slate-500">Satu email per baris, atau pisahkan dengan koma. Alamat BCC tidak terlihat oleh penerima lain.</p>
         <div className="mt-3 grid gap-4 md:grid-cols-3">
           <label className="text-sm">
             <span className="block text-slate-600">Penerima (To)</span>
@@ -521,7 +522,7 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
               rows={3}
               value={toText}
               onChange={(e) => setToText(e.target.value)}
-              placeholder="satu email per baris, atau pisahkan dengan koma"
+              placeholder="satu email per baris"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
             />
           </label>
@@ -531,17 +532,17 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
               rows={3}
               value={ccText}
               onChange={(e) => setCcText(e.target.value)}
-              placeholder="satu email per baris, atau pisahkan dengan koma"
+              placeholder="satu email per baris"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
             />
           </label>
           <label className="text-sm">
-            <span className="block text-slate-600">BCC (opsional, tidak terlihat penerima lain)</span>
+            <span className="block text-slate-600">BCC (opsional)</span>
             <textarea
               rows={3}
               value={bccText}
               onChange={(e) => setBccText(e.target.value)}
-              placeholder="satu email per baris, atau pisahkan dengan koma"
+              placeholder="satu email per baris"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
             />
           </label>

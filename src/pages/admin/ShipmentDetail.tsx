@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   Download,
-  Handshake,
   Loader2,
   Mail,
   MapPin,
@@ -30,7 +29,6 @@ import { ClaimDecisionModal } from "../../components/ClaimDecisionModal";
 import { EditShipmentModal } from "../../components/EditShipmentModal";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useAuth } from "../../store/AuthContext";
-import { useMitras } from "../../store/MitraContext";
 import { useShipments } from "../../store/ShipmentContext";
 import type { Shipment } from "../../types";
 import { api } from "../../utils/apiClient";
@@ -59,8 +57,7 @@ interface DriverPosition {
 
 export default function ShipmentDetail() {
   const { awb } = useParams<{ awb: string }>();
-  const { getByAwb, confirmClaim, rejectClaim, unassignDriver, assignMitra } = useShipments();
-  const { activeMitras } = useMitras();
+  const { getByAwb, confirmClaim, rejectClaim, unassignDriver } = useShipments();
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [shipment, setShipment] = useState<Shipment | null>(null);
@@ -71,17 +68,12 @@ export default function ShipmentDetail() {
   const [driverPosition, setDriverPosition] = useState<DriverPosition | null>(null);
   const canManageClaims = profile?.role === "Superadmin" || profile?.role === "Admin";
 
-  const [mitraSelect, setMitraSelect] = useState("");
-  const [mitraPending, setMitraPending] = useState(false);
-  const [mitraError, setMitraError] = useState<string | null>(null);
-
   const [editOpen, setEditOpen] = useState(false);
   const [orderDateOpen, setOrderDateOpen] = useState(false);
 
   function reload() {
   return getByAwb(awb ?? "").then((s) => {
   setShipment(s);
-  setMitraSelect(s?.mitraId ?? "");
   return s;
   });
   }
@@ -177,7 +169,6 @@ export default function ShipmentDetail() {
   getByAwb(awb ?? "").then((s) => {
   if (!cancelled) {
   setShipment(s);
-  setMitraSelect(s?.mitraId ?? "");
   setIsLoading(false);
   }
   });
@@ -223,26 +214,6 @@ export default function ShipmentDetail() {
     else setClaimActionError(result.error);
   }
 
-  async function handleAssignMitra() {
-    setMitraPending(true);
-    setMitraError(null);
-    const result = await assignMitra(shipment!.awb, mitraSelect || null);
-    setMitraPending(false);
-    if (result.ok) await reload();
-    else setMitraError(result.error);
-  }
-
-  async function handleUnassignMitra() {
-    setMitraPending(true);
-    setMitraError(null);
-    const result = await assignMitra(shipment!.awb, null);
-    setMitraPending(false);
-    if (result.ok) {
-      setMitraSelect("");
-      await reload();
-    } else setMitraError(result.error);
-  }
-
   if (isLoading) {
     return (
       <AdminLayout>
@@ -275,10 +246,6 @@ export default function ShipmentDetail() {
   const pickupEvent = (shipment.timeline ?? []).find((e) => e.ltlStage === "PICKED_UP" || (e.type === "Di pickup" && !e.ltlStage));
   const pickupTanggal = pickupEvent?.tanggal?.slice(0, 10) ?? shipment.pickupAt?.slice(0, 10);
   const pickupJam = pickupEvent?.jam;
-  // Final statuses are locked server-side (assign-mitra rejects them) - the
-  // Mitra card must not offer an action the API will refuse.
-  const isFinalStatus = shipment.status === "Selesai / Terkirim" || shipment.status === "Dibatalkan";
-  const isHold = shipment.status === "Hold";
 
   // Cetak Resi / Download Resi / POD: the resi is rendered off-screen by <ResiDocument> (A4 width) and turned
   // into a PDF whose page height equals the content height - no blank space under the resi, no shrink-to-fit.
@@ -747,86 +714,6 @@ export default function ShipmentDetail() {
                     </button>
                   )}
                 </>
-              )}
-            </div>
-            </>
-            )}
-
-            {profile?.role !== "Viewer" && profile?.role !== "Client" && (
-            <>
-
-            <div className="mt-6 border-t border-slate-100 pt-5 print:hidden">
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                <Handshake size={13} /> Mitra
-              </p>
-
-              {mitraError && <p className="mb-2 text-xs font-medium text-red-600">{mitraError}</p>}
-
-              {isHold && (
-                <p className="mb-2 text-xs font-medium text-amber-600">
-                  Pesanan sedang di-Hold - lepas Hold dulu sebelum meneruskan ke Mitra.
-                </p>
-              )}
-
-              {canManageClaims && !isFinalStatus ? (
-                <div className="flex flex-wrap items-center gap-2 no-print">
-                  <select
-                    value={mitraSelect}
-                    onChange={(e) => setMitraSelect(e.target.value)}
-                    disabled={mitraPending || isHold}
-                    className="min-w-[220px] rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-                  >
-                    <option value="">- Belum diteruskan ke Mitra -</option>
-                    {activeMitras.map((m) => (
-                      <option key={m.kodeMitra} value={m.kodeMitra}>
-                        {m.nama} ({m.kodeMitra})
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={mitraPending || isHold || mitraSelect === (shipment.mitraId ?? "")}
-                    onClick={handleAssignMitra}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-60 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
-                  >
-                    {mitraPending ? <Loader2 size={13} className="animate-spin" /> : null}
-                    Teruskan ke Mitra
-                  </button>
-                  {shipment.mitraId && (
-                    <button
-                      type="button"
-                      disabled={mitraPending || isHold}
-                      onClick={handleUnassignMitra}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
-                    >
-                      Batalkan Penugasan
-                    </button>
-                  )}
-                </div>
-              ) : isFinalStatus ? (
-                <>
-                  <p className="text-sm text-slate-700">
-                    {shipment.mitraId ? (
-                      <>
-                        Diteruskan ke{" "}
-                        <span className="font-semibold">{shipment.mitraNama ?? shipment.mitraId}</span>
-                      </>
-                    ) : (
-                      <>Belum diteruskan ke Mitra manapun.</>
-                    )}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Pesanan sudah{" "}
-                    {shipment.status === "Dibatalkan" ? "dibatalkan" : "selesai/terkirim"} dan tidak dapat
-                    diteruskan ke mitra.
-                  </p>
-                </>
-              ) : shipment.mitraId ? (
-                <p className="text-sm text-slate-700">
-                  Diteruskan ke <span className="font-semibold">{shipment.mitraNama ?? shipment.mitraId}</span>
-                </p>
-              ) : (
-                <p className="text-sm text-slate-500">Belum diteruskan ke Mitra manapun.</p>
               )}
             </div>
             </>

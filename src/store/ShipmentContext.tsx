@@ -328,7 +328,7 @@ interface ShipmentContextValue {
   confirmClaim: (awb: string, seen?: ClaimSeen) => Promise<{ ok: true } | { ok: false; error: string }>;
   rejectClaim: (awb: string, seen?: ClaimSeen) => Promise<{ ok: true } | { ok: false; error: string }>;
   unassignDriver: (awb: string) => Promise<{ ok: true } | { ok: false; error: string }>;
-  /** Forward/assign (mitraId) or unassign (null) a shipment to a Mitra. */
+  /** Forward/assign (mitraId) or unassign (null) a shipment to a Mitra. The caller reloads its own (filtered) list. */
   assignMitra: (awb: string, mitraId: string | null) => Promise<{ ok: true } | { ok: false; error: string }>;
 }
 
@@ -711,7 +711,6 @@ export function ShipmentProvider({ children }: { children: ReactNode }) {
   async function assignMitra(awb: string, mitraId: string | null) {
     try {
       await api.post(`/api/shipments/${encodeURIComponent(awb)}/assign-mitra`, { mitraId });
-      await refresh();
       return { ok: true as const };
     } catch (err) {
       return { ok: false as const, error: err instanceof ApiError ? err.message : "Gagal meneruskan ke Mitra." };

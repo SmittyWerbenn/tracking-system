@@ -1,5 +1,6 @@
 import type { Router } from "../router";
 import { isCustomerScoped, customerScopeSql } from "../clientScope";
+import { mitraScopeSql } from "../mitraScope";
 import type { Ctx } from "../types";
 import { ok } from "../http";
 import { requirePermission } from "../authMiddleware";
@@ -15,13 +16,13 @@ export function registerFeedbackRoutes(router: Router) {
     // for AWB/resi belonging to their own customer (shipments.customer_id).
     // Superadmin/Admin/Driver/Mitra see all feedback globally.
     const custScope = isCustomerScoped(actor);
-    const mitraScope = actor.role === "Mitra";
+    const mitraScope = actor.role === "Mitra" ? mitraScopeSql(actor) : null;
     const where = custScope
       ? `WHERE f.awb IN (SELECT awb FROM shipments WHERE ${customerScopeSql(actor, "customer_id").sql})`
       : mitraScope
-        ? "WHERE f.awb IN (SELECT awb FROM shipments WHERE mitra_id = ?)"
+        ? `WHERE f.awb IN (SELECT awb FROM shipments WHERE ${mitraScope.sql})`
         : "";
-    const bind: unknown[] = custScope ? customerScopeSql(actor, "customer_id").params : mitraScope ? [actor.mitraId] : [];
+    const bind: unknown[] = custScope ? customerScopeSql(actor, "customer_id").params : mitraScope ? mitraScope.params : [];
 
     const total = await ctx.env.DB.prepare(
       `SELECT COUNT(*) as c FROM feedback f ${where}`,

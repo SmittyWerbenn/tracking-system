@@ -21,6 +21,7 @@ import { shipmentFleets } from "../../utils/fleets";
 import { SHIPMENT_STATUS_OPTIONS } from "../../utils/status";
 import { CancelOrderActions } from "../../components/CancelOrderActions";
 import { HoldOrderActions } from "../../components/HoldOrderActions";
+import { ForwardMitraAction } from "../../components/ForwardMitraAction";
 import { MultiSelectFilter } from "../../components/MultiSelectFilter";
 import { ExportResiPdfButton } from "../../components/resi/ExportResiPdfButton";
 
@@ -688,6 +689,7 @@ export default function ShipmentList() {
                           <RotateCcw size={14} /> Ajukan Pemulihan
                         </button>
                       )}
+                      <ForwardMitraAction shipment={s} onDone={reloadList} />
                       <HoldOrderActions shipment={s} onDone={reloadList} />
                       <CancelOrderActions shipment={s} onDone={reloadList} />
                     </div>

@@ -1,5 +1,6 @@
 import type { Router } from "../router";
 import { isCustomerScoped, customerScopeSql } from "../clientScope";
+import { mitraScopeSql } from "../mitraScope";
 import type { Ctx } from "../types";
 import { ok } from "../http";
 import { requirePermission } from "../authMiddleware";
@@ -20,11 +21,11 @@ export function registerDashboardRoutes(router: Router) {
     // Dashboard feedback stats (avgRating) must also respect scoping:
     // Client/Viewer with customerId only sees ratings for their own AWBs.
     const custScope = isCustomerScoped(actor);
-    const mitraScope = actor.role === "Mitra";
+    const mitraScope = actor.role === "Mitra" ? mitraScopeSql(actor) : null;
     const custScopeSql = customerScopeSql(actor, "customer_id");
-    const custWhere = custScope ? `AND ${custScopeSql.sql}` : mitraScope ? `AND mitra_id = ?` : "";
+    const custWhere = custScope ? `AND ${custScopeSql.sql}` : mitraScope ? `AND ${mitraScope.sql}` : "";
     const custBind = (...extra: unknown[]) =>
-      custScope ? [...extra, ...custScopeSql.params] : mitraScope ? [...extra, actor.mitraId] : extra;
+      custScope ? [...extra, ...custScopeSql.params] : mitraScope ? [...extra, ...mitraScope.params] : extra;
     // Cancelled orders are internal-admin/owning-customer data only - never
     // counted or listed for Viewer/Driver/Mitra, even in aggregate stats.
     const hideCancelled = actor.role === "Viewer" || actor.role === "Driver" || actor.role === "Mitra";
@@ -36,9 +37,9 @@ export function registerDashboardRoutes(router: Router) {
     const ratingWhere = custScope
       ? `WHERE f.awb IN (SELECT awb FROM shipments WHERE ${custScopeSql.sql})`
       : mitraScope
-        ? "WHERE f.awb IN (SELECT awb FROM shipments WHERE mitra_id = ?)"
+        ? `WHERE f.awb IN (SELECT awb FROM shipments WHERE ${mitraScope.sql})`
         : "";
-    const ratingBind: unknown[] = custScope ? custScopeSql.params : mitraScope ? [actor.mitraId] : [];
+    const ratingBind: unknown[] = custScope ? custScopeSql.params : mitraScope ? mitraScope.params : [];
 
     const [byStatus, total, stagnant, trucks, avgRating, recent] = await Promise.all([
       ctx.env.DB.prepare(`SELECT status, COUNT(*) as c FROM shipments WHERE deleted_at IS NULL ${custWhere} ${cancelWhere} GROUP BY status`)

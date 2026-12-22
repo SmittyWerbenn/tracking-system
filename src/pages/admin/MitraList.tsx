@@ -147,7 +147,7 @@ export default function MitraList() {
       )}
       <MasterDataHeader
         title="Mitra"
-        description="Data mitra agen pihak ketiga. Tambahkan Mitra di sini terlebih dahulu, lalu kaitkan dengan akun user (role Mitra) di User Admin, dan teruskan/assign paket ke Mitra dari Detail Paket."
+        description="Data mitra agen pihak ketiga. Tambahkan Mitra di sini terlebih dahulu, lalu kaitkan dengan akun user (role Mitra) di User Admin, dan teruskan/assign paket ke Mitra dari kolom Aksi di Data Pengiriman."
       />
 
       <MasterDataToolbar onRefresh={handleRefresh} refreshing={refreshing} addLabel="Tambah Mitra" onAdd={openAdd}>

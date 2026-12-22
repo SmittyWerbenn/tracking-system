@@ -9,7 +9,9 @@ import { normalizeWhatsApp } from "../../utils/whatsapp";
  * <strong> via React text nodes, never HTML). The AI provider key/binding lives only in the Worker.
  *
  * Three states: a floating "ask anything" bar at the bottom centre, a minimised round button, and a chat
- * panel that slides in from the right as soon as a question is sent (or the bar/button is opened). */
+ * panel that slides in from the right as soon as a question is sent (or the bar/button is opened).
+ * Phones (below Tailwind `sm`) never show the bar: it covers content and cuts off its text, so they get the
+ * round button, which opens the panel directly. */
 type Channel = "public" | "admin";
 interface Msg { role: "user" | "assistant"; content: string; fallback?: boolean; at?: string }
 interface ChatReply { sessionId: string; reply: string; outcome: string; fallback: boolean; csWhatsapp: string | null }
@@ -46,16 +48,21 @@ function richText(text: string): ReactNode[] {
 }
 
 /** GMS assistant avatar: navy/gold rounded square with a bot glyph. */
-function Avatar({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const box = size === "lg" ? "h-20 w-20 rounded-[1.6rem]" : size === "md" ? "h-9 w-9 rounded-xl" : "h-7 w-7 rounded-lg";
-  const icon = size === "lg" ? 40 : size === "md" ? 20 : 16;
+function Avatar({ size = "sm" }: { size?: "sm" | "launcher" | "lg" }) {
+  const box =
+    size === "lg"
+      ? "h-20 w-20 rounded-[1.6rem]"
+      : size === "launcher"
+        ? "h-13 w-13 rounded-full sm:h-9 sm:w-9 sm:rounded-xl"
+        : "h-7 w-7 rounded-lg";
+  const icon = size === "lg" ? "size-10" : size === "launcher" ? "size-6.5 sm:size-5" : "size-4";
   return (
     <span
       className={`relative inline-flex shrink-0 items-center justify-center bg-gradient-to-br from-blue-700 via-blue-800 to-blue-950 text-amber-200 ring-1 ring-amber-300/40 ${box} ${
         size === "lg" ? "gms-chat-glow" : ""
       }`}
     >
-      <Bot size={icon} strokeWidth={2.2} />
+      <Bot className={icon} strokeWidth={2.2} />
     </span>
   );
 }
@@ -133,6 +140,12 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
   function minimise(mini: boolean) {
     localStorage.setItem(miniKey(channel), mini ? "1" : "0");
     setMode(mini ? "mini" : "bar");
+  }
+
+  /** Round button: opens the chat on phones (no bar there), restores the bar on larger screens. */
+  function openLauncher() {
+    if (window.matchMedia("(min-width: 40rem)").matches) minimise(false);
+    else setMode("panel");
   }
 
   async function ask(raw: string) {
@@ -217,13 +230,13 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
 
   return (
     <>
-      {/* 1. Floating "ask anything" bar (bottom centre). */}
+      {/* 1. Floating "ask anything" bar (bottom centre, not on phones). */}
       <form
         onSubmit={sendBar}
         data-testid="chat-bar"
         aria-hidden={mode !== "bar"}
         inert={mode !== "bar"}
-        className={`no-print fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-[30rem] items-center gap-2 rounded-2xl border border-slate-200 bg-white/95 p-2 pl-2.5 shadow-[0_8px_30px_rgba(6,29,56,0.18)] backdrop-blur transition-all duration-300 ease-out focus-within:border-blue-300 focus-within:ring-4 focus-within:ring-blue-100 sm:bottom-5 ${
+        className={`no-print fixed inset-x-3 bottom-5 z-40 mx-auto hidden max-w-[30rem] items-center gap-2 rounded-2xl border border-slate-200 bg-white/95 p-2 pl-2.5 shadow-[0_8px_30px_rgba(6,29,56,0.18)] backdrop-blur transition-all duration-300 ease-out focus-within:border-blue-300 focus-within:ring-4 focus-within:ring-blue-100 sm:flex ${
           mode === "bar" ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 scale-95 opacity-0"
         } ${className}`}
       >
@@ -260,20 +273,22 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
         </button>
       </form>
 
-      {/* 2. Minimised round button (bottom right). */}
+      {/* 2. Round button (bottom right): minimised state, and the default on phones. */}
       <button
         type="button"
-        onClick={() => minimise(false)}
+        onClick={openLauncher}
         aria-label={L.ask}
         title={L.ask}
         data-testid="chat-launcher"
-        aria-hidden={mode !== "mini"}
-        tabIndex={mode === "mini" ? 0 : -1}
-        className={`no-print fixed bottom-5 right-5 z-40 rounded-2xl shadow-lg transition-all duration-300 hover:scale-105 ${
-          mode === "mini" ? "scale-100 opacity-100" : "pointer-events-none scale-50 opacity-0"
+        className={`no-print fixed bottom-4 right-4 z-40 rounded-full shadow-lg transition-all duration-300 hover:scale-105 sm:bottom-5 sm:right-5 sm:rounded-2xl ${
+          mode === "panel"
+            ? "invisible scale-50 opacity-0"
+            : mode === "bar"
+              ? "sm:invisible sm:scale-50 sm:opacity-0"
+              : ""
         }`}
       >
-        <Avatar size="md" />
+        <Avatar size="launcher" />
       </button>
 
       {/* 3. Chat panel (slides in from the right). */}
@@ -383,7 +398,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
               maxLength={MAX_CHARS}
               placeholder={L.placeholder}
               aria-label={L.placeholder}
-              className="block max-h-32 min-h-[4.5rem] w-full resize-none rounded-2xl bg-transparent px-3.5 py-3 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
+              className="block max-h-32 min-h-[4.5rem] w-full resize-none rounded-2xl bg-transparent px-3.5 py-3 pr-12 text-base text-slate-800 sm:text-sm placeholder:text-slate-400 focus:outline-none"
             />
             <button
               type="submit"

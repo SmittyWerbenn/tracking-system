@@ -264,6 +264,8 @@ Konfigurasi, dan Sistem & Keamanan juga tidak muncul.
 - Tidak bisa mengubah data pengiriman, klaim pesanan, mengubah rate,
   mengelola user, konfigurasi, atau menghapus apa pun.
 - Tidak bisa melihat pengiriman yang belum diteruskan ke Mitra-nya.
+- Tidak bisa mengubah status atau foto POD setelah pengiriman **Terkirim**.
+- Tidak lagi melihat pengiriman yang sudah lewat 24 jam sejak Terkirim dicatat.
 
 **Contoh penggunaan:**
 Mitra membuka "Paket Saya", melihat daftar paket yang diteruskan GMS, membuka

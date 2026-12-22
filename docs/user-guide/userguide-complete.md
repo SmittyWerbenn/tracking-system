@@ -389,6 +389,8 @@ Konfigurasi, dan Sistem & Keamanan juga tidak muncul.
 - Tidak bisa mengubah data pengiriman, klaim pesanan, mengubah rate,
   mengelola user, konfigurasi, atau menghapus apa pun.
 - Tidak bisa melihat pengiriman yang belum diteruskan ke Mitra-nya.
+- Tidak bisa mengubah status atau foto POD setelah pengiriman **Terkirim**.
+- Tidak lagi melihat pengiriman yang sudah lewat 24 jam sejak Terkirim dicatat.
 
 **Contoh penggunaan:**
 Mitra membuka "Paket Saya", melihat daftar paket yang diteruskan GMS, membuka
@@ -1705,11 +1707,13 @@ ada pencarian & filter status.
 - Sistem menolak jika masih ada user aktif atau pengiriman aktif milik Mitra.
 
 **Meneruskan pengiriman ke Mitra:**
-- dari detail resi (bagian **Mitra**): pilih Mitra → **Teruskan ke Mitra**
+- dari **Data Pengiriman**, kolom **Aksi**: ikon **Teruskan ke Mitra** → pilih Mitra → **Teruskan**
   (Superadmin/GMS-Admin). Pengiriman yang statusnya Hold tidak bisa diteruskan.
-- **Batalkan Penugasan** untuk menarik kembali.
+- **Tarik dari Mitra** (di dialog yang sama) untuk menarik kembali.
 - Setelah diteruskan, pengiriman tampil di menu **Paket Saya** akun Mitra
   tersebut.
+- Setelah **Terkirim**, resi terkunci untuk Mitra (status dan foto POD), lalu hilang
+  dari akun Mitra 24 jam sejak Terkirim dicatat. Data tetap ada untuk admin dan client.
 
 **Catatan:** Client **tidak** melihat data Mitra (dihapus dari tampilan order
 milik Client).

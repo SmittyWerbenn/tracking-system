@@ -1,5 +1,6 @@
 import type { Router } from "../router";
 import { ownsCustomer, isCustomerScoped } from "../clientScope";
+import { mitraVisibleShipment, shipmentAwbOfEntity } from "../mitraScope";
 import type { Ctx } from "../types";
 import { ok, Errors } from "../http";
 import { requirePermission, requireAuth } from "../authMiddleware";
@@ -23,6 +24,24 @@ const EXT_BY_MIME: Record<string, string> = {
   "image/webp": "webp",
 };
 
+const POD_ENTITY_TYPES = new Set(["pod_barang", "pod_surat_jalan"]);
+const MITRA_LOCKED = "Pengiriman ini sudah Terkirim dan terkunci. Hubungi admin GMS bila foto perlu diperbaiki.";
+
+/** Mitra may only attach photos to its own running shipments. Once delivered it is locked, except for the hand-over
+ * photos themselves: the app uploads them right after the status is saved, so each POD group accepts its first photo. */
+async function assertMitraMayUpload(ctx: Ctx, mitraId: string | null, entityType: string, entityId: string): Promise<void> {
+  if (entityType === "user_avatar") return;
+  const db = ctx.env.DB;
+  const awb = await shipmentAwbOfEntity(db, entityId);
+  const ship = awb ? await mitraVisibleShipment(db, { mitraId }, awb) : null;
+  if (!ship) throw Errors.forbidden("Pengiriman ini bukan tugas Mitra Anda.");
+  if (!ship.delivered) return;
+  const firstPodPhoto =
+    POD_ENTITY_TYPES.has(entityType) &&
+    !(await db.prepare(`SELECT 1 FROM files WHERE entity_type = ? AND entity_id = ? LIMIT 1`).bind(entityType, entityId).first());
+  if (!firstPodPhoto) throw Errors.forbidden(MITRA_LOCKED);
+}
+
 export function registerFileRoutes(router: Router) {
   router.post("/api/files/upload", async (ctx: Ctx) => {
     const actor = requirePermission(ctx, "files.upload");
@@ -39,6 +58,8 @@ export function registerFileRoutes(router: Router) {
     if (!entityId) throw Errors.badRequest('Field "entityId" wajib diisi.');
     // entityId becomes part of the storage object key: block path traversal / odd characters.
     if (!/^[A-Za-z0-9._-]{1,100}$/.test(entityId) || entityId.includes("..")) throw Errors.badRequest('Field "entityId" tidak valid.');
+
+    if (actor.role === "Mitra") await assertMitraMayUpload(ctx, actor.mitraId, entityType, entityId);
 
     const buffer = await file.arrayBuffer();
     const mime = validateUpload(file.type, buffer.byteLength, buffer);
@@ -76,6 +97,12 @@ export function registerFileRoutes(router: Router) {
     }>();
     if (!row) throw Errors.notFound("File tidak ditemukan.");
 
+    // A shipment that left the Mitra's account (24 hours after Terkirim) takes its photos along, own uploads included.
+    if (actor.role === "Mitra") {
+      const awb = await shipmentAwbOfEntity(ctx.env.DB, row.entity_id);
+      if (awb && !(await mitraVisibleShipment(ctx.env.DB, actor, awb))) throw Errors.forbidden("Anda tidak punya akses ke file ini.");
+    }
+
     // Anti-IDOR: external roles (Client / customer-linked Viewer / Mitra) may only open their own
     // uploads or files attached to a shipment (entity_id = AWB) within their own scope.
     const scoped = actor.role === "Client" || actor.role === "Mitra" || (actor.role === "Viewer" && isCustomerScoped(actor));
@@ -106,10 +133,19 @@ export function registerFileRoutes(router: Router) {
 
   router.delete("/api/files/:id", async (ctx: Ctx, params) => {
     const actor = requirePermission(ctx, "files.upload");
-    const row = await ctx.env.DB.prepare(`SELECT object_key FROM files WHERE id = ?`).bind(params.id).first<{
+    const row = await ctx.env.DB.prepare(`SELECT object_key, uploaded_by, entity_id FROM files WHERE id = ?`).bind(params.id).first<{
       object_key: string;
+      uploaded_by: string | null;
+      entity_id: string | null;
     }>();
     if (!row) throw Errors.notFound("File tidak ditemukan.");
+    // Mitra: own uploads only, and never on a delivered (locked) shipment.
+    if (actor.role === "Mitra") {
+      if (row.uploaded_by !== actor.id) throw Errors.forbidden("Anda tidak punya akses ke file ini.");
+      const awb = await shipmentAwbOfEntity(ctx.env.DB, row.entity_id);
+      const ship = awb ? await mitraVisibleShipment(ctx.env.DB, actor, awb) : null;
+      if (awb && (!ship || ship.delivered)) throw Errors.forbidden(MITRA_LOCKED);
+    }
 
     await deleteObject(ctx.env, row.object_key);
     await ctx.env.DB.prepare(`DELETE FROM files WHERE id = ?`).bind(params.id).run();

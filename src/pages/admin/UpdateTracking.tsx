@@ -201,7 +201,7 @@ function UpdateTrackingForm() {
   const podEditDeadlineMs = deliveredAtMs !== null ? deliveredAtMs + POD_EDIT_WINDOW_MS : null;
   const nowMs = new Date().getTime();
   const isSuperadmin = profile?.role === "Superadmin"; // Superadmin: ganti foto tanpa batas waktu
-  const canEditPodPhoto = Boolean(shipment.pod && (isSuperadmin || (podEditDeadlineMs !== null && nowMs < podEditDeadlineMs)));
+  const canEditPodPhoto = Boolean(shipment.pod && !isMitra && (isSuperadmin || (podEditDeadlineMs !== null && nowMs < podEditDeadlineMs)));
   const podEditDaysLeft =
     podEditDeadlineMs !== null ? Math.max(0, Math.ceil((podEditDeadlineMs - nowMs) / (24 * 60 * 60 * 1000))) : 0;
   const deliveredAtLabel = deliveredEvent ? formatTanggalJam(deliveredEvent.tanggal, deliveredEvent.jam) : null;
@@ -684,7 +684,12 @@ function UpdateTrackingForm() {
               <p className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-800">
                 <ImagePlus size={16} className="text-blue-900" /> Foto Bukti Serah Terima
               </p>
-              {canEditPodPhoto && isSuperadmin ? (
+              {isMitra ? (
+                <p className="mb-4 text-xs text-slate-500">
+                  Foto terkunci karena pengiriman sudah Terkirim. Hubungi admin GMS bila ada yang perlu diperbaiki. Resi ini
+                  hilang dari Paket Saya 24 jam setelah Terkirim dicatat.
+                </p>
+              ) : canEditPodPhoto && isSuperadmin ? (
                 <p className="mb-4 text-xs text-slate-500">Superadmin dapat mengganti foto tanpa batas waktu.</p>
               ) : canEditPodPhoto ? (
                 <p className="mb-4 text-xs text-slate-500">

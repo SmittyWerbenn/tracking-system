@@ -1,5 +1,6 @@
 import type { Router } from "../router";
 import { customerScopeSql, isCustomerScoped, ownsCustomer, resolveClientCustomerId } from "../clientScope";
+import { mitraScopeSql, mitraVisibleShipment } from "../mitraScope";
 import { customerFilterSql, parseCustomerFilter } from "../customerFilter";
 import type { Ctx, AuthedUser } from "../types";
 import { ok, Errors, HttpError } from "../http";
@@ -213,6 +214,8 @@ async function assertPodPhotoAccess(ctx: Ctx, actor: { id: string; role: string;
       if (actor.role === "Driver" && isDriverHiddenLayanan(sh.layanan)) throw Errors.notFound("AWB tidak ditemukan.");
       if (actor.role === "Mitra") {
         if (sh.mitra_id !== actor.mitraId) throw Errors.forbidden("Pengiriman ini bukan tugas Mitra Anda.");
+        // A POD only exists once the shipment is delivered, and from then on it is locked for the Mitra.
+        throw Errors.forbidden("Pengiriman ini sudah Terkirim dan terkunci. Hubungi admin GMS bila foto POD perlu diperbaiki.");
       } else {
         const owns = await ctx.env.DB.prepare(`SELECT 1 FROM trucks t JOIN drivers d ON d.id = t.driver_id WHERE t.id = ? AND d.user_id = ?`)
           .bind(sh.truck_id, actor.id)
@@ -259,8 +262,10 @@ export function registerShipmentRoutes(router: Router) {
     // an unassigned (mitra_id IS NULL) shipment never shows up, and this
     // also means a Mitra with no mitraId linked yet sees nothing at all.
     if (actor.role === "Mitra") {
-      where.push("s.mitra_id = ?");
-      params.push(actor.mitraId);
+      // Delivered shipments drop out 24 hours after the hand-over was recorded (see mitraScope.ts).
+      const scope = mitraScopeSql(actor, "s");
+      where.push(scope.sql);
+      params.push(...scope.params);
     }
     // Hold orders are not operational yet: Driver/Mitra never receive them (filtered in SQL, before pagination).
     if (actor.role === "Driver" || actor.role === "Mitra") where.push("s.status != 'Hold'");
@@ -368,7 +373,11 @@ export function registerShipmentRoutes(router: Router) {
       where.push(scope.sql);
       params.push(...scope.params);
     }
-    if (actor.role === "Mitra") { where.push("mitra_id = ?"); params.push(actor.mitraId); }
+    if (actor.role === "Mitra") {
+      const scope = mitraScopeSql(actor);
+      where.push(scope.sql);
+      params.push(...scope.params);
+    }
     const rows = await ctx.env.DB.prepare(
       `SELECT customer_id, COUNT(*) AS c FROM shipments WHERE ${where.join(" AND ")} GROUP BY customer_id ORDER BY customer_id`,
     )
@@ -659,6 +668,7 @@ export function registerShipmentRoutes(router: Router) {
     if (actor.role === "Mitra" && row.mitra_id !== actor.mitraId) {
       throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
     }
+    if (actor.role === "Mitra" && !(await mitraVisibleShipment(ctx.env.DB, actor, params.awb))) throw Errors.notFound("AWB tidak ditemukan.");
     if ((actor.role === "Driver" || actor.role === "Mitra") && row.status === "Hold") throw Errors.notFound("AWB tidak ditemukan.");
     if (actor.role === "Driver" && isDriverHiddenLayanan(row.layanan as string | null)) throw Errors.notFound("AWB tidak ditemukan.");
 
@@ -719,6 +729,7 @@ export function registerShipmentRoutes(router: Router) {
     if (actor.role === "Mitra" && row.mitra_id !== actor.mitraId) {
     throw Errors.forbidden("Anda tidak memiliki akses ke pengiriman ini.");
     }
+    if (actor.role === "Mitra" && !(await mitraVisibleShipment(ctx.env.DB, actor, params.awb))) throw Errors.notFound("AWB tidak ditemukan.");
 
     const lastPosition = await ctx.env.DB.prepare(
     `SELECT p.latitude, p.longitude, p.accuracy, p.created_at, u.nama as driver_nama

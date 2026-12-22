@@ -50,3 +50,5 @@ Bind parameters dilewatkan sebagai spread `...bind` sebelum limit/offset.
 - Pola `custBind(...extra)` di dashboard.ts menggabungkan bind params scope
   dengan params tambahan (misal stagnantCutoff). Untuk endpoint lain cukup
   spread langsung.
+- Mitra: selalu pakai `mitraScopeSql()` / `mitraVisibleShipment()` dari `src/mitraScope.ts`, jangan `mitra_id = ?` langsung.
+  Helper itu juga menyembunyikan resi 24 jam setelah Terkirim dicatat.

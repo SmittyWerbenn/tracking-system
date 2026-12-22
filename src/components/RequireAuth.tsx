@@ -195,3 +195,22 @@ export function RequireLayananView({ children }: { children: ReactNode }) {
 
   return <>{children}</>;
 }
+
+/** Claim: Superadmin, Admin (review), Client (konfirmasi claim pada Client ID sendiri) dan Viewer (lihat saja).
+ * Pembatasan per Client ID dan per aksi ditegakkan di backend API. */
+export function RequireClaimView({ children }: { children: ReactNode }) {
+  const { isAuthenticated, isLoading, profile } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) return <LoadingScreen />;
+  if (!isAuthenticated) {
+    return <Navigate to={adminPath("/login")} replace state={{ from: location }} />;
+  }
+  const redirect = driverRedirect(profile);
+  if (redirect) return redirect;
+  if (!profile || !["Superadmin", "Admin", "Viewer", "Client"].includes(profile.role)) {
+    return <Navigate to={adminPath("/")} replace />;
+  }
+
+  return <>{children}</>;
+}

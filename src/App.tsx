@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { RequireAdmin, RequireAuth, RequireNotMitra, RequireDriver, RequireShipmentCreator, RequireSuperadmin, RequireTrackingUpdater, RequireRatePublish, RequireLayananView } from "./components/RequireAuth";
+import { RequireAdmin, RequireAuth, RequireNotMitra, RequireDriver, RequireShipmentCreator, RequireSuperadmin, RequireTrackingUpdater, RequireRatePublish, RequireLayananView, RequireClaimView } from "./components/RequireAuth";
 import { AuditLogProvider } from "./store/AuditLogContext";
 import { AuthProvider } from "./store/AuthContext";
 import { ClientLogoProvider } from "./store/ClientLogoContext";
@@ -26,6 +26,10 @@ import CustomerList from "./pages/admin/CustomerList";
 import Dashboard from "./pages/admin/Dashboard";
 import EmailPreview from "./pages/admin/EmailPreview";
 import FeedbackAdmin from "./pages/admin/FeedbackAdmin";
+import ClaimList from "./pages/admin/ClaimList";
+import ClaimDetail from "./pages/admin/ClaimDetail";
+import ExternalUserList from "./pages/admin/ExternalUserList";
+import ExternalUserDetail from "./pages/admin/ExternalUserDetail";
 import FleetList from "./pages/admin/FleetList";
 import LayananList from "./pages/admin/LayananList";
 import LocationList from "./pages/admin/LocationList";
@@ -171,6 +175,10 @@ export default function App() {
               <Route path={adminPath("/kota")} element={<RequireNotMitra><LocationList /></RequireNotMitra>} />
               <Route path={adminPath("/customer")} element={<RequireAdmin><CustomerList /></RequireAdmin>} />
               <Route path={adminPath("/mitra")} element={<RequireAdmin><MitraList /></RequireAdmin>} />
+              <Route path={adminPath("/claim")} element={<RequireClaimView><ClaimList /></RequireClaimView>} />
+              <Route path={adminPath("/claim/:id")} element={<RequireClaimView><ClaimDetail /></RequireClaimView>} />
+              <Route path={adminPath("/pengguna-external")} element={<RequireAdmin><ExternalUserList /></RequireAdmin>} />
+              <Route path={adminPath("/pengguna-external/:id")} element={<RequireAdmin><ExternalUserDetail /></RequireAdmin>} />
               <Route path={adminPath("/layanan")} element={<RequireLayananView><LayananList /></RequireLayananView>} />
               <Route path={adminPath("/notifikasi")} element={<RequireAuth><NotificationCenter /></RequireAuth>} />
               <Route path={adminPath("/feedback")} element={<RequireAuth><FeedbackAdmin /></RequireAuth>} />

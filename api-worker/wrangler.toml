@@ -23,6 +23,9 @@ MINIO_BUCKET = "gms"
 SESSION_TTL_HOURS = "24"
 EMAIL_API_URL = "https://gms-email-api.indotrans-tracking.workers.dev"
 DAILY_REPORT_ENABLED = "true"
+# Google OAuth client IDs (comma-separated, not secret) accepted for External User "Sign in with Google"
+# in the gms-mobile app. Empty = Google sign-in off (the endpoint answers 503).
+GOOGLE_CLIENT_IDS = ""
 # Chatbot AI. CHAT_PROVIDER "workers-ai" (Cloudflare Workers AI, binding AI below) or "anthropic"
 # (Claude; needs: wrangler secret put ANTHROPIC_API_KEY, and CHAT_MODEL e.g. claude-haiku-5-5).
 # Budget 3 USD/month keeps usage around the Workers AI daily free allocation.

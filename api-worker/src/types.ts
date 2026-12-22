@@ -28,6 +28,9 @@ export interface Env {
   CHAT_MONTHLY_BUDGET_USD?: string;
   /** "false" turns the chatbot off (CS fallback only). */
   CHAT_ENABLED?: string;
+  /** Comma-separated Google OAuth client IDs (Android/web) accepted as the "aud" of a Google ID token
+   * for External User sign-in. Not secret. Empty = Google sign-in is turned off. */
+  GOOGLE_CLIENT_IDS?: string;
 }
 
 export type Role = "Superadmin" | "Admin" | "Driver" | "Viewer" | "Client" | "Mitra";

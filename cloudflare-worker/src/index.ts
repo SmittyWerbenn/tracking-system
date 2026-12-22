@@ -110,6 +110,8 @@ interface SendReportBody {
   toList?: string[];
   /** Optional CC recipients. */
   cc?: string[];
+  /** Optional BCC recipients: they get the email, but are not visible to anyone. */
+  bcc?: string[];
 }
 
 const REPORT_EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
@@ -122,6 +124,15 @@ function cleanEmailList(v: unknown): string[] | null {
     out.push(e.trim());
   }
   return out;
+}
+
+/** worker-mailer labels attachments as base64 but writes `content` as given (cut every 72 characters), so the
+ * caller must encode it. Plain CSV text arrived with rows cut mid-word and a broken BOM. */
+function toBase64Utf8(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 
 function corsHeaders(origin: string | null, allowedOrigins: string[]): HeadersInit {
@@ -324,8 +335,9 @@ export default {
       }
       const toList = cleanEmailList(data.toList);
       const ccList = cleanEmailList(data.cc);
-      if (!toList || !ccList) {
-        return json({ ok: false, error: "Daftar email penerima (toList/cc) tidak valid." }, 400, cors);
+      const bccList = cleanEmailList(data.bcc);
+      if (!toList || !ccList || !bccList) {
+        return json({ ok: false, error: "Daftar email penerima (toList/cc/bcc) tidak valid." }, 400, cors);
       }
 
       const senderName = env.BREVO_SENDER_NAME || "PT Gangsar Mitra Suatama";
@@ -343,7 +355,11 @@ export default {
 
         await mailer.send({
           from: { name: fromName, email: env.BREVO_SENDER_EMAIL },
-          to: toList.length ? toList : { name: data.toName || "", email: data.to },
+          // BCC: worker-mailer's own `bcc` option writes a visible BCC header into the message. Instead the BCC
+          // addresses are only envelope recipients, and the To header is set by hand to the visible ones.
+          ...(bccList.length
+            ? { to: [...(toList.length ? toList : [data.to]), ...bccList], headers: { To: (toList.length ? toList : [data.to]).join(", ") } }
+            : { to: toList.length ? toList : { name: data.toName || "", email: data.to } }),
           ...(ccList.length ? { cc: ccList } : {}),
           subject: data.subject,
           html: data.html,
@@ -352,7 +368,7 @@ export default {
                 attachments: [
                   {
                     filename: data.csvFilename,
-                    content: data.csvContent,
+                    content: toBase64Utf8(data.csvContent),
                     mimeType: "text/csv; charset=utf-8",
                   },
                 ],

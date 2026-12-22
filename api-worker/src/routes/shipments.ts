@@ -52,7 +52,7 @@ function readInternalNotes(body: Record<string, unknown>): string | null {
 }
 
 /** Client accounts never learn which Mitra (partner agent) handles an order. */
-function forActor(rawSummary: ReturnType<typeof shipmentSummary>, role: string) {
+export function forActor(rawSummary: ReturnType<typeof shipmentSummary>, role: string) {
   const summary = canSeeInternalNotes(role)
     ? rawSummary
     : { ...rawSummary, internalNotes: null as unknown };
@@ -60,7 +60,7 @@ function forActor(rawSummary: ReturnType<typeof shipmentSummary>, role: string) 
   return role === "Client" ? { ...summary, mitraId: null, mitraNama: null } : summary;
 }
 
-function shipmentSummary(row: Record<string, unknown>) {
+export function shipmentSummary(row: Record<string, unknown>) {
   return {
     awb: row.awb,
     reference: row.reference ?? null,
@@ -191,7 +191,7 @@ function withCancelPolicy(summary: ReturnType<typeof shipmentSummary>, row: Reco
 
 /** Pseudo status filter for GET /api/shipments: everything that is not final (delivered / POD returned / closed / cancelled). */
 const ON_PROCESS_STATUS = "on_process";
-const ON_PROCESS_EXCLUDED_STATUSES = [
+export const ON_PROCESS_EXCLUDED_STATUSES = [
   "DELIVERED", "TERKIRIM", "Selesai / Terkirim",
   "POD_RETURNED", "POD Kembali",
   "CLOSED", "CANCELLED", "DIBATALKAN", "Dibatalkan",
@@ -235,6 +235,38 @@ async function assertPodPhotoAccess(ctx: Ctx, actor: { id: string; role: string;
     }
 
 }
+
+/** SELECT + joins behind the shipment list; rows go through shipmentSummary(). Also used by Laporan Otomatis. */
+export const SHIPMENT_LIST_SELECT = `SELECT s.*, t.nomor_unit as truck_nomor_unit, d.nama as truck_driver_nama,
+       cd.nama as claim_driver_nama, cd.telepon as claim_driver_telepon,
+       m.nama as mitra_nama,
+       p.tanggal as pod_tanggal, p.jam as pod_jam, p.nama_penerima as pod_nama_penerima,
+       le.tanggal as last_tanggal, le.jam as last_jam, le.keterangan as last_keterangan, le.ltl_stage as last_ltl_stage,
+       rr.status as recovery_status, rr.requested_at as recovery_requested_at, rr.rejection_reason as recovery_rejection_reason,
+       ${pickupEvidenceSql("s.awb")} AS has_pickup,
+       (SELECT e.tanggal FROM shipment_timeline_events e WHERE e.awb = s.awb AND (e.ltl_stage = 'PICKED_UP' OR (e.type = 'Di pickup' AND e.ltl_stage IS NULL)) ORDER BY ${timelineOrderSql("ASC", "e")} LIMIT 1) AS first_pickup_tanggal,
+       (SELECT e.tanggal FROM shipment_timeline_events e WHERE e.awb = s.awb AND (e.ltl_stage = 'DELIVERED' OR e.type = 'Selesai / Terkirim') ORDER BY (e.ltl_stage = 'DELIVERED') DESC, ${timelineOrderSql("ASC", "e")} LIMIT 1) AS delivered_tanggal,
+       (SELECT json_group_array(json_object('tanggal', k.tanggal, 'lokasi', k.lokasi, 'keterangan', k.keterangan)) FROM (SELECT e.tanggal, e.lokasi, e.keterangan FROM shipment_timeline_events e WHERE e.awb = s.awb AND e.type = 'Kendala' ORDER BY ${timelineOrderSql("ASC", "e")}) k) AS kendala_json,
+       cr.id as cr_id, cr.status as cr_status, cr.reason as cr_reason, cr.requested_by_name as cr_requested_by_name,
+       cr.requested_by_role as cr_requested_by_role, cr.requested_at as cr_requested_at, cr.decided_by_name as cr_decided_by_name,
+       cr.decided_by_role as cr_decided_by_role, cr.decided_at as cr_decided_at, cr.decision_reason as cr_decision_reason,
+       h.id as h_id, h.previous_status as h_prev, h.hold_reason as h_reason, h.hold_at as h_at, h.hold_by_name as h_by, h.hold_by_role as h_by_role
+FROM shipments s
+LEFT JOIN trucks t ON t.id = s.truck_id
+LEFT JOIN drivers d ON d.id = t.driver_id
+LEFT JOIN drivers cd ON cd.id = s.claim_driver_id
+LEFT JOIN mitras m ON m.kode_mitra = s.mitra_id
+LEFT JOIN shipment_pod p ON p.awb = s.awb
+LEFT JOIN shipment_timeline_events le ON le.id = (
+  SELECT e2.id FROM shipment_timeline_events e2 WHERE e2.awb = s.awb ORDER BY ${timelineOrderSql("DESC", "e2")} LIMIT 1
+)
+LEFT JOIN order_recovery_requests rr ON rr.id = (
+  SELECT x.id FROM order_recovery_requests x WHERE x.awb = s.awb ORDER BY x.requested_at DESC LIMIT 1
+)
+LEFT JOIN shipment_holds h ON h.awb = s.awb AND h.released_at IS NULL
+LEFT JOIN cancellation_requests cr ON cr.id = (
+  SELECT y.id FROM cancellation_requests y WHERE y.awb = s.awb ORDER BY y.requested_at DESC LIMIT 1
+)`;
 
 export function registerShipmentRoutes(router: Router) {
   router.get("/api/shipments", async (ctx: Ctx) => {
@@ -319,36 +351,7 @@ export function registerShipmentRoutes(router: Router) {
       .first<{ c: number }>();
 
     const rows = await ctx.env.DB.prepare(
-      `SELECT s.*, t.nomor_unit as truck_nomor_unit, d.nama as truck_driver_nama,
-              cd.nama as claim_driver_nama, cd.telepon as claim_driver_telepon,
-              m.nama as mitra_nama,
-              p.tanggal as pod_tanggal, p.jam as pod_jam, p.nama_penerima as pod_nama_penerima,
-              le.tanggal as last_tanggal, le.jam as last_jam, le.keterangan as last_keterangan, le.ltl_stage as last_ltl_stage,
-              rr.status as recovery_status, rr.requested_at as recovery_requested_at, rr.rejection_reason as recovery_rejection_reason,
-              ${pickupEvidenceSql("s.awb")} AS has_pickup,
-              (SELECT e.tanggal FROM shipment_timeline_events e WHERE e.awb = s.awb AND (e.ltl_stage = 'PICKED_UP' OR (e.type = 'Di pickup' AND e.ltl_stage IS NULL)) ORDER BY ${timelineOrderSql("ASC", "e")} LIMIT 1) AS first_pickup_tanggal,
-              (SELECT e.tanggal FROM shipment_timeline_events e WHERE e.awb = s.awb AND (e.ltl_stage = 'DELIVERED' OR e.type = 'Selesai / Terkirim') ORDER BY (e.ltl_stage = 'DELIVERED') DESC, ${timelineOrderSql("ASC", "e")} LIMIT 1) AS delivered_tanggal,
-              (SELECT json_group_array(json_object('tanggal', k.tanggal, 'lokasi', k.lokasi, 'keterangan', k.keterangan)) FROM (SELECT e.tanggal, e.lokasi, e.keterangan FROM shipment_timeline_events e WHERE e.awb = s.awb AND e.type = 'Kendala' ORDER BY ${timelineOrderSql("ASC", "e")}) k) AS kendala_json,
-              cr.id as cr_id, cr.status as cr_status, cr.reason as cr_reason, cr.requested_by_name as cr_requested_by_name,
-              cr.requested_by_role as cr_requested_by_role, cr.requested_at as cr_requested_at, cr.decided_by_name as cr_decided_by_name,
-              cr.decided_by_role as cr_decided_by_role, cr.decided_at as cr_decided_at, cr.decision_reason as cr_decision_reason,
-              h.id as h_id, h.previous_status as h_prev, h.hold_reason as h_reason, h.hold_at as h_at, h.hold_by_name as h_by, h.hold_by_role as h_by_role
-       FROM shipments s
-       LEFT JOIN trucks t ON t.id = s.truck_id
-       LEFT JOIN drivers d ON d.id = t.driver_id
-       LEFT JOIN drivers cd ON cd.id = s.claim_driver_id
-       LEFT JOIN mitras m ON m.kode_mitra = s.mitra_id
-       LEFT JOIN shipment_pod p ON p.awb = s.awb
-       LEFT JOIN shipment_timeline_events le ON le.id = (
-         SELECT e2.id FROM shipment_timeline_events e2 WHERE e2.awb = s.awb ORDER BY ${timelineOrderSql("DESC", "e2")} LIMIT 1
-       )
-       LEFT JOIN order_recovery_requests rr ON rr.id = (
-         SELECT x.id FROM order_recovery_requests x WHERE x.awb = s.awb ORDER BY x.requested_at DESC LIMIT 1
-       )
-       LEFT JOIN shipment_holds h ON h.awb = s.awb AND h.released_at IS NULL
-       LEFT JOIN cancellation_requests cr ON cr.id = (
-         SELECT y.id FROM cancellation_requests y WHERE y.awb = s.awb ORDER BY y.requested_at DESC LIMIT 1
-       )
+      `${SHIPMENT_LIST_SELECT}
        ${whereSql}
        ORDER BY ${order}
        LIMIT ? OFFSET ?`,

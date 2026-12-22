@@ -3,7 +3,32 @@ import { ClientMultiPicker } from "../../components/ClientMultiPicker";
 import { AdminLayout } from "../../components/layout/AdminLayout";
 import { ApiError, api } from "../../utils/apiClient";
 
-/** Konfigurasi > Laporan Otomatis: laporan harian per Client ID (11:00 & 17:00 WIB), Superadmin / Admin. */
+/** Konfigurasi > Laporan Otomatis: email laporan per Client ID, isi data dan jadwal diatur per client. Superadmin / Admin. */
+
+interface ReportOptions {
+  statusFilter: "semua" | "proses";
+  periode: "bulan" | "dari" | "semua";
+  tanggalMulai: string | null;
+  frekuensi: "harian" | "mingguan";
+  /** 1 = Senin .. 7 = Minggu */
+  hariKirim: number;
+  jam1: number;
+  jam2: number | null;
+}
+
+const DEFAULT_OPTIONS: ReportOptions = { statusFilter: "semua", periode: "bulan", tanggalMulai: null, frekuensi: "harian", hariKirim: 1, jam1: 11, jam2: 17 };
+const HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+const JAM = Array.from({ length: 24 }, (_, h) => h);
+const jamLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
+const pickOptions = (s: ReportOptions): ReportOptions => ({
+  statusFilter: s.statusFilter,
+  periode: s.periode,
+  tanggalMulai: s.tanggalMulai,
+  frekuensi: s.frekuensi,
+  hariKirim: s.hariKirim,
+  jam1: s.jam1,
+  jam2: s.jam2,
+});
 
 interface ClientRow {
   clientId: string;
@@ -19,7 +44,7 @@ interface ClientRow {
   lastRun: { status: string; at: string; slot: string; error: string | null } | null;
 }
 
-interface Settings {
+interface Settings extends ReportOptions {
   clientId: string;
   extraClientIds: string[];
   aktif: boolean;
@@ -27,6 +52,7 @@ interface Settings {
   body: string;
   to: string[];
   cc: string[];
+  bcc: string[];
   diubahOleh: string | null;
   diubahPada: string | null;
 }
@@ -74,6 +100,24 @@ function activeReportsWith(clients: ClientRow[], id: string): string[] {
   return clients.filter((c) => c.aktif && (c.clientId === id || c.extraClientIds.includes(id))).map((c) => c.clientId);
 }
 
+function Choice<T extends string>({ label, name, value, options, onChange }: { label: string; name: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <fieldset className="text-sm">
+      <legend className="text-slate-600">{label}</legend>
+      <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2">
+        {options.map((o) => (
+          <label key={o.value} className="flex cursor-pointer items-center gap-2 text-slate-800">
+            <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} className="h-4 w-4 accent-blue-700" />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const FIELD = "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
+
 function RunStatus({ status }: { status: string }) {
   const cls =
     status === "sent"
@@ -114,8 +158,8 @@ export default function ClientReportsPage() {
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Laporan Otomatis per Client</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Email laporan harian berisi semua pengiriman yang dibuat bulan ini sampai jam laporan, apa pun statusnya, dengan lampiran CSV yang bisa dibuka di Excel. Satu laporan
-          bisa menyertakan beberapa Client ID. Dikirim otomatis pukul 11:00 dan 17:00 WIB untuk client berstatus Aktif.
+          Email laporan pengiriman per client dengan lampiran CSV yang sama seperti unduhan Data Pengiriman. Isi data, jadwal, dan penerima diatur untuk
+          tiap client. Hanya client berstatus Aktif yang dikirimi laporan.
         </p>
       </div>
 
@@ -187,6 +231,8 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
   const [body, setBody] = useState("");
   const [toText, setToText] = useState("");
   const [ccText, setCcText] = useState("");
+  const [bccText, setBccText] = useState("");
+  const [options, setOptions] = useState<ReportOptions>(DEFAULT_OPTIONS);
   const [extraIds, setExtraIds] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [meta, setMeta] = useState<{ diubahOleh: string | null; diubahPada: string | null; configured: boolean }>({
@@ -201,8 +247,9 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const snapshot = (s: { aktif: boolean; subject: string; body: string; to: string; cc: string; extra: string[] }) => JSON.stringify(s);
-  const current = snapshot({ aktif, subject, body, to: splitEmails(toText).join(","), cc: splitEmails(ccText).join(","), extra: extraIds });
+  const snapshot = (s: { aktif: boolean; subject: string; body: string; to: string; cc: string; bcc: string; extra: string[]; options: ReportOptions }) => JSON.stringify(s);
+  const current = snapshot({ aktif, subject, body, to: splitEmails(toText).join(","), cc: splitEmails(ccText).join(","), bcc: splitEmails(bccText).join(","), extra: extraIds, options });
+  const setOption = (patch: Partial<ReportOptions>) => setOptions((o) => ({ ...o, ...patch }));
   const dirty = busy !== "load" && current !== saved;
 
   const loadRuns = useCallback(async () => {
@@ -216,7 +263,9 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
     setBody(s.body);
     setToText(s.to.join("\n"));
     setCcText(s.cc.join("\n"));
-    setSaved(snapshot({ aktif: s.aktif, subject: s.subject, body: s.body, to: s.to.join(","), cc: s.cc.join(","), extra: s.extraClientIds }));
+    setSaved(snapshot({ aktif: s.aktif, subject: s.subject, body: s.body, to: s.to.join(","), cc: s.cc.join(","), bcc: s.bcc.join(","), extra: s.extraClientIds, options: pickOptions(s) }));
+    setBccText(s.bcc.join("\n"));
+    setOptions(pickOptions(s));
     setExtraIds(s.extraClientIds);
   }, []);
 
@@ -238,12 +287,17 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
 
   const toList = splitEmails(toText);
   const ccList = splitEmails(ccText);
-  const invalid = [...toList, ...ccList].filter((e) => !EMAIL_RE.test(e));
+  const bccList = splitEmails(bccText);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+  const dataError = options.periode === "dari" && (!options.tanggalMulai || options.tanggalMulai > today) ? "Isi tanggal mulai, paling lambat hari ini." : null;
+  const invalid = [...toList, ...ccList, ...bccList].filter((e) => !EMAIL_RE.test(e));
   const unknownPh = [...`${subject}\n${body}`.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((k) => !PLACEHOLDERS.includes(k));
   const clientErrors: string[] = [];
   if (invalid.length) clientErrors.push(`Format email tidak valid: ${invalid.join(", ")}`);
   if (unknownPh.length) clientErrors.push(`Placeholder tidak dikenal: ${[...new Set(unknownPh)].map((k) => `{${k}}`).join(", ")}`);
   if (aktif && toList.length === 0) clientErrors.push("Isi minimal satu email penerima (To) untuk mengaktifkan laporan.");
+  if (dataError) clientErrors.push(dataError);
+  if (options.jam2 !== null && options.jam2 <= options.jam1) clientErrors.push("Jam laporan kedua harus setelah laporan pertama.");
   if (!subject.trim()) clientErrors.push("Subject wajib diisi.");
   if (!body.trim()) clientErrors.push("Isi email wajib diisi.");
 
@@ -258,7 +312,14 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
     setNotice(null);
     setBusy("preview");
     try {
-      setPreview(await api.post<Preview>(`/api/admin/client-reports/${encodeURIComponent(clientId)}/preview`, { subject, body, extraClientIds: extraIds }));
+      setPreview(await api.post<Preview>(`/api/admin/client-reports/${encodeURIComponent(clientId)}/preview`, {
+          subject,
+          body,
+          extraClientIds: extraIds,
+          statusFilter: options.statusFilter,
+          periode: options.periode,
+          tanggalMulai: options.tanggalMulai,
+        }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Gagal membuat pratinjau.");
     } finally {
@@ -284,6 +345,8 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
         body,
         to: toList,
         cc: ccList,
+        bcc: bccList,
+        ...options,
         extraClientIds: extraIds,
       });
       apply(res.settings);
@@ -350,7 +413,7 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
         <div className="mt-4 text-sm">
           <span className="block text-slate-600">Client ID lain yang disertakan (opsional)</span>
           <p className="mb-1 text-xs text-slate-500">
-            Pengiriman {clientId} selalu masuk. Client ID yang dipilih di sini digabung ke email dan CSV yang sama, dengan kolom Client ID.
+            Pengiriman {clientId} selalu masuk. Client ID yang dipilih di sini digabung ke email dan CSV yang sama.
           </p>
           <ClientMultiPicker
             options={clients.filter((c) => c.clientId !== clientId).map((c) => ({ customerId: c.clientId, nama: c.nama }))}
@@ -368,7 +431,90 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
           )}
         </div>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="mt-5 grid gap-5 border-t border-slate-100 pt-4 md:grid-cols-2">
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold text-slate-900">Data</h3>
+            <Choice
+              label="Status pengiriman"
+              name="statusFilter"
+              value={options.statusFilter}
+              onChange={(statusFilter) => setOption({ statusFilter })}
+              options={[
+                { value: "proses", label: "On proses saja" },
+                { value: "semua", label: "Semua status" },
+              ]}
+            />
+            <Choice
+              label="Tanggal order"
+              name="periode"
+              value={options.periode}
+              onChange={(periode) => setOption({ periode })}
+              options={[
+                { value: "bulan", label: "Bulan ini" },
+                { value: "dari", label: "Dari tanggal sampai sekarang" },
+                { value: "semua", label: "Semua tanggal" },
+              ]}
+            />
+            {options.periode === "dari" && (
+              <label className="block text-sm">
+                <span className="block text-slate-600">Dari tanggal</span>
+                <input type="date" max={today} value={options.tanggalMulai ?? ""} onChange={(e) => setOption({ tanggalMulai: e.target.value || null })} className={FIELD} />
+              </label>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold text-slate-900">Jadwal (WIB)</h3>
+            <Choice
+              label="Laporan email"
+              name="frekuensi"
+              value={options.frekuensi}
+              onChange={(frekuensi) => setOption({ frekuensi })}
+              options={[
+                { value: "harian", label: "Harian" },
+                { value: "mingguan", label: "Mingguan" },
+              ]}
+            />
+            {options.frekuensi === "mingguan" && (
+              <label className="block text-sm">
+                <span className="block text-slate-600">Setiap hari</span>
+                <select value={options.hariKirim} onChange={(e) => setOption({ hariKirim: Number(e.target.value) })} className={FIELD}>
+                  {HARI.map((h, i) => (
+                    <option key={h} value={i + 1}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-sm">
+                <span className="block text-slate-600">Laporan pertama</span>
+                <select value={options.jam1} onChange={(e) => setOption({ jam1: Number(e.target.value) })} className={FIELD}>
+                  {JAM.map((h) => (
+                    <option key={h} value={h}>
+                      {jamLabel(h)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm">
+                <span className="block text-slate-600">Laporan kedua</span>
+                <select value={options.jam2 ?? ""} onChange={(e) => setOption({ jam2: e.target.value === "" ? null : Number(e.target.value) })} className={FIELD}>
+                  <option value="">Tidak ada</option>
+                  {JAM.map((h) => (
+                    <option key={h} value={h}>
+                      {jamLabel(h)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <h3 className="mt-5 border-t border-slate-100 pt-4 text-sm font-semibold text-slate-900">Penerima email</h3>
+        <div className="mt-3 grid gap-4 md:grid-cols-3">
           <label className="text-sm">
             <span className="block text-slate-600">Penerima (To)</span>
             <textarea
@@ -385,6 +531,16 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
               rows={3}
               value={ccText}
               onChange={(e) => setCcText(e.target.value)}
+              placeholder="satu email per baris, atau pisahkan dengan koma"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+            />
+          </label>
+          <label className="text-sm">
+            <span className="block text-slate-600">BCC (opsional, tidak terlihat penerima lain)</span>
+            <textarea
+              rows={3}
+              value={bccText}
+              onChange={(e) => setBccText(e.target.value)}
               placeholder="satu email per baris, atau pisahkan dengan koma"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
             />
@@ -422,7 +578,7 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
           <button
             type="button"
             onClick={doPreview}
-            disabled={!!busy || !subject.trim() || !body.trim() || unknownPh.length > 0}
+            disabled={!!busy || !subject.trim() || !body.trim() || unknownPh.length > 0 || !!dataError}
             className="rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50 border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
           >
             {busy === "preview" ? "Memuat..." : "Pratinjau"}
@@ -439,7 +595,7 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
             type="button"
             onClick={sendTest}
             disabled={!!busy || dirty || !meta.configured}
-            title={dirty ? "Simpan perubahan dulu" : !meta.configured ? "Simpan pengaturan dulu" : "Kirim laporan bulan ini ke penerima tersimpan"}
+            title={dirty ? "Simpan perubahan dulu" : !meta.configured ? "Simpan pengaturan dulu" : "Kirim laporan sekarang ke penerima tersimpan"}
             className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800 disabled:opacity-50"
           >
             {busy === "test" ? "Mengirim..." : "Kirim Uji Sekarang"}
@@ -468,7 +624,7 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
               ))}
             </ul>
             <p className="mt-3 text-sm text-slate-600">akan dikirim ke:</p>
-            <p className="mt-1 break-words text-sm text-slate-900">{[...toList, ...ccList].join(", ") || "Belum ada penerima"}</p>
+            <p className="mt-1 break-words text-sm text-slate-900">{[...toList, ...ccList, ...bccList].join(", ") || "Belum ada penerima"}</p>
             <div className="mt-6 grid grid-cols-2 gap-2.5">
               <button type="button" autoFocus onClick={() => setConfirming(false)} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 Batal
@@ -485,7 +641,7 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Pratinjau (data bulan ini)</h3>
+              <h3 className="text-sm font-semibold text-slate-900">Pratinjau (data sampai saat ini)</h3>
               <p className="mt-1 text-sm">
                 <span className="text-slate-500">Subject:</span> <span className="font-medium">{preview.subject}</span>
               </p>

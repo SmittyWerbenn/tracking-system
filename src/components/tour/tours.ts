@@ -72,7 +72,7 @@ const ADMIN: TourDef = {
       target: "nav-laporan",
       path: adminPath("/pengaturan/laporan-otomatis"),
       title: "Pengaturan",
-      description: "Atur tracking, informasi CS, hari libur, dan <b>Laporan Otomatis</b> email harian per Client ID.",
+      description: "Atur tracking, informasi CS, hari libur, dan <b>Laporan Otomatis</b> lewat email per Client ID.",
     },
     { target: "nav-audit", path: adminPath("/audit-log"), title: "Audit Log", description: "Semua aksi penting tercatat di sini: siapa, kapan, dan apa yang diubah." },
     { target: "header-notif", title: "Notifikasi", description: "Pemberitahuan terbaru, misalnya permintaan pembatalan atau klaim order driver." },

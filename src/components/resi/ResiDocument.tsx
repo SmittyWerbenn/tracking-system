@@ -225,7 +225,7 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
               <p className="text-[8.5px] leading-[1.3] text-slate-700">Waktu Pickup</p>
               <p className="text-[10.5px] font-medium leading-[1.35] text-slate-900">{pickupJam ? `${pickupJam} WIB` : "-"}</p>
             </div>
-            <div className="min-h-[148px] min-w-0 [overflow-wrap:anywhere]">
+            <div className="min-h-[104px] min-w-0 [overflow-wrap:anywhere]">
               <p className="text-[8.5px] leading-[1.3] text-slate-700">Diterima oleh :</p>
               {shipment.pod ? (
                 <p className="text-[10.5px] font-semibold leading-[1.35] text-slate-900">{shipment.pod.namaPenerima}</p>
@@ -233,7 +233,7 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
                 <div className="h-[28px]" />
               )}
             </div>
-            <div className="min-h-[148px] min-w-0">
+            <div className="min-h-[104px] min-w-0">
               <p className="text-[8.5px] leading-[1.3] text-slate-700">Tanggal &amp; Waktu Diterima :</p>
               {shipment.pod ? (
                 <p className="text-[10.5px] font-medium leading-[1.35] text-slate-800">

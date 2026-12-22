@@ -10,7 +10,6 @@ import {
   Send,
   User,
   X,
-  Type,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -33,8 +32,7 @@ import { checkPhotoSize, compressImage } from "../../utils/compressImage";
 import { formatTanggalJam, formatTanggalPanjang, nowHHMM, todayISO } from "../../utils/format";
 import { effectiveSlaDays, etaFromPickup, firstPickupDate, slaBreakdownText } from "../../utils/sla";
 import { getHolidaySet } from "../../utils/holidays";
-import { TransitPresetChips } from "../../components/TransitPresetChips";
-import { DooringPresetChips } from "../../components/DooringPresetChips";
+import { DooringTemplateSelect, KeteranganTemplateSelect, TransitTemplateSelect } from "../../components/KeteranganTemplateSelect";
 import { lokasiIsSuggestion } from "../../utils/transitPresets";
 import { choiceDefaults, defaultChoice, getTrackingChoices, isHandoverChoice, isLtlShipment, isTrackingLocked, type TrackingChoice } from "../../utils/trackingChoices";
 
@@ -213,6 +211,7 @@ function UpdateTrackingForm() {
   }));
   const selectedTruck = trucksWithDriver.find((t) => t.id === truckId);
   const isSelesai = isHandoverChoice(choice);
+  const templates = choiceDefaults(choice, shipment, namaPenerima || shipment.penerima.nama).presets;
   const resolvedLokasi = isSelesai ? shipment.kotaTujuan : lokasi;
   // Asuransi & DO Balik live in the status form (below Informasi Truck) and save on their own: PATCH with the
   // shipment's current saved data. Turning Asuransi off clears koli + nilai; DO Balik on/off syncs do_balik_status (server-side).
@@ -799,35 +798,24 @@ function UpdateTrackingForm() {
                 onChange={(e) => setJam(e.target.value)}
               />
             </label>
-            <label className="block sm:col-span-2">
+            <div className="block sm:col-span-2">
               <span className="mb-1.5 block text-xs font-medium text-slate-600">Keterangan (opsional)</span>
-              {choice.ltlStage === "DOORING_SCHEDULED" && <DooringPresetChips onPick={setKeterangan} />}
+              {choice.ltlStage === "DOORING_SCHEDULED" && <DooringTemplateSelect value={keterangan} onPick={setKeterangan} />}
               {choice.type === "Dalam Perjalanan" && (
-                <TransitPresetChips shipment={shipment} onPick={(k, l) => { setKeterangan(k); if (lokasiIsSuggestion(lokasi, shipment)) setLokasi(l); }} />
+                <TransitTemplateSelect shipment={shipment} value={keterangan} extra={templates} onPick={(k, l) => { setKeterangan(k); if (l && lokasiIsSuggestion(lokasi, shipment)) setLokasi(l); }} />
               )}
-              {choice.ltlStage !== "DOORING_SCHEDULED" && choiceDefaults(choice, shipment, namaPenerima || shipment.penerima.nama).presets.length > 0 && (
-                <div className="mb-2 flex flex-wrap gap-2">
-                  {choiceDefaults(choice, shipment, namaPenerima || shipment.penerima.nama).presets.map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setKeterangan(p)}
-                      className="inline-flex items-start gap-2 rounded-xl px-3 py-2 text-left text-[15px] font-medium leading-snug border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                    >
-                      <Type size={16} className="mt-0.5 shrink-0 text-slate-500" aria-hidden />
-                      <span>{p}</span>
-                    </button>
-                  ))}
-                </div>
+              {choice.ltlStage !== "DOORING_SCHEDULED" && choice.type !== "Dalam Perjalanan" && templates.length > 0 && (
+                <KeteranganTemplateSelect options={templates} value={keterangan} onPick={setKeterangan} />
               )}
               <textarea
+                aria-label="Keterangan"
                 rows={3}
                 className={inputClass}
                 placeholder="Kosongkan jika tidak ada catatan khusus"
                 value={keterangan}
                 onChange={(e) => setKeterangan(e.target.value)}
               />
-            </label>
+            </div>
 
             {canWriteInternal && (
               <label className="block sm:col-span-2">

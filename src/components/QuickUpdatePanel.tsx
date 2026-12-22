@@ -4,8 +4,7 @@ import { useAuth } from "../store/AuthContext";
 import { useShipments } from "../store/ShipmentContext";
 import type { Shipment } from "../types";
 import { nowHHMM, todayISO } from "../utils/format";
-import { TransitPresetChips } from "./TransitPresetChips";
-import { DooringPresetChips } from "./DooringPresetChips";
+import { DooringTemplateSelect, TransitTemplateSelect } from "./KeteranganTemplateSelect";
 import { lokasiIsSuggestion } from "../utils/transitPresets";
 import { choiceDefaults, defaultChoice, getTrackingChoices, isHandoverChoice, type TrackingChoice } from "../utils/trackingChoices";
 import { LocationTextInput } from "./LocationTextInput";
@@ -141,13 +140,14 @@ export function QuickUpdatePanel({ shipment, onSaved }: Props) {
           </label>
         )}
 
-        <label className="block sm:col-span-2">
+        <div className="block sm:col-span-2">
           <span className="mb-1.5 block text-xs font-medium text-slate-600">Keterangan / Catatan (opsional)</span>
-          {choice.ltlStage === "DOORING_SCHEDULED" && <DooringPresetChips onPick={setKeterangan} />}
+          {choice.ltlStage === "DOORING_SCHEDULED" && <DooringTemplateSelect value={keterangan} onPick={setKeterangan} />}
           {type === "Dalam Perjalanan" && (
-            <TransitPresetChips shipment={shipment} onPick={(k, l) => { setKeterangan(k); if (lokasiIsSuggestion(lokasi, shipment)) setLokasi(l); }} />
+            <TransitTemplateSelect shipment={shipment} value={keterangan} onPick={(k, l) => { setKeterangan(k); if (l && lokasiIsSuggestion(lokasi, shipment)) setLokasi(l); }} />
           )}
           <textarea
+            aria-label="Keterangan"
             rows={2}
             maxLength={500}
             className={inputClass}
@@ -155,7 +155,7 @@ export function QuickUpdatePanel({ shipment, onSaved }: Props) {
             value={keterangan}
             onChange={(e) => setKeterangan(e.target.value)}
           />
-        </label>
+        </div>
 
         {canWriteInternal && (
           <label className="block sm:col-span-2">

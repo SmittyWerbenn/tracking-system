@@ -3,8 +3,7 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import type { Shipment, TimelineEvent, TimelineEventType } from "../types";
 import { getLtlStage } from "../utils/ltlPipeline";
 import { TIMELINE_EVENT_OPTIONS } from "../utils/status";
-import { TransitPresetChips } from "./TransitPresetChips";
-import { DooringPresetChips } from "./DooringPresetChips";
+import { DooringTemplateSelect, TransitTemplateSelect } from "./KeteranganTemplateSelect";
 import { lokasiIsSuggestion } from "../utils/transitPresets";
 import { LocationTextInput } from "./LocationTextInput";
 import { PhotoPickerBox } from "./PhotoPickerBox";
@@ -129,14 +128,14 @@ export function EditTimelineEventModal({ event, onSave, namaPenerima: initialPen
               <input type="text" maxLength={150} className={inputClass} value={penerima} onChange={(e) => setPenerima(e.target.value)} />
             </label>
           )}
-          <label className="block sm:col-span-2">
+          <div className="block sm:col-span-2">
             <span className="mb-1.5 block text-xs font-medium text-slate-600">Keterangan (opsional)</span>
-            {event.ltlStage === "DOORING_SCHEDULED" && <DooringPresetChips onPick={setKeterangan} />}
+            {event.ltlStage === "DOORING_SCHEDULED" && <DooringTemplateSelect value={keterangan} onPick={setKeterangan} />}
             {type === "Dalam Perjalanan" && route && (
-              <TransitPresetChips shipment={route} onPick={(k, l) => { setKeterangan(k); if (lokasiIsSuggestion(lokasi, route)) setLokasi(l); }} />
+              <TransitTemplateSelect shipment={route} value={keterangan} onPick={(k, l) => { setKeterangan(k); if (l && lokasiIsSuggestion(lokasi, route)) setLokasi(l); }} />
             )}
-            <textarea rows={3} maxLength={500} className={inputClass} value={keterangan} onChange={(e) => setKeterangan(e.target.value)} />
-          </label>
+            <textarea aria-label="Keterangan" rows={3} maxLength={500} className={inputClass} value={keterangan} onChange={(e) => setKeterangan(e.target.value)} />
+          </div>
           {allowPhotos && (
             <div className="sm:col-span-2">
               <span className="mb-1.5 block text-xs font-medium text-slate-600">Foto (Surat Jalan / POD / bukti)</span>

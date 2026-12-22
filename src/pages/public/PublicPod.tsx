@@ -9,6 +9,7 @@ import { formatTanggalPanjang, resiFilename } from "../../utils/format";
 import { downloadPhotosAsJpg } from "../../utils/podDownload";
 import { buildResiPdf, downloadResiPdf } from "../../utils/resiPdf";
 import { useSeo } from "../../utils/seo";
+import type { PodPhotoKind } from "../../utils/urls";
 import type { TimelineEvent } from "../../types";
 
 interface PublicPodResponse {
@@ -17,20 +18,22 @@ interface PublicPodResponse {
 }
 
 type Group = "barang" | "suratJalan";
-const GROUPS: { key: Group; title: string; subtitle: string; pdfTitle: string }[] = [
-  { key: "barang", title: "POD Photo", subtitle: "Foto barang saat diterima", pdfTitle: "POD Photo - Foto Barang" },
-  { key: "suratJalan", title: "Photo & Signature", subtitle: "Foto surat jalan bertanda tangan", pdfTitle: "Photo & Signature - Foto Surat Jalan" },
+// Nama tampilan (keputusan owner 2026-12-22): foto barang = "Receive Photo", foto surat jalan bertanda tangan = "POD Photo".
+const GROUPS: { key: Group; kind: PodPhotoKind; title: string; subtitle: string; pdfTitle: string }[] = [
+  { key: "barang", kind: "receive", title: "Receive Photo", subtitle: "Foto barang saat diterima", pdfTitle: "Receive Photo - Foto Barang" },
+  { key: "suratJalan", kind: "pod", title: "POD Photo", subtitle: "Foto surat jalan bertanda tangan", pdfTitle: "POD Photo - Foto Surat Jalan" },
 ];
 
-/** gms-logistics.id/photo-sign/view/awb/{AWB}: POD Photo + Photo & Signature tanpa login dan tanpa CAPTCHA
- * (dibatasi rate limit per IP di server). Ganti AWB di akhir link untuk membuka pengiriman lain. */
+/** gms-logistics.id/photo-sign/view/awb/{AWB}[/receive|/pod]: Receive Photo dan/atau POD Photo tanpa login dan
+ * tanpa CAPTCHA (dibatasi rate limit per IP di server). Ganti AWB di link untuk membuka pengiriman lain. */
 export default function PublicPod() {
-  const { awb = "" } = useParams();
+  const { awb = "", kind } = useParams();
+  const only = kind === "receive" || kind === "pod" ? kind : undefined;
   // key: a new AWB in the link (or "Cek AWB lain") starts fresh.
-  return <PublicPodView key={awb} awb={awb.trim().toUpperCase()} />;
+  return <PublicPodView key={`${awb}/${only ?? ""}`} awb={awb.trim().toUpperCase()} only={only} />;
 }
 
-function PublicPodView({ awb }: { awb: string }) {
+function PublicPodView({ awb, only }: { awb: string; only?: PodPhotoKind }) {
   const navigate = useNavigate();
   const [state, setState] = useState<"loading" | "ready" | "notfound" | "error">("loading");
   const [data, setData] = useState<{ shipment: ResiShipment; photos: PublicPodResponse["podPhotos"] } | null>(null);
@@ -104,7 +107,7 @@ function PublicPodView({ awb }: { awb: string }) {
       onSubmit={(e) => {
         e.preventDefault();
         const next = otherAwb.trim().toUpperCase();
-        if (next) navigate(`/photo-sign/view/awb/${encodeURIComponent(next)}`);
+        if (next) navigate(`/photo-sign/view/awb/${encodeURIComponent(next)}${only ? `/${only}` : ""}`);
         setOtherAwb("");
       }}
     >
@@ -173,7 +176,7 @@ function PublicPodView({ awb }: { awb: string }) {
       {errorMsg && <p className="mt-3 text-sm text-red-600">{errorMsg}</p>}
 
       <div className="mt-5 space-y-4">
-        {GROUPS.map((g) => (
+        {GROUPS.filter((g) => !only || g.kind === only).map((g) => (
           <PodPhotoPanel
             key={g.key}
             title={g.title}

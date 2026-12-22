@@ -59,8 +59,12 @@ export function publicResiUrl(resiToken: string): string {
   return `${PUBLIC_BASE_URL}/resi/${resiToken}`;
 }
 
-/** Public POD link for one AWB (POD Photo + Photo & Signature, no login; the page asks for a CAPTCHA).
- * Swap the AWB at the end to open another shipment. */
-export function publicPodUrl(awb: string): string {
-  return `${PUBLIC_BASE_URL}/photo-sign/view/awb/${encodeURIComponent(awb)}`;
+/** Which POD photo a public link opens: "receive" = Receive Photo (foto barang saat diterima),
+ * "pod" = POD Photo (foto surat jalan bertanda tangan). */
+export type PodPhotoKind = "receive" | "pod";
+
+/** Public POD link for one AWB (no login, rate-limited per IP). Without `kind` it shows both Receive Photo and
+ * POD Photo; with `kind` only that one. Swap the AWB in the link to open another shipment. */
+export function publicPodUrl(awb: string, kind?: PodPhotoKind): string {
+  return `${PUBLIC_BASE_URL}/photo-sign/view/awb/${encodeURIComponent(awb)}${kind ? `/${kind}` : ""}`;
 }

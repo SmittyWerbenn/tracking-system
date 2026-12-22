@@ -110,8 +110,8 @@ export default function ShipmentDetail() {
   // sender's phone, email and address - only the sender's name and city remain.
   // Ctrl+P prints the Internal version; the External button switches the page
   // to external mode just for that print, then back after printing.
-  // POD downloads (status Selesai / Terkirim): "POD Photo" = Resi External +
-  // foto barang serah terima, "Photo & Signature" = Resi External + foto surat
+  // POD downloads (status Selesai / Terkirim): "Receive Photo" = Resi External +
+  // foto barang serah terima, "POD Photo" = Resi External + foto surat
   // jalan (bertanda tangan); the photos print on their own page after the resi.
   const [resiType, setResiType] = useState<PrintMode>("internal");
   // Default External: versi yang dikirim ke customer.
@@ -119,7 +119,7 @@ export default function ShipmentDetail() {
   const [pdfBusy, setPdfBusy] = useState<string | null>(null);
   const [linkState, setLinkState] = useState<"idle" | "busy" | "copied">("idle");
   const [manualLink, setManualLink] = useState<string | null>(null);
-  // POD Photo / Photo & Signature: preview first, then Unduh PDF / Unduh JPG from the dialog.
+  // Receive Photo / POD Photo: preview first, then Unduh PDF / Unduh JPG from the dialog.
   const [podView, setPodView] = useState<"pod-barang" | "pod-surat-jalan" | null>(null);
   const [jpgBusy, setJpgBusy] = useState(false);
   const [podLinkCopied, setPodLinkCopied] = useState(false);
@@ -260,9 +260,9 @@ export default function ShipmentDetail() {
       const title = `${resiFilename(shipment.awb, shipment.penerima.nama)} (${PRINT_MODE_LABEL[type]})`;
       const podPages =
         type === "pod-barang"
-          ? [{ title: "POD Photo - Foto Barang", awb: shipment.awb, urls: podBarangUrls }]
+          ? [{ title: "Receive Photo - Foto Barang", awb: shipment.awb, urls: podBarangUrls }]
           : type === "pod-surat-jalan"
-            ? [{ title: "Photo & Signature - Foto Surat Jalan", awb: shipment.awb, urls: podSuratJalanUrls }]
+            ? [{ title: "POD Photo - Foto Surat Jalan", awb: shipment.awb, urls: podSuratJalanUrls }]
             : [];
       const pdf = await buildResiPdf(el, { title, podPages });
       if (action === "print") printResiPdf(pdf, win);
@@ -398,7 +398,7 @@ export default function ShipmentDetail() {
               title="Lihat foto barang saat diterima, lalu unduh PDF / JPG"
               className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300 bg-cyan-50 px-3.5 py-2 text-sm font-medium text-cyan-800 hover:bg-cyan-100 disabled:opacity-60"
             >
-              <Eye size={15} /> POD Photo
+              <Eye size={15} /> Receive Photo
             </button>
           )}
           {podSuratJalanUrls.length > 0 && (
@@ -407,7 +407,7 @@ export default function ShipmentDetail() {
               title="Lihat foto surat jalan bertanda tangan, lalu unduh PDF / JPG"
               className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3.5 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100 disabled:opacity-60"
             >
-              <Eye size={15} /> Photo &amp; Signature
+              <Eye size={15} /> POD Photo
             </button>
           )}
         </div>
@@ -428,7 +428,7 @@ export default function ShipmentDetail() {
             <button
               type="button"
               onClick={copyPodLink}
-              title="Salin link POD Photo & Photo & Signature (bisa dibuka tanpa login)"
+              title="Salin link Receive Photo & POD Photo (bisa dibuka tanpa login)"
               className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300 bg-cyan-50 px-3.5 py-2 text-sm font-medium text-cyan-800 hover:bg-cyan-100"
             >
               {podLinkCopied ? <Check size={15} className="text-emerald-600" /> : <Link2 size={15} />}
@@ -869,6 +869,7 @@ export default function ShipmentDetail() {
         pdfBusy={!!podView && pdfBusy === `download-${podView}`}
         onDownloadJpg={downloadPodJpg}
         jpgBusy={jpgBusy}
+        shareUrl={canCopyResiLink && podView ? publicPodUrl(shipment.awb, podView === "pod-barang" ? "receive" : "pod") : undefined}
       />
     </AdminLayout>
   );
@@ -878,8 +879,8 @@ type PrintMode = "internal" | "external" | "pod-barang" | "pod-surat-jalan";
 const PRINT_MODE_LABEL: Record<PrintMode, string> = {
   internal: "Internal",
   external: "External",
-  "pod-barang": "POD Photo",
-  "pod-surat-jalan": "Photo & Signature",
+  "pod-barang": "Receive Photo",
+  "pod-surat-jalan": "POD Photo",
 };
 
 /** Superadmin/Admin: edit Tanggal & Jam Order on a Closed shipment (full Edit Resi is locked then). ETA/KPI unchanged. */

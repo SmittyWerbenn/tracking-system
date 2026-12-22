@@ -14,7 +14,7 @@ account_id = "aea7460c185f9ed038f60167b730c47b"
 #   0 10 * * *  = 17:00 WIB  daily shipment report (00:00–17:00 WIB)
 #   0 19 * * *  = 02:00 WIB  nightly Recycle Bin cleanup (captcha purge only)
 [triggers]
-crons = ["0 4 * * *", "0 10 * * *", "0 19 * * *"]
+crons = ["0 4 * * *", "0 10 * * *", "0 19 * * *", "0 * * * *"]
 
 [vars]
 ALLOWED_ORIGINS = "https://gms-logistics.id,https://admin.gms-logistics.id,https://driver.gms-logistics.id,https://smittywerbenn.github.io"

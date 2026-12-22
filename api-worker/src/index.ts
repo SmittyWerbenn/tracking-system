@@ -99,6 +99,9 @@ function withSecurity(headers: Headers): Headers {
   return headers;
 }
 
+/** Must match the hourly entry in wrangler.toml [triggers]. */
+const CLIENT_REPORT_CRON = "0 * * * *";
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const allowedOrigins = env.ALLOWED_ORIGINS.split(",").map((o) => o.trim());
@@ -155,6 +158,18 @@ export default {
     }
   },
   async scheduled(event: ScheduledController, env: Env): Promise<void> {
+    // Laporan Otomatis per Client ID: every setting has its own hour(s), so this cron fires every hour. It is
+    // separate from the crons below, which keep driving the admin daily report and the cleanup.
+    if (event.cron === CLIENT_REPORT_CRON) {
+      if (env.DAILY_REPORT_ENABLED === "false") return;
+      try {
+        await runClientReports(env, new Date(event.scheduledTime));
+      } catch (err) {
+        console.error(JSON.stringify({ module: "ClientReport", event: "scheduled_error", cron: event.cron, error: err instanceof Error ? err.message : String(err) }));
+      }
+      return;
+    }
+
     // Captcha cleanup runs on the nightly 19:00 UTC cron (same as before).
     await purgeCaptchaData(env);
 
@@ -174,19 +189,6 @@ export default {
       } catch (err) {
         console.error(JSON.stringify({
           module: "DailyReport",
-          event: "scheduled_error",
-          cron: event.cron,
-          slot,
-          error: err instanceof Error ? err.message : String(err),
-        }));
-      }
-      // Laporan Otomatis per Client ID (only clients set to Aktif). Separate try so a failure in one
-      // report type never blocks the other.
-      try {
-        await runClientReports(env, slot);
-      } catch (err) {
-        console.error(JSON.stringify({
-          module: "ClientReport",
           event: "scheduled_error",
           cron: event.cron,
           slot,

@@ -1,16 +1,20 @@
-// Laporan harian otomatis per Client ID - extends the admin daily report (dailyReport.ts) with one email per
-// client that has an ACTIVE row in client_report_settings. Same schedule (11:00 / 17:00 WIB cron), but
-// the period is the running month (created from the 1st up to the slot time today, any status; owner decision
-// 2026-12-22, because a today-only report was empty on most days). Each email only carries the shipments of that
-// client, plus any extra Client IDs an admin added to the setting (client_ids_tambahan), and only client-facing
-// columns (never Keterangan Internal, truck / driver, or who created it).
+// Laporan otomatis per Client ID - extends the admin daily report (dailyReport.ts) with one email per client that
+// has an ACTIVE row in client_report_settings. Each setting chooses its own data (status filter, period), schedule
+// (daily / weekly, one or two whole hours WIB) and recipients (To / CC / BCC). An hourly cron sends what is due.
+// Each email only carries the shipments of that client, plus any extra Client IDs an admin added to the setting
+// (client_ids_tambahan). The CSV is the same file as the client-facing "Data Pengiriman" export (shipmentCsv.ts).
 //
 // Double sends are prevented by the unique (client_id, tanggal, slot) index on client_report_runs: the run row is
 // claimed with INSERT ... ON CONFLICT DO NOTHING before anything is sent. Every send and every settings change is
 // written to audit_log as well.
 
-import { csvCell, statusGroup, type ReportSlot } from "./dailyReport";
-import { timelineOrderSql } from "./status";
+import type { Shipment } from "../../src/types";
+import { exportFilePrefix } from "../../src/utils/format";
+import { shipmentsCsvText } from "../../src/utils/shipmentCsv";
+import { toShipment, type RawShipmentSummary } from "../../src/utils/shipmentMapper";
+import { statusGroup } from "./dailyReport";
+import { loadHolidays } from "./holidays";
+import { ON_PROCESS_EXCLUDED_STATUSES, SHIPMENT_LIST_SELECT, forActor, shipmentSummary } from "./routes/shipments";
 import { writeAuditLog } from "./audit";
 import { newId } from "./crypto";
 import { wibNow } from "./wib";
@@ -36,7 +40,31 @@ export const MAX_RECIPIENTS = 20;
 export const MAX_EXTRA_CLIENTS = 20;
 const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
-export interface ClientReportSettings {
+export type StatusFilter = "semua" | "proses";
+export type Periode = "bulan" | "dari" | "semua";
+export type Frekuensi = "harian" | "mingguan";
+
+/** Which shipments a report contains. */
+export interface ReportData {
+  statusFilter: StatusFilter;
+  periode: Periode;
+  /** First order date (YYYY-MM-DD) for periode "dari", else null. */
+  tanggalMulai: string | null;
+}
+
+/** When a report is sent: whole hours WIB. */
+export interface ReportSchedule {
+  frekuensi: Frekuensi;
+  /** 1 = Senin .. 7 = Minggu; only used when frekuensi is "mingguan". */
+  hariKirim: number;
+  jam1: number;
+  jam2: number | null;
+}
+
+export const DEFAULT_DATA: ReportData = { statusFilter: "semua", periode: "bulan", tanggalMulai: null };
+export const DEFAULT_SCHEDULE: ReportSchedule = { frekuensi: "harian", hariKirim: 1, jam1: 11, jam2: 17 };
+
+export interface ClientReportSettings extends ReportData, ReportSchedule {
   clientId: string;
   /** Other Client IDs whose shipments are included in the same email (never contains clientId itself). */
   extraClientIds: string[];
@@ -45,6 +73,7 @@ export interface ClientReportSettings {
   body: string;
   to: string[];
   cc: string[];
+  bcc: string[];
   diubahOleh: string | null;
   diubahPada: string | null;
 }
@@ -56,7 +85,15 @@ interface SettingsRow {
   body: string;
   penerima_to: string;
   penerima_cc: string;
+  penerima_bcc: string;
   client_ids_tambahan: string;
+  filter_status: string;
+  periode: string;
+  tanggal_mulai: string | null;
+  frekuensi: string;
+  hari_kirim: number;
+  jam_1: number;
+  jam_2: number | null;
   diubah_oleh: string | null;
   diubah_pada: string | null;
 }
@@ -79,6 +116,14 @@ export function rowToSettings(row: SettingsRow): ClientReportSettings {
     body: row.body,
     to: parseList(row.penerima_to),
     cc: parseList(row.penerima_cc),
+    bcc: parseList(row.penerima_bcc),
+    statusFilter: row.filter_status === "proses" ? "proses" : "semua",
+    periode: row.periode === "dari" || row.periode === "semua" ? row.periode : "bulan",
+    tanggalMulai: row.tanggal_mulai,
+    frekuensi: row.frekuensi === "mingguan" ? "mingguan" : "harian",
+    hariKirim: row.hari_kirim,
+    jam1: row.jam_1,
+    jam2: row.jam_2,
     diubahOleh: row.diubah_oleh,
     diubahPada: row.diubah_pada,
   };
@@ -124,93 +169,60 @@ export function periodeBulanan(iso: string): string {
   return iso === awalBulan(iso) ? tanggalPanjang(iso) : `1 - ${tanggalPanjang(iso)}`;
 }
 
+/** First order date a report covers; null = no lower limit. */
+export function startDate(data: ReportData, date: string): string | null {
+  if (data.periode === "semua") return null;
+  if (data.periode === "dari" && data.tanggalMulai) return data.tanggalMulai;
+  return awalBulan(date);
+}
+
+/** Text of {periode} for a report sent on `date`. */
+export function periodeText(data: ReportData, date: string): string {
+  if (data.periode === "semua") return `awal - ${tanggalPanjang(date)}`;
+  if (data.periode === "dari" && data.tanggalMulai) {
+    return data.tanggalMulai === date ? tanggalPanjang(date) : `${tanggalPanjang(data.tanggalMulai)} - ${tanggalPanjang(date)}`;
+  }
+  return periodeBulanan(date);
+}
+
+/** 1 = Senin .. 7 = Minggu for a YYYY-MM-DD date. */
+export function hariKe(iso: string): number {
+  return new Date(`${iso}T00:00:00Z`).getUTCDay() || 7;
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-export interface ClientShipmentRow {
-  customer_id: string;
-  awb: string;
-  tanggal_dibuat: string;
-  jam_dibuat: string;
-  reference: string | null;
-  pengirim_nama: string;
-  penerima_nama: string;
-  kota_asal: string;
-  kota_tujuan: string;
-  layanan: string;
-  berat_kg: number;
-  jumlah_koli: number;
-  asuransi: number;
-  estimasi_tiba: string | null;
-  status: string;
-  last_keterangan: string | null;
-}
-
-/** Client-facing columns only - no Keterangan Internal, truck, driver or creator. */
-const CSV_COLUMNS = [
-  "AWB",
-  "Tanggal Dibuat",
-  "Jam Dibuat",
-  "Referensi",
-  "Pengirim",
-  "Penerima",
-  "Kota Asal",
-  "Kota Tujuan",
-  "Layanan",
-  "Berat Final (Kg)",
-  "Jumlah Koli",
-  "Asuransi",
-  "Estimasi Tiba",
-  "Status",
-  "Keterangan Tracking Terbaru",
-];
-
-/** `withClientId` adds a leading Client ID column, for reports that combine several Client IDs. */
-export function buildClientCsv(rows: ClientShipmentRow[], withClientId = false): string {
-  const lines = [(withClientId ? ["Client ID", ...CSV_COLUMNS] : CSV_COLUMNS).join(",")];
-  for (const r of rows) {
-    lines.push(
-      [
-        ...(withClientId ? [r.customer_id] : []),
-        r.awb,
-        r.tanggal_dibuat,
-        r.jam_dibuat,
-        r.reference ?? "",
-        r.pengirim_nama,
-        r.penerima_nama,
-        r.kota_asal,
-        r.kota_tujuan,
-        r.layanan,
-        r.berat_kg,
-        r.jumlah_koli,
-        r.asuransi ? "Ya" : "Tidak",
-        r.estimasi_tiba ?? "",
-        r.status,
-        r.last_keterangan ?? "",
-      ]
-        .map(csvCell)
-        .join(","),
-    );
+/** Shipments of the given Client IDs up to `date` at `cutoff` (HH:mm), newest first like Data Pengiriman.
+ * Rows are reduced to what a Client account may see (no Keterangan Internal, no Mitra). */
+export async function fetchClientShipments(
+  db: D1Database,
+  clientIds: string[],
+  data: ReportData,
+  date: string,
+  cutoff: string,
+): Promise<Shipment[]> {
+  const where = [
+    "s.deleted_at IS NULL",
+    `s.customer_id IN (${clientIds.map(() => "?").join(", ")})`,
+    "(s.tanggal_dibuat < ? OR (s.tanggal_dibuat = ? AND s.jam_dibuat <= ?))",
+  ];
+  const params: unknown[] = [...clientIds, date, date, cutoff];
+  const from = startDate(data, date);
+  if (from) {
+    where.push("s.tanggal_dibuat >= ?");
+    params.push(from);
   }
-  return "\uFEFF" + lines.join("\r\n");
-}
-
-/** Shipments created from the 1st of the month up to `date` at `cutoff` (HH:mm), any status. */
-export async function fetchClientShipments(db: D1Database, clientIds: string[], date: string, cutoff: string): Promise<ClientShipmentRow[]> {
+  if (data.statusFilter === "proses") {
+    where.push(`s.status NOT IN (${ON_PROCESS_EXCLUDED_STATUSES.map(() => "?").join(", ")})`);
+    params.push(...ON_PROCESS_EXCLUDED_STATUSES);
+  }
   const rows = await db
-    .prepare(
-      `SELECT s.customer_id, s.awb, s.tanggal_dibuat, s.jam_dibuat, s.reference, s.pengirim_nama, s.penerima_nama, s.kota_asal, s.kota_tujuan,
-              s.layanan, s.berat_kg, s.jumlah_koli, s.asuransi, s.estimasi_tiba, s.status,
-              (SELECT e.keterangan FROM shipment_timeline_events e WHERE e.awb = s.awb ORDER BY ${timelineOrderSql("DESC", "e")} LIMIT 1) AS last_keterangan
-       FROM shipments s
-       WHERE s.customer_id IN (${clientIds.map(() => "?").join(", ")}) 
-         AND s.tanggal_dibuat >= ? AND (s.tanggal_dibuat < ? OR (s.tanggal_dibuat = ? AND s.jam_dibuat <= ?)) AND s.deleted_at IS NULL
-       ORDER BY s.tanggal_dibuat ASC, s.jam_dibuat ASC, s.awb ASC`,
-    )
-    .bind(...clientIds, awalBulan(date), date, date, cutoff)
-    .all<ClientShipmentRow>();
-  return rows.results ?? [];
+    .prepare(`${SHIPMENT_LIST_SELECT}\nWHERE ${where.join(" AND ")}\nORDER BY s.tanggal_dibuat DESC, s.jam_dibuat DESC, s.awb ASC`)
+    .bind(...params)
+    .all<Record<string, unknown>>();
+  return (rows.results ?? []).map((r) => toShipment(forActor(shipmentSummary(r), "Client") as unknown as RawShipmentSummary));
 }
 
 const GROUP_LABEL: Record<string, string> = { Terikirim: "Terkirim" };
@@ -221,7 +233,7 @@ function summaryRow(label: string, count: number): string {
 
 /** Email HTML: the admin's body text (escaped, line breaks kept) + a status summary, and a count per
  * Client ID (zero included) when the report combines several. */
-export function buildClientHtml(bodyText: string, rows: ClientShipmentRow[], namaClient: string, clientIds: string[] = []): string {
+export function buildClientHtml(bodyText: string, rows: Shipment[], namaClient: string, clientIds: string[] = [], statusFilter: StatusFilter = "semua"): string {
   const counts = new Map<string, number>();
   for (const r of rows) {
     const g = statusGroup(r.status);
@@ -233,7 +245,7 @@ export function buildClientHtml(bodyText: string, rows: ClientShipmentRow[], nam
     .map((g) => summaryRow(GROUP_LABEL[g] ?? g, counts.get(g) ?? 0))
     .join("");
   const perClient =
-    clientIds.length > 1 ? clientIds.map((id) => summaryRow(id, rows.filter((r) => r.customer_id === id).length)).join("") : "";
+    clientIds.length > 1 ? clientIds.map((id) => summaryRow(id, rows.filter((r) => r.customerId === id).length)).join("") : "";
   const body = escapeHtml(bodyText).replace(/\r?\n/g, "<br>");
   return `<!DOCTYPE html>
 <html lang="id">
@@ -246,6 +258,7 @@ export function buildClientHtml(bodyText: string, rows: ClientShipmentRow[], nam
     </td></tr>
     <tr><td style="padding:24px 28px;font-size:14px;line-height:1.6;color:#334155;">
       <div>${body}</div>
+      ${statusFilter === "proses" ? `<p style="margin:16px 0 0;">Laporan ini hanya berisi pengiriman yang masih on proses (belum terkirim).</p>` : ""}
       ${
         perClient
           ? `<h2 style="margin:24px 0 8px;font-size:14px;color:#071B41;">Jumlah per Client ID</h2>
@@ -263,10 +276,6 @@ export function buildClientHtml(bodyText: string, rows: ClientShipmentRow[], nam
   </table>
 </body>
 </html>`;
-}
-
-export function slotLabel(slot: ReportSlot): string {
-  return slot === "11" ? "11:00" : "17:00";
 }
 
 export async function clientName(db: D1Database, clientId: string): Promise<string> {
@@ -305,15 +314,15 @@ export interface RenderedReport {
 export async function renderClientReport(
   db: D1Database,
   clientId: string,
-  tpl: { subject: string; body: string; extraClientIds: string[] },
+  tpl: ReportData & { subject: string; body: string; extraClientIds: string[] },
   date: string,
-  slot: ReportSlot,
+  /** HH:mm WIB: orders created later than this are not in the report. */
+  cutoff: string,
 ): Promise<RenderedReport> {
-  const cutoff = slotLabel(slot);
   const clientIds = await reportClientIds(db, clientId, tpl.extraClientIds);
-  const combined = clientIds.length > 1;
-  const [rows, names] = await Promise.all([
-    fetchClientShipments(db, clientIds, date, cutoff),
+  const [rows, holidays, names] = await Promise.all([
+    fetchClientShipments(db, clientIds, tpl, date, cutoff),
+    loadHolidays(db),
     Promise.all(clientIds.map((id) => clientName(db, id))),
   ]);
   const nama = [...new Set(names)].join(", ");
@@ -321,7 +330,7 @@ export async function renderClientReport(
     client_id: clientIds.join(", "),
     nama_client: nama,
     tanggal: tanggalPanjang(date),
-    periode: periodeBulanan(date),
+    periode: periodeText(tpl, date),
     jam_laporan: `${cutoff} WIB`,
     jumlah_pengiriman: String(rows.length),
   };
@@ -330,20 +339,22 @@ export async function renderClientReport(
   return {
     subject,
     bodyText,
-    html: buildClientHtml(bodyText, rows, nama, clientIds),
-    csv: buildClientCsv(rows, combined),
-    csvFilename: `laporan_${clientIds.slice(0, 3).join("_")}${clientIds.length > 3 ? "_dll" : ""}_${date}_${slot}00.csv`,
+    html: buildClientHtml(bodyText, rows, nama, clientIds, tpl.statusFilter),
+    csv: shipmentsCsvText(rows, { holidays }),
+    // Same name as the Data Pengiriman download. Mail headers are not encoded by the mailer, so keep it ASCII.
+    csvFilename: `${exportFilePrefix(clientIds, (id) => names[clientIds.indexOf(id)])}_data-pengiriman-${date}.csv`.replace(/[^\x20-\x7e]/g, "_"),
     clientIds,
     total: rows.length,
     values,
   };
 }
 
-async function sendEmail(env: Env, to: string[], cc: string[], r: RenderedReport): Promise<{ ok: boolean; error?: string }> {
+async function sendEmail(env: Env, to: string[], cc: string[], bcc: string[], r: RenderedReport): Promise<{ ok: boolean; error?: string }> {
   return postSendReport(env, {
     to: to[0],
     toList: to,
     cc,
+    ...(bcc.length ? { bcc } : {}),
     subject: r.subject,
     html: r.html,
     csvContent: r.csv,
@@ -351,8 +362,8 @@ async function sendEmail(env: Env, to: string[], cc: string[], r: RenderedReport
   });
 }
 
-function recipientsText(to: string[], cc: string[]): string {
-  return `To: ${to.join(", ")}${cc.length ? `; CC: ${cc.join(", ")}` : ""}`;
+function recipientsText({ to, cc, bcc }: Pick<ClientReportSettings, "to" | "cc" | "bcc">): string {
+  return `To: ${to.join(", ")}${cc.length ? `; CC: ${cc.join(", ")}` : ""}${bcc.length ? `; BCC: ${bcc.join(", ")}` : ""}`;
 }
 
 export interface ClientRunResult {
@@ -363,34 +374,34 @@ export interface ClientRunResult {
 }
 
 /**
- * Sends one client's report. `slot` "test" = Kirim Uji Sekarang (always sends, even when Non-aktif; never blocks
- * or is blocked by the scheduled runs). Scheduled slots claim (client, date, slot) first so a re-fired cron
+ * Sends one client's report with the orders created up to `cutoff` (HH:mm). `slot` "test" = Kirim Uji Sekarang
+ * (always sends, even when Non-aktif; never blocks or is blocked by the scheduled runs). Scheduled slots
+ * ("00".."23") claim (client, date, slot) first so a re-fired cron
  * cannot send twice.
  */
 export async function sendClientReport(
   env: Env,
   settings: ClientReportSettings,
-  opts: { date: string; slot: ReportSlot; test?: boolean; actor?: AuthedUser | null },
+  opts: { date: string; slot: string; cutoff: string; actor?: AuthedUser | null },
 ): Promise<ClientRunResult> {
   const { clientId } = settings;
   if (!settings.to.length) return { clientId, status: "failed", error: "Belum ada email penerima (To)." };
   const runId = newId();
   const now = new Date().toISOString();
-  const slotKey = opts.test ? "test" : opts.slot;
   const claim = await env.DB.prepare(
     `INSERT INTO client_report_runs (id, client_id, tanggal, slot, status, penerima, dikirim_oleh, created_at)
      VALUES (?, ?, ?, ?, 'sending', ?, ?, ?)
      ON CONFLICT DO NOTHING`,
   )
-    .bind(runId, clientId, opts.date, slotKey, recipientsText(settings.to, settings.cc), opts.actor?.nama ?? "System", now)
+    .bind(runId, clientId, opts.date, opts.slot, recipientsText(settings), opts.actor?.nama ?? "System", now)
     .run();
   if (!claim.meta.changes) return { clientId, status: "skipped", error: "Sudah dikirim pada jadwal ini." };
 
   let rendered: RenderedReport | null = null;
   let result: { ok: boolean; error?: string };
   try {
-    rendered = await renderClientReport(env.DB, clientId, settings, opts.date, opts.slot);
-    result = await sendEmail(env, settings.to, settings.cc, rendered);
+    rendered = await renderClientReport(env.DB, clientId, settings, opts.date, opts.cutoff);
+    result = await sendEmail(env, settings.to, settings.cc, settings.bcc, rendered);
   } catch (err) {
     result = { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
@@ -401,24 +412,31 @@ export async function sendClientReport(
     action: result.ok ? "CLIENT_REPORT_SENT" : "CLIENT_REPORT_FAILED",
     actionLabel: result.ok ? "CLIENT REPORT SENT" : "CLIENT REPORT FAILED",
     module: "LaporanOtomatis",
-    description: `client=${rendered?.clientIds.join(",") ?? clientId}|date=${opts.date}|slot=${slotKey}|count=${rendered?.total ?? "-"}|${recipientsText(settings.to, settings.cc)}${result.ok ? "" : `|error=${result.error ?? "unknown"}`}`,
+    description: `client=${rendered?.clientIds.join(",") ?? clientId}|date=${opts.date}|slot=${opts.slot}|count=${rendered?.total ?? "-"}|${recipientsText(settings)}${result.ok ? "" : `|error=${result.error ?? "unknown"}`}`,
   });
   return { clientId, status: result.ok ? "sent" : "failed", total: rendered?.total, error: result.error };
 }
 
-/** Cron entry: every ACTIVE client setting gets its report; Non-aktif ones are not touched at all. */
-export async function runClientReports(env: Env, slot: ReportSlot, dateOverride?: string): Promise<ClientRunResult[]> {
-  const date = dateOverride ?? wibNow().tanggal;
+/** True when this report must go out on `date` at `hour` (WIB). */
+export function isDue(s: ReportSchedule, date: string, hour: number): boolean {
+  if (s.jam1 !== hour && s.jam2 !== hour) return false;
+  return s.frekuensi === "harian" || s.hariKirim === hariKe(date);
+}
+
+/** Hourly cron entry: sends every ACTIVE report that is due at this WIB hour; Non-aktif ones are not touched at all. */
+export async function runClientReports(env: Env, now: Date = new Date()): Promise<ClientRunResult[]> {
+  const { tanggal: date, jam } = wibNow(now);
+  const slot = jam.slice(0, 2);
   const rows = await env.DB.prepare(`SELECT * FROM client_report_settings WHERE aktif = 1 ORDER BY client_id`).all<SettingsRow>();
   const results: ClientRunResult[] = [];
-  for (const row of rows.results ?? []) {
-    const settings = rowToSettings(row);
+  for (const settings of (rows.results ?? []).map(rowToSettings)) {
+    if (!isDue(settings, date, Number(slot))) continue;
     try {
-      results.push(await sendClientReport(env, settings, { date, slot }));
+      results.push(await sendClientReport(env, settings, { date, slot, cutoff: `${slot}:00` }));
     } catch (err) {
       results.push({ clientId: settings.clientId, status: "failed", error: err instanceof Error ? err.message : String(err) });
     }
   }
-  console.log(JSON.stringify({ module: "ClientReport", event: "done", date, slot, results }));
+  if (results.length) console.log(JSON.stringify({ module: "ClientReport", event: "done", date, slot, results }));
   return results;
 }

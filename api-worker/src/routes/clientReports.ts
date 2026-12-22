@@ -174,7 +174,7 @@ export function registerClientReportRoutes(router: Router) {
     return ok({ settings: await loadSettings(ctx.env.DB, clientId) });
   });
 
-  // Pratinjau: subject + email HTML dari isian form (belum disimpan), dengan data pengiriman hari ini.
+  // Pratinjau: subject + email HTML dari isian form (belum disimpan), dengan data pengiriman bulan berjalan.
   router.post("/api/admin/client-reports/:clientId/preview", async (ctx: Ctx, params) => {
     requirePermission(ctx, "client_reports.manage");
     const clientId = await requireClient(ctx, params.clientId);
@@ -189,7 +189,7 @@ export function registerClientReportRoutes(router: Router) {
     return ok({ subject: r.subject, html: r.html, bodyText: r.bodyText, total: r.total, csvFilename: r.csvFilename, values: r.values });
   });
 
-  // Kirim Uji Sekarang: pengaturan TERSIMPAN, data hari ini s.d. jadwal terdekat; tetap terkirim walau Non-aktif.
+  // Kirim Uji Sekarang: pengaturan TERSIMPAN, data bulan berjalan s.d. jadwal terdekat; tetap terkirim walau Non-aktif.
   router.post("/api/admin/client-reports/:clientId/test", async (ctx: Ctx, params) => {
     const actor = requirePermission(ctx, "client_reports.manage");
     const clientId = await requireClient(ctx, params.clientId);

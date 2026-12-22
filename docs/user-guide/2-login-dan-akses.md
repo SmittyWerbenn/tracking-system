@@ -143,7 +143,7 @@ belum dikonfigurasi" — hubungi admin GMS melalui cara lain.
 
 ## 3.10 Asisten GMS (Chatbot AI)
 
-Ikon robot di kanan bawah membuka **Asisten GMS**, chatbot AI yang menjawab dalam Bahasa Indonesia (atau Bahasa Inggris jika Anda menulis dalam Bahasa Inggris).
+Di HP, tombol bulat berikon robot di kanan bawah (di laptop: bar "Tanya apa saja" di bagian bawah layar) membuka **Asisten GMS**, chatbot AI yang menjawab dalam Bahasa Indonesia (atau Bahasa Inggris jika Anda menulis dalam Bahasa Inggris).
 
 | Lokasi | Yang bisa dijawab |
 |---|---|

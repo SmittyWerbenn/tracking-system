@@ -13,16 +13,16 @@ export function ResiKop({ className = "" }: { className?: string }) {
   const hotline = helpPhoneDisplay.trim();
   return (
     <div className={`order-first shrink-0 items-center gap-3 ${className}`}>
-      <img src={gmsLogoMark} alt="" className="h-14 w-14 shrink-0 object-contain" />
+      <img src={gmsLogoMark} alt="" className="h-[60px] w-[60px] shrink-0 object-contain" />
       {/* Baris diberi jarak supaya tidak mepet. */}
       <div className="flex flex-col text-left">
-        <p className="text-[9px] font-semibold leading-none tracking-[0.2em] text-slate-500">eAWB</p>
-        <p className="mt-1 whitespace-nowrap text-[19px] font-bold leading-none text-slate-900">GMS Logistics</p>
-        <p className="mt-1.5 whitespace-nowrap text-[11.5px] font-semibold leading-none text-slate-600">PT Gangsar Mitra Suatama</p>
+        <p className="text-[9px] font-bold leading-none tracking-[0.2em] text-slate-500">eAWB</p>
+        <p className="mt-1 whitespace-nowrap text-[21px] font-extrabold leading-none text-[#0B2A5B]">GMS Logistics</p>
+        <p className="mt-1.5 whitespace-nowrap text-[12px] font-bold leading-none text-slate-900">PT Gangsar Mitra Suatama</p>
         {hotline && (
-          <p className="mt-1 whitespace-nowrap text-[10px] font-medium leading-none text-slate-600">CS Hotline: {hotline}</p>
+          <p className="mt-1 whitespace-nowrap text-[10.5px] font-semibold leading-none text-[#0B2A5B]">CS Hotline: {hotline}</p>
         )}
-        <p className="mt-1 whitespace-nowrap text-[10px] font-medium leading-none text-slate-500">gms-logistics.id</p>
+        <p className="mt-1 whitespace-nowrap text-[10.5px] font-medium leading-none text-[#0B2A5B]">gms-logistics.id</p>
       </div>
     </div>
   );

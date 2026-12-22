@@ -1,7 +1,7 @@
 // Laporan Otomatis covering several Client IDs: the email must carry exactly the chosen clients' data.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { runClientReports } from "../src/clientReport";
+import { fetchClientShipments, periodeBulanan, runClientReports } from "../src/clientReport";
 import { sha256Hex } from "../src/crypto";
 import { wibNow } from "../src/wib";
 import type { Env } from "../src/types";
@@ -126,5 +126,30 @@ describe("Laporan Otomatis multi Client ID", () => {
     const list = await call("GET", "/api/admin/client-reports");
     expect(list.data.items.find((c: { clientId: string }) => c.clientId === "TATA").extraClientIds).toEqual(["TATALK"]);
     expect((await call("PATCH", URL_TATA, { ...form, extraClientIds: ["TEST"] }, "tok-client")).status).toBe(403);
+  });
+
+  it("covers the running month up to the slot time, oldest first", async () => {
+    db.prepare(`DELETE FROM shipments WHERE customer_id = 'TATA'`).run();
+    const add = (awb: string, tanggal: string, jam: string, status = "Berangkat") =>
+      db.prepare(
+        `INSERT INTO shipments (awb, tanggal_dibuat, jam_dibuat, status, pengirim_nama, pengirim_telepon, pengirim_email, penerima_nama, penerima_telepon, penerima_email,
+           alamat_asal, kota_asal, alamat_tujuan, kota_tujuan, layanan, berat_kg, jumlah_koli, created_at, updated_at, customer_id)
+         VALUES (?, ?, ?, ?, 'A', '1', 'a@x.id', 'B', '2', 'b@x.id', 'A', 'Jakarta', 'B', 'Bandung', 'LTL', 1, 1, ?, ?, 'TATA')`,
+      ).run(awb, tanggal, jam, status, now, now);
+    add("PREV", "2026-11-30", "10:00");
+    add("LATE", "2026-12-17", "21:24"); // after 17:00 on an earlier day: must not be lost
+    add("FIRST", "2026-12-01", "00:00", "Selesai / Terkirim");
+    add("TODAY", "2026-12-22", "11:00");
+    add("AFTER", "2026-12-22", "11:01");
+    add("NEXT", "2026-12-23", "08:00");
+    const awbs = async (date: string, cutoff: string) => (await fetchClientShipments(env.DB, ["TATA"], date, cutoff)).map((r) => r.awb);
+    expect(await awbs("2026-12-22", "11:00")).toEqual(["FIRST", "LATE", "TODAY"]);
+    expect(await awbs("2026-12-22", "17:00")).toEqual(["FIRST", "LATE", "TODAY", "AFTER"]);
+    expect(await awbs("2026-12-01", "11:00")).toEqual(["FIRST"]);
+  });
+
+  it("labels the period", () => {
+    expect(periodeBulanan("2026-12-22")).toBe("1 - 22 Desember 2026");
+    expect(periodeBulanan("2026-12-01")).toBe("1 Desember 2026");
   });
 });

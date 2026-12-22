@@ -50,7 +50,7 @@ interface Preview {
   csvFilename: string;
 }
 
-const PLACEHOLDERS = ["client_id", "nama_client", "tanggal", "jam_laporan", "jumlah_pengiriman"];
+const PLACEHOLDERS = ["client_id", "nama_client", "tanggal", "periode", "jam_laporan", "jumlah_pengiriman"];
 const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 function splitEmails(text: string): string[] {
@@ -114,7 +114,7 @@ export default function ClientReportsPage() {
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Laporan Otomatis per Client</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Email laporan harian berisi pengiriman yang dibuat hari ini sampai jam laporan, dengan lampiran CSV yang bisa dibuka di Excel. Satu laporan
+          Email laporan harian berisi semua pengiriman yang dibuat bulan ini sampai jam laporan, apa pun statusnya, dengan lampiran CSV yang bisa dibuka di Excel. Satu laporan
           bisa menyertakan beberapa Client ID. Dikirim otomatis pukul 11:00 dan 17:00 WIB untuk client berstatus Aktif.
         </p>
       </div>
@@ -439,7 +439,7 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
             type="button"
             onClick={sendTest}
             disabled={!!busy || dirty || !meta.configured}
-            title={dirty ? "Simpan perubahan dulu" : !meta.configured ? "Simpan pengaturan dulu" : "Kirim laporan hari ini ke penerima tersimpan"}
+            title={dirty ? "Simpan perubahan dulu" : !meta.configured ? "Simpan pengaturan dulu" : "Kirim laporan bulan ini ke penerima tersimpan"}
             className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800 disabled:opacity-50"
           >
             {busy === "test" ? "Mengirim..." : "Kirim Uji Sekarang"}
@@ -485,7 +485,7 @@ function ClientReportEditor({ clientId, clients, onSaved }: { clientId: string; 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Pratinjau (data hari ini)</h3>
+              <h3 className="text-sm font-semibold text-slate-900">Pratinjau (data bulan ini)</h3>
               <p className="mt-1 text-sm">
                 <span className="text-slate-500">Subject:</span> <span className="font-medium">{preview.subject}</span>
               </p>

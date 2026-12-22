@@ -1,7 +1,9 @@
 // Laporan harian otomatis per Client ID - extends the admin daily report (dailyReport.ts) with one email per
-// client that has an ACTIVE row in client_report_settings. Same schedule (11:00 / 17:00 WIB cron) and the same
-// period rule (shipments created today 00:00 - slot time WIB), but each email only carries the shipments of that
-// client, plus any extra Client IDs an admin added to the setting (client_ids_tambahan), and only client-facing columns (never Keterangan Internal, truck / driver, or who created it).
+// client that has an ACTIVE row in client_report_settings. Same schedule (11:00 / 17:00 WIB cron), but
+// the period is the running month (created from the 1st up to the slot time today, any status; owner decision
+// 2026-12-22, because a today-only report was empty on most days). Each email only carries the shipments of that
+// client, plus any extra Client IDs an admin added to the setting (client_ids_tambahan), and only client-facing
+// columns (never Keterangan Internal, truck / driver, or who created it).
 //
 // Double sends are prevented by the unique (client_id, tanggal, slot) index on client_report_runs: the run row is
 // claimed with INSERT ... ON CONFLICT DO NOTHING before anything is sent. Every send and every settings change is
@@ -15,13 +17,13 @@ import { wibNow } from "./wib";
 import type { AuthedUser, Env } from "./types";
 import { postSendReport } from "./reportEmail";
 
-export const PLACEHOLDERS = ["client_id", "nama_client", "tanggal", "jam_laporan", "jumlah_pengiriman"] as const;
+export const PLACEHOLDERS = ["client_id", "nama_client", "tanggal", "periode", "jam_laporan", "jumlah_pengiriman"] as const;
 export type PlaceholderValues = Record<(typeof PLACEHOLDERS)[number], string>;
 
 export const DEFAULT_SUBJECT = "Laporan Pengiriman {nama_client} ({client_id}) - {tanggal} {jam_laporan}";
 export const DEFAULT_BODY = `Yth. Tim {nama_client},
 
-Berikut laporan pengiriman Client ID {client_id} tanggal {tanggal} sampai pukul {jam_laporan}.
+Berikut laporan pengiriman Client ID {client_id} yang dibuat periode {periode} sampai pukul {jam_laporan}.
 Jumlah pengiriman pada periode ini: {jumlah_pengiriman}.
 
 Detail lengkap ada pada lampiran file CSV (bisa dibuka dengan Excel).
@@ -112,6 +114,16 @@ export function tanggalPanjang(iso: string): string {
   return `${d} ${BULAN[m - 1] ?? ""} ${y}`;
 }
 
+/** First day of the month of `iso` (YYYY-MM-DD). */
+export function awalBulan(iso: string): string {
+  return `${iso.slice(0, 7)}-01`;
+}
+
+/** Period label of the running month: "1 - 22 Desember 2026", or "1 Desember 2026" on the first day. */
+export function periodeBulanan(iso: string): string {
+  return iso === awalBulan(iso) ? tanggalPanjang(iso) : `1 - ${tanggalPanjang(iso)}`;
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -184,6 +196,7 @@ export function buildClientCsv(rows: ClientShipmentRow[], withClientId = false):
   return "\uFEFF" + lines.join("\r\n");
 }
 
+/** Shipments created from the 1st of the month up to `date` at `cutoff` (HH:mm), any status. */
 export async function fetchClientShipments(db: D1Database, clientIds: string[], date: string, cutoff: string): Promise<ClientShipmentRow[]> {
   const rows = await db
     .prepare(
@@ -191,10 +204,11 @@ export async function fetchClientShipments(db: D1Database, clientIds: string[], 
               s.layanan, s.berat_kg, s.jumlah_koli, s.asuransi, s.estimasi_tiba, s.status,
               (SELECT e.keterangan FROM shipment_timeline_events e WHERE e.awb = s.awb ORDER BY ${timelineOrderSql("DESC", "e")} LIMIT 1) AS last_keterangan
        FROM shipments s
-       WHERE s.customer_id IN (${clientIds.map(() => "?").join(", ")}) AND s.tanggal_dibuat = ? AND s.jam_dibuat <= ? AND s.deleted_at IS NULL
-       ORDER BY s.jam_dibuat ASC, s.awb ASC`,
+       WHERE s.customer_id IN (${clientIds.map(() => "?").join(", ")}) 
+         AND s.tanggal_dibuat >= ? AND (s.tanggal_dibuat < ? OR (s.tanggal_dibuat = ? AND s.jam_dibuat <= ?)) AND s.deleted_at IS NULL
+       ORDER BY s.tanggal_dibuat ASC, s.jam_dibuat ASC, s.awb ASC`,
     )
-    .bind(...clientIds, date, cutoff)
+    .bind(...clientIds, awalBulan(date), date, date, cutoff)
     .all<ClientShipmentRow>();
   return rows.results ?? [];
 }
@@ -307,6 +321,7 @@ export async function renderClientReport(
     client_id: clientIds.join(", "),
     nama_client: nama,
     tanggal: tanggalPanjang(date),
+    periode: periodeBulanan(date),
     jam_laporan: `${cutoff} WIB`,
     jumlah_pengiriman: String(rows.length),
   };

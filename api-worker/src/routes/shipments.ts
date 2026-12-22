@@ -14,6 +14,7 @@ import { wibNow } from "../wib";
 import { TIMELINE_EVENT_TYPES, eventTypeToShipmentStatus, isForwardTransition, statusForPipeline, timelineOrderSql, type TimelineEventType } from "../status";
 import { effectiveSlaDays, etaFromPickup, firstPickupDate } from "../sla";
 import { loadHolidays } from "../holidays";
+import { lastEventBeforeSql, stagnantCutoff } from "../stagnant";
 import { syncOrderDate } from "../shipmentStateSync";
 import { deleteObjectsQuietly } from "../recycle";
 import { cancelPolicy, creatorRoleOf, pickupEvidenceSql } from "../cancellation";
@@ -283,7 +284,7 @@ export function registerShipmentRoutes(router: Router) {
       if (withInternal) params.push(like);
     }
     // Client ID filter ("__none__" = orders without one), created-date range
-    // and stagnant ("macet" = no tracking update for N days, not yet delivered).
+    // and stagnant ("macet" = no tracking update for N working days, not yet delivered).
     // `customer` may hold several Client IDs separated by commas (multi select), see customerFilter.ts.
     const customerFilter = customerFilterSql(parseCustomerFilter(url.searchParams.get("customer")), "s.customer_id");
     if (customerFilter) { where.push(customerFilter.sql); params.push(...customerFilter.params); }
@@ -297,12 +298,9 @@ export function registerShipmentRoutes(router: Router) {
     else if (doBalik === "pending") where.push("s.requires_do_balik = 1 AND COALESCE(s.do_balik_status, 'pending') = 'pending'");
     const macet = Number(url.searchParams.get("macet"));
     if (Number.isFinite(macet) && macet > 0) {
-      const cutoff = new Date(Date.now() + 7 * 3600_000 - macet * 86_400_000).toISOString().slice(0, 16);
       where.push("s.status NOT IN ('Selesai / Terkirim', 'Hold')");
-      where.push(
-        `(SELECT e.tanggal || 'T' || e.jam FROM shipment_timeline_events e WHERE e.awb = s.awb ORDER BY ${timelineOrderSql("DESC", "e")} LIMIT 1) <= ?`,
-      );
-      params.push(cutoff);
+      where.push(lastEventBeforeSql("s.awb"));
+      params.push(stagnantCutoff(macet, await loadHolidays(ctx.env.DB)));
     }
     const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
     const order = orderBy(

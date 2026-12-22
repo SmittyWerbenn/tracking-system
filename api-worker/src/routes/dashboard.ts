@@ -4,13 +4,16 @@ import type { Ctx } from "../types";
 import { ok } from "../http";
 import { requirePermission } from "../authMiddleware";
 import { driverVisibleLayananSql } from "../driverScope";
+import { loadHolidays } from "../holidays";
+import { lastEventBeforeSql, stagnantCutoff } from "../stagnant";
 
 export function registerDashboardRoutes(router: Router) {
   router.get("/api/dashboard/stats", async (ctx: Ctx) => {
     const actor = requirePermission(ctx, "shipments.view");
     const url = new URL(ctx.request.url);
     const stagnantDays = Number(url.searchParams.get("stagnantDays") ?? "3") || 3;
-    const stagnantCutoff = new Date(Date.now() - stagnantDays * 24 * 60 * 60 * 1000).toISOString();
+    // Same rule as the ?macet= filter in Data Pengiriman, so the card and the list it opens agree.
+    const cutoff = stagnantCutoff(stagnantDays, await loadHolidays(ctx.env.DB));
     // Client's dashboard numbers must only reflect its own customer's
     // shipments - trucks/feedback stats stay global since those aren't
     // customer-scoped data. Mitra is scoped the same way, by mitra_id.
@@ -45,9 +48,9 @@ export function registerDashboardRoutes(router: Router) {
         .bind(...custBind())
         .first<{ c: number }>(),
       ctx.env.DB.prepare(
-        `SELECT COUNT(*) as c FROM shipments WHERE deleted_at IS NULL AND status NOT IN ('Selesai / Terkirim', 'Dibatalkan', 'Hold') AND updated_at < ? ${custWhere}${actor.role === "Driver" ? ` AND ${driverVisibleLayananSql()}` : ""}`,
+        `SELECT COUNT(*) as c FROM shipments WHERE deleted_at IS NULL AND status NOT IN ('Selesai / Terkirim', 'Dibatalkan', 'Hold') AND ${lastEventBeforeSql("shipments.awb")} ${custWhere}${actor.role === "Driver" ? ` AND ${driverVisibleLayananSql()}` : ""}`,
       )
-        .bind(...custBind(stagnantCutoff))
+        .bind(...custBind(cutoff))
         .first<{ c: number }>(),
       // A Client's fleet numbers cover only its own dedicated units; a Mitra gets no fleet numbers at all.
       mitraScope

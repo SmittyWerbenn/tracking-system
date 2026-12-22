@@ -121,7 +121,7 @@ Berdasarkan source code yang ditemukan:
 - **Notifikasi Email** — otomatis saat AWB dibuat, kendala, dan selesai (via Worker email terpisah + Brevo SMTP).
 - **Notification Center internal** — daftar notifikasi/email yang terkirim, dengan status baca (unread badge).
 - **Audit Log** — pencatatan setiap aksi penting (login, create/update AWB, ubah user, dll).
-- **Deteksi Pengiriman Macet (Stagnant Shipment)** — highlight AWB tanpa update dalam N hari (threshold dikonfigurasi via Settings).
+- **Deteksi Pengiriman Macet (Stagnant Shipment)** — highlight AWB tanpa update dalam N hari kerja, Minggu & hari libur tidak dihitung (threshold dikonfigurasi via Settings).
 - **Feedback Customer** — rating & komentar per AWB dari halaman tracking publik.
 - **Kalkulator Estimasi Ongkir** — estimasi biaya kirim sisi klien (bukan tarif resmi, lihat komentar di source).
 - **Export Data** — export data pengiriman ke CSV.
@@ -823,7 +823,7 @@ Tracking publik hanya render foto "pod_barang" -- TIDAK PERNAH "pod_surat_jalan"
 
 **Purpose**: bantu admin memantau AWB yang "diam" terlalu lama tanpa update.
 
-**Flow**: threshold hari (default via `settings`) dibandingkan terhadap `tanggal`/`jam` event timeline terakhir tiap shipment yang belum `"Selesai / Terkirim"` — dihitung di frontend (`src/utils/stagnant.ts`), ditampilkan di `StagnantShipmentsCard` (Dashboard) dengan link ke filter `?macet=1` di Data Pengiriman.
+**Flow**: threshold hari (default via `settings`) dibandingkan terhadap `tanggal`/`jam` event timeline terakhir tiap shipment yang belum `"Selesai / Terkirim"` — hari Minggu dan tanggal aktif di Pengaturan → Hari Libur tidak dihitung (Sabtu dihitung). Penyaringan dan jumlah dihitung di API (`api-worker/src/stagnant.ts`), lama hari di kartu dihitung di frontend (`src/utils/stagnant.ts`), ditampilkan di `StagnantShipmentsCard` (Dashboard) dengan link ke filter `?macet=1` di Data Pengiriman.
 
 ---
 
@@ -1341,7 +1341,7 @@ Untuk skenario spesifik, lihat diagram sequence di [§6 Application Flow](#6-app
 | **Titik Transit** | Lokasi master data (gudang/hub/cabang) yang dipakai sebagai opsi/suggestion saat update lokasi timeline |
 | **Klaim (Claim)** | Mekanisme driver "mengambil" pengiriman yang belum ditugaskan ke truck manapun |
 | **Pesanan Terbuka** | Sebutan UI untuk pengiriman dengan `truck_id = NULL` yang bisa diklaim driver |
-| **Stagnant/Macet** | Pengiriman yang belum ada update timeline dalam N hari (threshold dikonfigurasi) |
+| **Stagnant/Macet** | Pengiriman yang belum ada update timeline dalam N hari kerja, tanpa Minggu & hari libur (threshold dikonfigurasi) |
 | **Worker** | Istilah Cloudflare untuk fungsi serverless — repo ini punya 2: `gms-api` dan `gms-email-api` |
 | **D1** | Layanan database SQLite serverless milik Cloudflare |
 | **Wrangler** | CLI resmi Cloudflare untuk develop & deploy Worker/D1 |

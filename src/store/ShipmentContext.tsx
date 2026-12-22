@@ -256,7 +256,7 @@ export interface ShipmentListParams {
   /** Created-date range (YYYY-MM-DD, inclusive). */
   from?: string;
   to?: string;
-  /** Only stagnant orders: no tracking update for this many days. */
+  /** Only stagnant orders: no tracking update for this many working days (Sundays and holidays skipped). */
   macet?: number;
   /** "1" = only DO Balik AWB, "pending" = DO Balik not returned yet. */
   doBalik?: "1" | "pending";

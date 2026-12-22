@@ -27,6 +27,7 @@ import type { Shipment, ShipmentStatus } from "../../types";
 import { api } from "../../utils/apiClient";
 import { formatTanggalPendek } from "../../utils/format";
 import { getStagnantShipments, type StagnantInfo } from "../../utils/stagnant";
+import { useHolidays } from "../../utils/holidays";
 
 interface DashboardStats {
   totalShipments: number;
@@ -90,9 +91,10 @@ export default function Dashboard() {
   const avgRating = stats?.avgRating ?? 0;
   const stagnantCount = stats?.stagnantCount ?? 0;
 
+  const { activeSet: holidaySet } = useHolidays();
   const stagnant: StagnantInfo[] = useMemo(
-    () => getStagnantShipments(stagnantRows, settings.stagnantThresholdDays),
-    [stagnantRows, settings.stagnantThresholdDays],
+    () => getStagnantShipments(stagnantRows, settings.stagnantThresholdDays, holidaySet),
+    [stagnantRows, settings.stagnantThresholdDays, holidaySet],
   );
 
   const recent = [...shipments]

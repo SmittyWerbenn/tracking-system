@@ -29,7 +29,8 @@ export function addCalendarDays(startDateIso: string, days: number): string {
 /** Set of active holiday dates ("YYYY-MM-DD", Tanggal Merah / cuti bersama) that are skipped like Sundays. */
 export type HolidaySet = ReadonlySet<string>;
 
-function isNonDeliveryDay(date: Date, holidays?: HolidaySet): boolean {
+/** Sunday or active holiday; `date` is a UTC-anchored calendar day. */
+export function isNonDeliveryDay(date: Date, holidays?: HolidaySet): boolean {
   return date.getUTCDay() === 0 || (holidays !== undefined && holidays.has(date.toISOString().slice(0, 10)));
 }
 

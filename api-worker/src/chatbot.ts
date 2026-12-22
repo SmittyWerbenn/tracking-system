@@ -173,7 +173,7 @@ const PUBLIC_TOOLS: ToolDef[] = [
 const ADMIN_TOOLS: ToolDef[] = [
   {
     name: "ringkasan_dashboard",
-    description: "Ringkasan jumlah pengiriman per status, total, pengiriman macet (tidak update >3 hari), dan 5 pengiriman terbaru, sesuai hak akses.",
+    description: "Ringkasan jumlah pengiriman per status, total, pengiriman macet (tidak update 3 hari kerja, Minggu & hari libur tidak dihitung), dan 5 pengiriman terbaru, sesuai hak akses.",
     input_schema: { type: "object", properties: {}, additionalProperties: false },
   },
   {

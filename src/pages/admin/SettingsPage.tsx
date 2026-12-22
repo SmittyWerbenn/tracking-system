@@ -153,7 +153,7 @@ export default function SettingsPage({ section = "tracking" }: { section?: Setti
 
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-slate-600">
-                AWB dianggap macet setelah (hari)
+                AWB dianggap macet setelah (hari kerja)
               </span>
               <input
                 type="number"
@@ -166,7 +166,8 @@ export default function SettingsPage({ section = "tracking" }: { section?: Setti
             </label>
             <p className="mt-2 text-xs text-slate-400">
               AWB yang tidak mengalami perubahan status selama lebih dari jumlah hari ini akan muncul
-              pada daftar "AWB Memerlukan Perhatian" di Dashboard.
+              pada daftar "AWB Memerlukan Perhatian" di Dashboard. Hari Minggu dan tanggal di menu Hari
+              Libur tidak dihitung.
             </p>
 
             {saved && (

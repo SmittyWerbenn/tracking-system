@@ -43,7 +43,7 @@ export function StagnantShipmentsCard({ items }: { items: StagnantInfo[] }) {
                   Status: {shipment.status} - Last update: {formatTanggalPanjang(lastUpdateDate)}, {lastUpdateTime} WIB
                 </p>
                 <p className="mt-0.5 text-xs font-medium text-red-600">
-                  Tidak ada update: {daysSinceUpdate} hari
+                  Tidak ada update: {daysSinceUpdate} hari kerja
                 </p>
                 <Link
                   to={`/tracking/${shipment.awb}`}

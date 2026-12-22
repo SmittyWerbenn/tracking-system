@@ -172,7 +172,7 @@ body {
   .awb-print-area .px-4.py-1\.5 { padding: 0.15rem 0.6rem !important; }
   .awb-print-area svg.lucide { width: 10px; height: 10px; }
 
-  /* POD photo page (POD Photo / Photo & Signature downloads): after the resi, on a new page. */
+  /* POD photo page (Receive Photo / POD Photo downloads): after the resi, on a new page. */
   .pod-print-page {
     break-before: page;
     page-break-before: always;

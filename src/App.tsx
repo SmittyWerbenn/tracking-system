@@ -146,6 +146,7 @@ export default function App() {
               <Route path="/tracking/:awb" element={<TrackingResult />} />
               <Route path="/resi/:token" element={<PublicResi />} />
               <Route path="/photo-sign/view/awb/:awb" element={<PublicPod />} />
+              <Route path="/photo-sign/view/awb/:awb/:kind" element={<PublicPod />} />
             </>
           )}
 

@@ -1,10 +1,12 @@
 import { forwardRef } from "react";
 import { Package, User } from "lucide-react";
+import { Barcode } from "../Barcode";
 import { QRCode } from "../QRCode";
 import { StatusBadge } from "../StatusBadge";
 import type { Shipment } from "../../types";
 import { effectiveSlaDays } from "../../utils/sla";
 import { formatJam, formatTanggalPanjang } from "../../utils/format";
+import { publicPodUrl } from "../../utils/urls";
 import { ResiKop } from "./ResiKop";
 
 /** Fields the printed resi shows. Never add internal data here (Status Email, Keterangan Internal,
@@ -95,19 +97,16 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
     <div
       ref={ref}
       style={{ width: RESI_WIDTH_PX }}
-      className="box-border bg-white px-[38px] py-[30px] font-sans text-slate-900"
+      className="box-border bg-white px-[38px] pb-[30px] pt-[40px] font-sans text-slate-900"
       data-resi-document
     >
-      {/* Header 3 kolom: kop | Resi/AWB + QR | Origin/Destination + status. */}
-      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.8fr)_minmax(0,1.15fr)] items-start gap-3">
+      {/* Header 3 kolom: kop | Resi/AWB + barcode | Origin/Destination + status (+ QR POD Photo, Internal saja). */}
+      <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1.05fr)_minmax(0,1fr)] items-start gap-3">
         <ResiKop className="flex" />
         <div className="flex flex-col items-center text-center">
           <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-700">Resi / AWB</p>
-          <p className="mt-0.5 whitespace-nowrap text-[20px] font-extrabold leading-[1.15] tracking-wide text-slate-900">{shipment.awb}</p>
-          <div className="mt-1 flex flex-col items-center gap-0.5">
-            <QRCode data={shipment.awb} size={44} className="p-1" />
-            <p className="text-[7.5px] font-semibold uppercase leading-tight text-slate-700">QR AWB</p>
-          </div>
+          <p className="mt-0.5 whitespace-nowrap text-[19px] font-extrabold leading-[1.15] tracking-wide text-slate-900">{shipment.awb}</p>
+          <Barcode data={shipment.awb} height={38} barWidth={1.3} className="mt-1.5 max-w-full" />
         </div>
         <div className="flex flex-col items-stretch">
           <div className="grid grid-cols-2 overflow-hidden rounded-[3px] border-2 text-center" style={{ borderColor: NAVY }}>
@@ -117,13 +116,20 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
             <p className="border-l-2 px-1 py-1.5 text-[13px] font-bold leading-tight text-slate-900 [overflow-wrap:anywhere]" style={{ borderColor: NAVY }}>{cityOf(shipment.kotaTujuan)}</p>
           </div>
           {/* No CSS transform here: html2canvas drops word spacing inside scaled text. */}
-          <div className="mt-1.5 flex justify-center">
+          <div className={`mt-1.5 flex items-start ${external ? "justify-center" : "justify-between gap-2"}`}>
             <StatusBadge status={shipment.status} size="sm" timeline={shipment.timeline} />
+            {/* Internal only: QR to the public POD Photo link (foto surat jalan bertanda tangan). Never on External/public. */}
+            {!external && (
+              <div className="flex shrink-0 flex-col items-center gap-0.5">
+                <QRCode data={publicPodUrl(shipment.awb, "pod")} size={46} className="!rounded-none !border-0 !p-0" />
+                <p className="text-[7.5px] font-semibold uppercase leading-tight text-slate-700">POD Photo</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      <div className="mt-2 rounded-xl border-2 border-slate-800 bg-white px-3.5 py-2.5">
+      <div className="mt-3 rounded-xl border-2 border-slate-800 bg-white px-3.5 py-2.5">
         {/* Penerima gets the wider column so a long address wraps into fewer lines. */}
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4">
           <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -216,7 +222,7 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
         </div>
 
         {/* Selalu tampil. Kolom Diterima lebih lebar & tinggi (min-h) supaya ada ruang tanda tangan penerima di resi cetak. */}
-        <div className={`mt-[7px] grid grid-cols-[minmax(0,0.9fr)_minmax(0,0.7fr)_minmax(0,1.4fr)_minmax(0,1.2fr)] gap-3 ${DIVIDER} pt-[7px]`}>
+        <div className={`mt-[7px] grid grid-cols-[minmax(0,0.9fr)_minmax(0,0.7fr)_minmax(0,1.4fr)_minmax(0,1.2fr)] gap-3 ${DIVIDER} pt-3`}>
             <div className="min-w-0">
               <p className="text-[8.5px] leading-[1.3] text-slate-700">Tanggal Pickup</p>
               <p className="text-[10.5px] font-medium leading-[1.35] text-slate-900">{pickupTanggal ? formatTanggalPanjang(pickupTanggal) : "-"}</p>

@@ -186,7 +186,7 @@ export function registerPublicRoutes(router: Router) {
     return ok({ shipment: await loadExternalResi(ctx, row) }, { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
   });
 
-  // Link POD publik (gms-logistics.id/photo-sign/view/awb/{AWB}): POD Photo + Photo & Signature without login.
+  // Link POD publik (gms-logistics.id/photo-sign/view/awb/{AWB}[/receive|/pod]): Receive Photo + POD Photo without login.
   // No CAPTCHA (owner decision 2026-12-21): the per-IP cap is the only brake on someone stepping through AWBs.
   // Only delivered shipments; anything else answers the same 404 so the page can't probe AWBs.
   router.get("/api/public/pod/:awb", async (ctx: Ctx, params) => {

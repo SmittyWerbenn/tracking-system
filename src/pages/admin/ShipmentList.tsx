@@ -25,7 +25,7 @@ import { CancelOrderActions } from "../../components/CancelOrderActions";
 import { HoldOrderActions } from "../../components/HoldOrderActions";
 import { ForwardMitraAction } from "../../components/ForwardMitraAction";
 import { MultiSelectFilter } from "../../components/MultiSelectFilter";
-import { ExportResiPdfButton } from "../../components/resi/ExportResiPdfButton";
+import { ExportResiButtons } from "../../components/resi/ExportResiButtons";
 
 const NO_CLIENT = "__none__";
 
@@ -608,16 +608,20 @@ export default function ShipmentList() {
             Reset
           </button>
         )}
-        <div className="flex w-full gap-2 max-sm:order-1 max-sm:[&>*]:flex-1 sm:contents">
+        <div className="flex w-full gap-2 max-sm:order-1 max-sm:[&>button]:flex-1 max-sm:[&>div]:flex-[2] sm:contents">
           <button
             type="button"
             onClick={handleExport}
+            aria-label="Export CSV"
             disabled={listMeta.total === 0 || exporting}
             className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold disabled:opacity-50 max-sm:px-2 sm:min-h-0 border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
           >
-            {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Export CSV
+            {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+            <span>
+              <span className="max-sm:hidden">Export </span>CSV
+            </span>
           </button>
-          <ExportResiPdfButton total={listMeta.total} loadShipments={() => fetchAllShipments(filterParams)} filePrefix={exportPrefix} />
+          <ExportResiButtons total={listMeta.total} loadShipments={() => fetchAllShipments(filterParams)} filePrefix={exportPrefix} />
         </div>
         <div className="flex shrink-0 items-center gap-2 max-sm:order-1 max-sm:w-full max-sm:justify-between sm:ml-auto">
           <span className="whitespace-nowrap text-xs text-slate-500 sm:text-slate-400">{listMeta.total.toLocaleString("id-ID")} pengiriman</span>

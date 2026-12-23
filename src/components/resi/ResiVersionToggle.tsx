@@ -2,8 +2,8 @@ import { Check } from "lucide-react";
 import type { ResiVariant } from "./ResiDocument";
 
 const OPTIONS: { value: ResiVariant; label: string; title: string }[] = [
-  { value: "internal", label: "Internal", title: "Resi lengkap untuk internal GMS" },
   { value: "external", label: "External", title: "Resi tanpa ETA, telepon & alamat pengirim (kota pengirim tetap tampil)" },
+  { value: "internal", label: "Internal", title: "Resi lengkap untuk internal GMS" },
 ];
 
 /**

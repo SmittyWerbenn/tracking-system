@@ -10,6 +10,7 @@
 //   17:00 slot → tanggal_dibuat = today AND jam_dibuat <= "17:00"
 // Both are cumulative from 00:00.
 
+import { withBom } from "../../src/utils/csvBom";
 import { timelineOrderSql } from "./status";
 import type { Env } from "./types";
 import { wibNow } from "./wib";
@@ -147,8 +148,7 @@ function buildCsv(rows: ShipmentRow[]): string {
         .join(","),
     );
   }
-  // UTF-8 BOM so Excel/WPS reads Indonesian characters correctly.
-  return "\uFEFF" + lines.join("\r\n");
+  return withBom(lines.join("\r\n"));
 }
 
 function csvFilename(date: string, slot: ReportSlot): string {

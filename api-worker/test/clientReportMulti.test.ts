@@ -99,7 +99,7 @@ describe("Laporan Otomatis multi Client ID", () => {
     expect(sent).toHaveLength(1);
     const lines = csvLines(sent[0].csvContent);
     expect(lines[0]).toBe(DOWNLOAD_HEADER);
-    expect(lines.slice(1).map((l) => l.split(",").slice(1, 3).join())).toEqual(["TATA0001,TATA", "TATALK0001,TATALK"]);
+    expect(lines.slice(1).map((l) => l.split(",").slice(1, 3).join())).toEqual(["TATALK0001,TATALK", "TATA0001,TATA"]);
     expect(sent[0].csvContent).not.toContain("TEST0001");
     expect(sent[0].subject).toBe("Laporan TATA, TATALK");
     expect(sent[0].html).toContain("PT Tata, PT Tata (Luar Kota): 2");
@@ -207,5 +207,14 @@ describe("Laporan Otomatis multi Client ID", () => {
     expect(sent[0].csvContent + sent[0].html).not.toMatch(/RAHASIA|b@gms\.id/);
     expect(sent[0].csvContent).toContain("TATA0001");
     expect(sent[0].html).toContain("masih on proses");
+  });
+
+  it("adds a BOM to the CSV only when it has non-ASCII text", async () => {
+    await call("PATCH", URL_TATA, form);
+    await call("POST", `${URL_TATA}/test`);
+    expect(sent[0].csvContent.startsWith("Referensi,")).toBe(true);
+    db.prepare(`UPDATE shipments SET penerima_nama = 'Café' WHERE awb = 'TATA0001'`).run();
+    await call("POST", `${URL_TATA}/test`);
+    expect(sent[1].csvContent.startsWith("\uFEFFReferensi,")).toBe(true);
   });
 });

@@ -219,7 +219,7 @@ export async function fetchClientShipments(
     params.push(...ON_PROCESS_EXCLUDED_STATUSES);
   }
   const rows = await db
-    .prepare(`${SHIPMENT_LIST_SELECT}\nWHERE ${where.join(" AND ")}\nORDER BY s.tanggal_dibuat DESC, s.jam_dibuat DESC, s.awb ASC`)
+    .prepare(`${SHIPMENT_LIST_SELECT}\nWHERE ${where.join(" AND ")}\nORDER BY s.tanggal_dibuat DESC, s.jam_dibuat DESC, s.awb DESC`)
     .bind(...params)
     .all<Record<string, unknown>>();
   return (rows.results ?? []).map((r) => toShipment(forActor(shipmentSummary(r), "Client") as unknown as RawShipmentSummary));

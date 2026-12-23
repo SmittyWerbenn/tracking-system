@@ -4,6 +4,8 @@ import { jsPDF } from "jspdf";
 const PAGE_W_MM = 210;
 /** Render scale: 3 x 96dpi ≈ 288dpi, sharp on paper while keeping the file small. */
 const RENDER_SCALE = 3;
+/** JPEG quality for the image download: small text and the barcode stay clean. */
+const JPG_QUALITY = 0.92;
 
 export interface PodPhotoPage {
   title: string;
@@ -27,15 +29,11 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/**
- * Builds the resi PDF from a rendered <ResiDocument>: one page 210mm wide and exactly as tall as the resi
- * (no blank space under it, no shrink-to-fit - long text simply makes the page longer). POD photo pages,
- * when given, follow on their own A4 pages.
- */
-export async function buildResiPdf(el: HTMLElement, opts: { title: string; podPages?: PodPhotoPage[] }): Promise<jsPDF> {
+/** Rasterises a rendered <ResiDocument>; the PDF and JPG downloads share this so both look the same. */
+async function renderResiCanvas(el: HTMLElement): Promise<HTMLCanvasElement> {
   await waitForImages(el);
   const { default: html2canvas } = await import("html2canvas-pro");
-  const canvas = await html2canvas(el, {
+  return html2canvas(el, {
     scale: RENDER_SCALE,
     useCORS: true,
     backgroundColor: "#ffffff",
@@ -44,6 +42,25 @@ export async function buildResiPdf(el: HTMLElement, opts: { title: string; podPa
     height: el.offsetHeight,
     windowWidth: el.offsetWidth,
   });
+}
+
+/** Builds the resi as one JPG image, the same render as the first page of buildResiPdf. */
+export async function buildResiJpg(el: HTMLElement): Promise<Blob> {
+  const canvas = await renderResiCanvas(el);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", JPG_QUALITY));
+  // Free the bitmap right away: phones run out of canvas memory on long exports.
+  canvas.width = canvas.height = 0;
+  if (!blob) throw new Error("gagal membuat JPG");
+  return blob;
+}
+
+/**
+ * Builds the resi PDF from a rendered <ResiDocument>: one page 210mm wide and exactly as tall as the resi
+ * (no blank space under it, no shrink-to-fit - long text simply makes the page longer). POD photo pages,
+ * when given, follow on their own A4 pages.
+ */
+export async function buildResiPdf(el: HTMLElement, opts: { title: string; podPages?: PodPhotoPage[] }): Promise<jsPDF> {
+  const canvas = await renderResiCanvas(el);
   const heightMm = Math.max(1, (canvas.height / canvas.width) * PAGE_W_MM);
   // jsPDF swaps [w, h] to match `orientation`, so it must agree with the page shape.
   const pdf = new jsPDF({ unit: "mm", format: [PAGE_W_MM, heightMm], orientation: heightMm >= PAGE_W_MM ? "portrait" : "landscape", compress: true });

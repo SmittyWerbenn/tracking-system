@@ -18,10 +18,13 @@ interface PublicLogo {
  * keeps working even before any admin has touched the data. If the API is
  * unreachable (offline page / brief outage) we stay empty rather than
  * showing a broken list; the section then falls back to the empty state.
- * 2 columns on mobile, 3 on tablet, 4 on desktop, same as before. */
+ * 2 columns on mobile, 3 on tablet, 4 on desktop, same as before.
+ * Logos are monochrome until hovered, focused or tapped. */
 export function Clients() {
   const l = useL();
   const [logos, setLogos] = useState<PublicLogo[]>([]);
+  // Touch screens have no hover, so a tap keeps one logo in colour.
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,15 +52,20 @@ export function Clients() {
             <ul className="mx-auto flex max-w-6xl flex-wrap justify-center gap-3 sm:gap-5">
               {logos.map((c) => (
                 <li key={c.id} className="w-[calc(50%-0.375rem)] sm:w-[calc(33.333%-0.85rem)] lg:w-[calc(25%-0.95rem)]">
-                  <div className="flex aspect-[3/2] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-md sm:p-4">
+                  <button
+                    type="button"
+                    aria-pressed={activeId === c.id}
+                    onClick={() => setActiveId((id) => (id === c.id ? null : c.id))}
+                    className="group flex aspect-[3/2] w-full items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-md sm:p-4"
+                  >
                     <img
                       src={c.url}
                       alt={c.altText}
                       loading="lazy"
                       decoding="async"
-                      className="h-full w-full object-contain"
+                      className={`h-full w-full object-contain transition-[filter] duration-300 group-hover:grayscale-0 group-focus-visible:grayscale-0 ${activeId === c.id ? "grayscale-0" : "grayscale"}`}
                     />
-                  </div>
+                  </button>
                 </li>
               ))}
             </ul>

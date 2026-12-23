@@ -208,4 +208,13 @@ describe("Laporan Otomatis multi Client ID", () => {
     expect(sent[0].csvContent).toContain("TATA0001");
     expect(sent[0].html).toContain("masih on proses");
   });
+
+  it("adds a BOM to the CSV only when it has non-ASCII text", async () => {
+    await call("PATCH", URL_TATA, form);
+    await call("POST", `${URL_TATA}/test`);
+    expect(sent[0].csvContent.startsWith("Referensi,")).toBe(true);
+    db.prepare(`UPDATE shipments SET penerima_nama = 'Café' WHERE awb = 'TATA0001'`).run();
+    await call("POST", `${URL_TATA}/test`);
+    expect(sent[1].csvContent.startsWith("\uFEFFReferensi,")).toBe(true);
+  });
 });

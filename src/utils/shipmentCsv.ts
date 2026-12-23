@@ -1,6 +1,7 @@
 // CSV text of the Data Pengiriman export. Shared by the web download and the Laporan Otomatis email (gms-api),
 // so both files always have the same columns and formatting: pure functions only, no browser imports.
 import type { Shipment } from "../types";
+import { withBom } from "./csvBom";
 import { fleetDriversLabeled, fleetPlatesLabeled, shipmentFleets } from "./fleets";
 import { stripKeteranganMeta } from "./format";
 import { countDeliveryDaysExcludingSunday, effectiveSlaDays, etaFromPickup, type HolidaySet } from "./sla";
@@ -148,7 +149,7 @@ function kendalaText(s: Shipment): string {
     .join("; ");
 }
 
-/** The CSV file content (with UTF-8 BOM) for the given shipments. `includeInternalNotes` is false for the
+/** The CSV file content (with a UTF-8 BOM when needed) for the given shipments. `includeInternalNotes` is false for the
  * client-facing file: the Keterangan Internal column (vendor/subcon AWB, internal remarks) is left out entirely. */
 export function shipmentsCsvText(
   shipments: Shipment[],
@@ -189,6 +190,5 @@ export function shipmentsCsvText(
   ]));
 
   const lines = [keep(COLUMNS).join(","), ...rows.map((row) => row.map((v) => csvEscape(String(v))).join(","))];
-  // Prefix a UTF-8 BOM so Excel opens the file with correct encoding.
-  return "﻿" + lines.join("\r\n");
+  return withBom(lines.join("\r\n"));
 }

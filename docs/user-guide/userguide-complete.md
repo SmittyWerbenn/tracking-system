@@ -847,7 +847,7 @@ Di atas tabel tersedia:
    - **QR Tracking** — pindai untuk membuka halaman tracking publik.
 3. Tombol di kanan atas:
    - **Refresh**
-   - **Cetak Resi** / **Download Resi** — mencetak/mengunduh resi (lihat bab 6).
+   - **Cetak Resi** / **Download PDF** / **Download JPG** — mencetak/mengunduh resi (lihat bab 6).
    - **Kirim Email** — membuka preview email pengiriman.
    - **Lihat Tracking** — membuka halaman tracking internal (admin).
    - **+ Tambah Update Tracking** — menambah status perjalanan (non-Viewer/non-Client).
@@ -1155,7 +1155,7 @@ Resi tercetak/diunduh dalam satu halaman A4 (sistem otomatis menyesuaikan skala
 agar muat satu halaman), memuat nomor AWB, data pengirim/penerima, rute, barang,
 dan QR Code tracking.
 
-> **Tips:** Tombol **Download Resi** di samping tombol Cetak memakai alur cetak
+> **Tips:** Tombol **Download PDF** di samping tombol Cetak memakai alur cetak
 > yang sama (dialog print → pilih "Save as PDF").
 
 ## 6.2 QR Code pada Resi

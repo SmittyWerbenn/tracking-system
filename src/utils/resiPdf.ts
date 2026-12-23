@@ -29,6 +29,40 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
+/** Rules of a stylesheet, or null when it did not load or is cross-origin (Google Fonts). */
+function readRules(sheet: CSSStyleSheet | null): CSSRule[] | null {
+  try {
+    return sheet ? Array.from(sheet.cssRules) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * html2canvas renders a copy of the page in an iframe, which downloads the stylesheet again. In a tab opened
+ * before the latest deploy that file no longer exists, so the resi came out as plain unstyled text. Any app
+ * stylesheet missing from the copy is filled in from the rules this tab already has in memory.
+ */
+async function restoreStyles(copy: Document) {
+  const copies = Array.from(copy.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'));
+  let restored = false;
+  for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
+    const rules = readRules(link.sheet);
+    if (!rules?.length) continue;
+    const target = copies.find((c) => c.href === link.href);
+    if (readRules(target?.sheet ?? null)?.length) continue;
+    const style = copy.createElement("style");
+    style.textContent = rules.map((r) => r.cssText).join("\n");
+    if (target) target.replaceWith(style);
+    else copy.head.appendChild(style);
+    restored = true;
+  }
+  if (!restored) return;
+  // The fonts are only requested once the restored rules use them; reading a size applies those rules now.
+  void copy.body.offsetHeight;
+  await copy.fonts?.ready.catch(() => {});
+}
+
 /** Rasterises a rendered <ResiDocument>; the PDF and JPG downloads share this so both look the same. */
 async function renderResiCanvas(el: HTMLElement): Promise<HTMLCanvasElement> {
   await waitForImages(el);
@@ -41,6 +75,7 @@ async function renderResiCanvas(el: HTMLElement): Promise<HTMLCanvasElement> {
     width: el.offsetWidth,
     height: el.offsetHeight,
     windowWidth: el.offsetWidth,
+    onclone: restoreStyles,
   });
 }
 

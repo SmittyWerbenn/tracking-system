@@ -1,6 +1,8 @@
 // Generic CSV helpers shared by every bulk-import/export feature (shipments,
 // locations, ...) so parsing/writing logic isn't duplicated per feature.
 
+import { withBom } from "./csvBom";
+
 export function normalizeHeader(h: string): string {
   return h.trim().toLowerCase().replace(/\s+/g, " ").replace(/[()]/g, "");
 }
@@ -82,7 +84,7 @@ function csvEscape(value: string): string {
 
 export function downloadCsv(filename: string, headers: readonly string[], rows: string[][]) {
   const lines = [headers.map(csvEscape).join(","), ...rows.map((r) => r.map(csvEscape).join(","))];
-  const csv = "﻿" + lines.join("\r\n");
+  const csv = withBom(lines.join("\r\n"));
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

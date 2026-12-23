@@ -157,7 +157,7 @@ export function ExportResiButtons({ total, loadShipments, filePrefix }: Props) {
   const pct = progress && progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <div ref={boxRef} className="relative flex shrink-0 flex-wrap gap-2">
+    <div ref={boxRef} className="relative flex shrink-0 gap-2 sm:flex-wrap">
       {(Object.keys(FORMATS) as ExportFormat[]).map((f) => {
         const { label: name, icon: Icon, button } = FORMATS[f];
         const running = progress && f === format;
@@ -167,12 +167,20 @@ export function ExportResiButtons({ total, loadShipments, filePrefix }: Props) {
             type="button"
             onClick={(e) => toggle(f, e.currentTarget)}
             disabled={total === 0 || (busy && f !== format)}
+            aria-label={running ? undefined : `Export ${name}`}
             aria-haspopup="dialog"
             aria-expanded={open && f === format}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-semibold disabled:opacity-50 ${button}`}
+            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-semibold disabled:opacity-50 max-sm:min-h-10 max-sm:flex-1 max-sm:px-2 ${button}`}
           >
             {running ? <Loader2 size={15} className="animate-spin" /> : <Icon size={15} />}
-            {running ? `${name} ${progress.done}/${progress.total}` : `Export ${name}`}
+            {running ? (
+              `${name} ${progress.done}/${progress.total}`
+            ) : (
+              <span>
+                <span className="max-sm:hidden">Export </span>
+                {name}
+              </span>
+            )}
           </button>
         );
       })}

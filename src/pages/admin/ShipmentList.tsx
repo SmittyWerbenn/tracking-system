@@ -1,18 +1,20 @@
 import { actionClass } from "../../components/ActionButton";
 import { DoBalikBadge } from "../../components/DoBalikBadge";
 import { adminPath } from "../../utils/urls";
-import { AlertTriangle, ArrowRight, CheckCircle2, Download, Eye, FileEdit, LayoutList, ListTree, Loader2, MapPin, PackageSearch, Pencil, Printer, RefreshCw, RotateCcw, Search, X, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Download, Eye, FileEdit, LayoutList, ListTree, Loader2, MapPin, PackageSearch, Pencil, Printer, RefreshCw, RotateCcw, Search, SlidersHorizontal, X, XCircle } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AdminLayout } from "../../components/layout/AdminLayout";
 import { ClaimDecisionModal } from "../../components/ClaimDecisionModal";
 import { EditShipmentModal } from "../../components/EditShipmentModal";
+import { ShipmentCard } from "../../components/ShipmentCard";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useAuth } from "../../store/AuthContext";
 import { useSettings } from "../../store/SettingsContext";
 import { fetchAllShipments, useShipments, type PendingClaim } from "../../store/ShipmentContext";
 import { Pagination } from "../../components/Pagination";
 import { usePageSize } from "../../utils/usePagedList";
+import { useMediaQuery } from "../../utils/useMediaQuery";
 import { api } from "../../utils/apiClient";
 import type { Shipment, ShipmentStatus } from "../../types";
 import { exportShipmentsCsv } from "../../utils/exportCsv";
@@ -61,6 +63,10 @@ export default function ShipmentList() {
     (searchParams.get("client") ?? "").split(",").map((v) => v.trim()).filter(Boolean),
   );
   const clientFilterParam = clientFilter.join(",");
+  // The table needs ~920px next to nothing else, so anything narrower than a laptop gets cards.
+  const showTable = useMediaQuery("(min-width: 64rem)");
+  // Phones only: DO Balik, Client ID and dates sit behind the "Filter" button. Open on arrival if one of them is active.
+  const [filtersOpen, setFiltersOpen] = useState(() => ["client", "from", "to", "dobalik"].some((k) => searchParams.get(k)));
   const [viewMode, setViewMode] = useState<"ringkas" | "detail">(() => (searchParams.get("view") === "detail" ? "detail" : "ringkas"));
   const [pendingClaims, setPendingClaims] = useState<PendingClaim[]>([]);
   const [claimActionAwb, setClaimActionAwb] = useState<string | null>(null);
@@ -133,6 +139,8 @@ export default function ShipmentList() {
   // DO Balik filter: "1" = only DO Balik AWB, "pending" = DO Balik not returned yet.
   const doBalikParam = searchParams.get("dobalik");
   const doBalikFilter: "1" | "pending" | "" = doBalikParam === "1" || doBalikParam === "pending" ? doBalikParam : "";
+
+  const extraFilterCount = [doBalikFilter, clientFilterParam, dateFrom || dateTo].filter(Boolean).length;
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
@@ -283,6 +291,108 @@ export default function ShipmentList() {
     return `${formatTanggalPendek(last.tanggal)}, ${last.jam}`;
   }
 
+  // Shared by the table (lg and up) and the cards (narrower screens).
+  function renderStatus(s: Shipment): ReactNode {
+    return (
+      <>
+        <StatusBadge status={s.status} size="sm" timeline={s.timeline} />
+        {s.cancellation && s.status !== "Dibatalkan" && (s.cancellation.status === "PENDING" || s.cancellation.status === "REJECTED") && (
+          <p className={`mt-1 text-[11px] font-medium ${s.cancellation.status === "PENDING" ? "text-amber-700" : "text-rose-600"}`}>
+            Pembatalan: {s.cancellation.status === "PENDING" ? "Menunggu Konfirmasi Client" : "Ditolak Client"}
+          </p>
+        )}
+        {s.status === "Dibatalkan" && s.recovery && (profile?.role === "Client" || profile?.role === "Superadmin" || profile?.role === "Admin") && (
+          <p
+            className={`mt-1 text-[11px] font-medium ${
+              s.recovery.status === "PENDING" ? "text-amber-700" : s.recovery.status === "REJECTED" ? "text-rose-600" : "text-slate-500"
+            }`}
+          >
+            Request Pemulihan:{" "}
+            {s.recovery.status === "PENDING" ? "Menunggu Konfirmasi" : s.recovery.status === "REJECTED" ? "Ditolak" : "Disetujui"}
+          </p>
+        )}
+      </>
+    );
+  }
+
+  function renderTruck(s: Shipment): ReactNode {
+    return (
+      <>
+        {s.claimStatus === "pending" ? (
+          <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">
+            Diklaim: {s.claimDriverNama}
+          </span>
+        ) : (
+          <FleetCell s={s} field="plate" />
+        )}
+      </>
+    );
+  }
+
+  // `labeled`: text next to the main icons, for touch screens where the title tooltip never shows.
+  function renderActions(s: Shipment, labeled = false): ReactNode {
+    return (
+      <>
+        <Link
+          to={adminPath(`/resi/${s.awb}`)}
+          title="Detail"
+          className={actionClass("view", labeled)}
+        >
+          <Eye size={16} /> {labeled && "Detail"}
+        </Link>
+        <Link
+          to={adminPath(`/tracking/${s.awb}`)}
+          title="Tracking"
+          className={actionClass("track", labeled)}
+        >
+          <MapPin size={16} /> {labeled && "Tracking"}
+        </Link>
+        {profile?.role !== "Viewer" && profile?.role !== "Client" && (
+          <Link
+            to={adminPath(`/update-tracking/${s.awb}`)}
+            title="Update"
+            className={actionClass("update", labeled)}
+          >
+            <FileEdit size={16} /> {labeled && "Update"}
+          </Link>
+        )}
+        <Link
+          to={adminPath(`/resi/${s.awb}`)}
+          title="Cetak Resi"
+          className={actionClass("print")}
+        >
+          <Printer size={16} />
+        </Link>
+        {canEditAlamatRow(s) && (
+          <button
+            type="button"
+            onClick={() => setEditTargetAwb(s.awb)}
+            title="Edit Data Pengiriman"
+            className={actionClass("edit")}
+          >
+            <Pencil size={16} />
+          </button>
+        )}
+        {canRequestRecovery(s) && (
+          <button
+            type="button"
+            onClick={() => {
+              setRecoveryError(null);
+              setRecoveryTargetAwb(s.awb);
+            }}
+            title="Ajukan Pemulihan"
+            className={actionClass("view", true)}
+          >
+            <RotateCcw size={14} /> Ajukan Pemulihan
+          </button>
+        )}
+        <ForwardMitraAction shipment={s} onDone={reloadList} />
+        <HoldOrderActions shipment={s} onDone={reloadList} />
+        <CancelOrderActions shipment={s} onDone={reloadList} />
+      </>
+    );
+  }
+
   return (
     <AdminLayout>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
@@ -292,19 +402,19 @@ export default function ShipmentList() {
             Daftar seluruh resi (AWB) yang tercatat dalam sistem.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:w-full">
           <button
             onClick={handleRefresh}
             disabled={refreshing}
             title="Muat ulang data"
-            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold disabled:opacity-60 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold disabled:opacity-60 max-sm:min-h-10 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
           >
             <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} /> Refresh
           </button>
           {canCreateShipment && (
             <Link
               to={adminPath("/pengiriman/baru")}
-              className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+              className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold max-sm:min-h-10 max-sm:flex-1 max-sm:justify-center border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
             >
               Buat Pengiriman
             </Link>
@@ -403,13 +513,14 @@ export default function ShipmentList() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari AWB, nama, kota, nomor truck..."
-            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-base sm:text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => handleStatusFilterChange(e.target.value as ShipmentStatus | typeof ON_PROCESS | "Semua")}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 sm:w-auto"
+          aria-label="Filter status"
+          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 sm:flex-none sm:text-sm"
         >
           <option value="Semua">Semua Status</option>
           <option value={ON_PROCESS}>On Proses</option>
@@ -419,48 +530,63 @@ export default function ShipmentList() {
             </option>
           ))}
         </select>
-        <select
-          value={doBalikFilter}
-          onChange={(e) =>
-            setSearchParams((prev) => {
-              const next = new URLSearchParams(prev);
-              if (e.target.value) next.set("dobalik", e.target.value);
-              else next.delete("dobalik");
-              return next;
-            })
-          }
-          aria-label="Filter DO Balik"
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 sm:w-auto"
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((v) => !v)}
+          aria-expanded={filtersOpen}
+          aria-controls="filter-lanjutan"
+          className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold sm:hidden ${
+            extraFilterCount ? "border-blue-300 bg-blue-50 text-blue-900" : "border-slate-300 bg-white text-slate-700"
+          }`}
         >
-          <option value="">Semua (DO Balik)</option>
-          <option value="1">Hanya DO Balik</option>
-          <option value="pending">DO Balik Belum Kembali</option>
-        </select>
-        {showClientPicker && (
-          <MultiSelectFilter
-            options={clientOptions}
-            value={clientFilter}
-            onChange={setClientFilter}
-            allLabel="Semua Client ID"
-            noun="Client ID"
-            ariaLabel="Filter Client ID"
-            className="w-full sm:w-auto sm:min-w-[11rem] sm:max-w-[16rem]"
-          />
-        )}
-        <div className="flex w-full items-center gap-1.5 sm:w-auto">
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-          />
-          <span className="text-xs text-slate-400">s/d</span>
-          <input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-          />
+          <SlidersHorizontal size={15} /> Filter{extraFilterCount > 0 && ` (${extraFilterCount})`}
+        </button>
+        <div id="filter-lanjutan" className={`${filtersOpen ? "flex" : "hidden"} w-full flex-col gap-2.5 max-sm:order-1 sm:contents`}>
+          <select
+            value={doBalikFilter}
+            onChange={(e) =>
+              setSearchParams((prev) => {
+                const next = new URLSearchParams(prev);
+                if (e.target.value) next.set("dobalik", e.target.value);
+                else next.delete("dobalik");
+                return next;
+              })
+            }
+            aria-label="Filter DO Balik"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 sm:w-auto"
+          >
+            <option value="">Semua (DO Balik)</option>
+            <option value="1">Hanya DO Balik</option>
+            <option value="pending">DO Balik Belum Kembali</option>
+          </select>
+          {showClientPicker && (
+            <MultiSelectFilter
+              options={clientOptions}
+              value={clientFilter}
+              onChange={setClientFilter}
+              allLabel="Semua Client ID"
+              noun="Client ID"
+              ariaLabel="Filter Client ID"
+              className="w-full sm:w-auto sm:min-w-[11rem] sm:max-w-[16rem]"
+            />
+          )}
+          <div className="flex w-full items-center gap-1.5 sm:w-auto">
+            <input
+              type="date"
+              aria-label="Dari tanggal"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 max-sm:px-2 sm:flex-none"
+            />
+            <span className="text-xs text-slate-400">s/d</span>
+            <input
+              type="date"
+              aria-label="Sampai tanggal"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 max-sm:px-2 sm:flex-none"
+            />
+          </div>
         </div>
         {(query || statusFilter !== "Semua" || dateFrom || dateTo || macetOnly || clientFilter.length > 0 || doBalikFilter) && (
           <button
@@ -482,22 +608,28 @@ export default function ShipmentList() {
             Reset
           </button>
         )}
-        <button
-          type="button"
-          onClick={handleExport}
-          disabled={listMeta.total === 0 || exporting}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold disabled:opacity-50 border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
-        >
-          {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Export CSV
-        </button>
-        <ExportResiButtons total={listMeta.total} loadShipments={() => fetchAllShipments(filterParams)} filePrefix={exportPrefix} />
-        <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
-          <span className="hidden whitespace-nowrap text-xs text-slate-400 sm:inline">{listMeta.total.toLocaleString("id-ID")} pengiriman</span>
+        <div className="flex w-full gap-2 max-sm:order-1 max-sm:[&>button]:flex-1 max-sm:[&>div]:flex-[2] sm:contents">
+          <button
+            type="button"
+            onClick={handleExport}
+            aria-label="Export CSV"
+            disabled={listMeta.total === 0 || exporting}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold disabled:opacity-50 max-sm:px-2 sm:min-h-0 border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
+          >
+            {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+            <span>
+              <span className="max-sm:hidden">Export </span>CSV
+            </span>
+          </button>
+          <ExportResiButtons total={listMeta.total} loadShipments={() => fetchAllShipments(filterParams)} filePrefix={exportPrefix} />
+        </div>
+        <div className="flex shrink-0 items-center gap-2 max-sm:order-1 max-sm:w-full max-sm:justify-between sm:ml-auto">
+          <span className="whitespace-nowrap text-xs text-slate-500 sm:text-slate-400">{listMeta.total.toLocaleString("id-ID")} pengiriman</span>
           <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
             <button
               type="button"
               onClick={() => setViewMode("ringkas")}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold max-sm:min-h-9 ${
                 viewMode === "ringkas" ? "bg-blue-100 text-blue-900" : "text-slate-500 hover:text-slate-800"
               }`}
             >
@@ -506,7 +638,7 @@ export default function ShipmentList() {
             <button
               type="button"
               onClick={() => setViewMode("detail")}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold max-sm:min-h-9 ${
                 viewMode === "detail" ? "bg-blue-100 text-blue-900" : "text-slate-500 hover:text-slate-800"
               }`}
             >
@@ -516,206 +648,163 @@ export default function ShipmentList() {
         </div>
       </div>
 
-      <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        {/* Bounded height (not just overflow-x-auto) so the horizontal
-            scrollbar sits right under the visible rows instead of at the
-            very bottom of a wide table the user would have to scroll the
-            whole page down to reach. */}
-        <div className="max-h-[65vh] overflow-auto">
-          <table className={`w-full text-left text-sm ${viewMode === "detail" ? "min-w-[2220px]" : "min-w-[920px]"}`}>
-            <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3 font-medium max-md:sticky max-md:left-0 max-md:z-20 max-md:bg-slate-50">AWB</th>
-                <th className="px-4 py-3 font-medium">Tanggal Order</th>
-                {viewMode === "detail" && (
-                  <>
-                    <th className="px-4 py-3 font-medium">Pengirim</th>
-                    <th className="px-4 py-3 font-medium">Penerima</th>
-                  </>
-                )}
-                <th className="px-4 py-3 font-medium">Rute</th>
-                {viewMode === "detail" && (
-                  <>
-                    <th className="px-4 py-3 font-medium">Client ID</th>
-                    <th className="px-4 py-3 font-medium">Service</th>
-                    <th className="px-4 py-3 font-medium">Berat Final (Kg)</th>
-                    <th className="px-4 py-3 font-medium">Koli</th>
-                    <th className="px-4 py-3 font-medium">Estimasi Tiba</th>
-                    <th className="px-4 py-3 font-medium">Diterima Oleh</th>
-                    <th className="px-4 py-3 font-medium">Diterima</th>
-                    <th className="px-4 py-3 font-medium">Keterangan</th>
-                  </>
-                )}
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Truck</th>
-                <th className="px-4 py-3 font-medium">Driver</th>
-                <th className="px-4 py-3 font-medium">Last Update</th>
-                <th className="sticky right-0 z-20 bg-slate-50 px-4 py-3 font-medium shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.05)]">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtered.map((s) => (
-                <tr key={s.awb} className="group hover:bg-slate-50">
-                  <td className="whitespace-nowrap bg-white px-4 py-3 font-mono font-medium text-slate-900 group-hover:bg-slate-50 max-md:sticky max-md:left-0 max-md:z-[5]">
-                    {s.awb}
-                    <DoBalikBadge shipment={s} className="ml-2 align-middle" />
-                    {s.reference && <span className="block font-sans text-[11px] font-normal text-slate-400" title="Referensi">Ref: {s.reference}</span>}
-                    {s.internalNotes?.trim() && (
-                      <span data-internal-note className="no-print mt-0.5 block max-w-[220px] truncate print:hidden font-sans text-[11px] font-normal text-amber-700 sm:max-w-[260px]" title={`Keterangan Internal: ${s.internalNotes}`}>
-                        [Internal] {s.internalNotes}
-                      </span>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                    {formatTanggalPendek(s.tanggalDibuat)}
-                    <div className="text-xs text-slate-400">
-                      Di-Pickup: {pickupOf(s) ? formatTanggalPendek(pickupOf(s)!) : "-"}
-                    </div>
-                  </td>
+      {showTable ? (
+        <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          {/* Bounded height (not just overflow-x-auto) so the horizontal
+              scrollbar sits right under the visible rows instead of at the
+              very bottom of a wide table the user would have to scroll the
+              whole page down to reach. */}
+          <div className="max-h-[65vh] overflow-auto">
+            <table className={`w-full text-left text-sm ${viewMode === "detail" ? "min-w-[2220px]" : "min-w-[920px]"}`}>
+              <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-3 font-medium">AWB</th>
+                  <th className="px-4 py-3 font-medium">Tanggal Order</th>
                   {viewMode === "detail" && (
                     <>
-                      <td className="px-4 py-3 text-slate-600">{s.pengirim.nama}</td>
-                      <td className="px-4 py-3 text-slate-600">{s.penerima.nama}</td>
+                      <th className="px-4 py-3 font-medium">Pengirim</th>
+                      <th className="px-4 py-3 font-medium">Penerima</th>
                     </>
                   )}
-                  <td className="min-w-[220px] px-4 py-3 text-slate-600">
-                    <span className="inline-flex items-start gap-1.5">
-                      <span className="shrink-0">{s.kotaAsal}</span>
-                      <ArrowRight size={14} className="mt-0.5 shrink-0 text-slate-400" aria-hidden />
-                      <span>{s.kotaTujuan}</span>
-                    </span>
-                  </td>
+                  <th className="px-4 py-3 font-medium">Rute</th>
                   {viewMode === "detail" && (
                     <>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{s.customerId ?? "-"}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{s.layanan}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{s.beratKg}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{s.jumlahKoli}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                        {s.estimasiTiba ? formatTanggalPendek(s.estimasiTiba) : "Menunggu Pickup"}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">{s.pod?.namaPenerima ?? "-"}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
-                        {s.pod ? `${formatTanggalPendek(s.pod.tanggal)}, ${s.pod.jam}` : "-"}
-                      </td>
-                      <td className="max-w-[260px] whitespace-normal break-words px-4 py-3 text-slate-600">
-                        {stripKeteranganMeta(s.deskripsiBarang)}
-                      </td>
+                      <th className="px-4 py-3 font-medium">Client ID</th>
+                      <th className="px-4 py-3 font-medium">Service</th>
+                      <th className="px-4 py-3 font-medium">Berat Final (Kg)</th>
+                      <th className="px-4 py-3 font-medium">Koli</th>
+                      <th className="px-4 py-3 font-medium">Estimasi Tiba</th>
+                      <th className="px-4 py-3 font-medium">Diterima Oleh</th>
+                      <th className="px-4 py-3 font-medium">Diterima</th>
+                      <th className="px-4 py-3 font-medium">Keterangan</th>
                     </>
                   )}
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <StatusBadge status={s.status} size="sm" timeline={s.timeline} />
-                    {s.cancellation && s.status !== "Dibatalkan" && (s.cancellation.status === "PENDING" || s.cancellation.status === "REJECTED") && (
-                      <p className={`mt-1 text-[11px] font-medium ${s.cancellation.status === "PENDING" ? "text-amber-700" : "text-rose-600"}`}>
-                        Pembatalan: {s.cancellation.status === "PENDING" ? "Menunggu Konfirmasi Client" : "Ditolak Client"}
-                      </p>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">Truck</th>
+                  <th className="px-4 py-3 font-medium">Driver</th>
+                  <th className="px-4 py-3 font-medium">Last Update</th>
+                  <th className="sticky right-0 z-20 bg-slate-50 px-4 py-3 font-medium shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.05)]">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((s) => (
+                  <tr key={s.awb} className="group hover:bg-slate-50">
+                    <td className="whitespace-nowrap bg-white px-4 py-3 font-mono font-medium text-slate-900 group-hover:bg-slate-50">
+                      {s.awb}
+                      <DoBalikBadge shipment={s} className="ml-2 align-middle" />
+                      {s.reference && <span className="block font-sans text-[11px] font-normal text-slate-400" title="Referensi">Ref: {s.reference}</span>}
+                      {s.internalNotes?.trim() && (
+                        <span data-internal-note className="no-print mt-0.5 block max-w-[220px] truncate print:hidden font-sans text-[11px] font-normal text-amber-700 sm:max-w-[260px]" title={`Keterangan Internal: ${s.internalNotes}`}>
+                          [Internal] {s.internalNotes}
+                        </span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                      {formatTanggalPendek(s.tanggalDibuat)}
+                      <div className="text-xs text-slate-400">
+                        Di-Pickup: {pickupOf(s) ? formatTanggalPendek(pickupOf(s)!) : "-"}
+                      </div>
+                    </td>
+                    {viewMode === "detail" && (
+                      <>
+                        <td className="px-4 py-3 text-slate-600">{s.pengirim.nama}</td>
+                        <td className="px-4 py-3 text-slate-600">{s.penerima.nama}</td>
+                      </>
                     )}
-                    {s.status === "Dibatalkan" && s.recovery && (profile?.role === "Client" || profile?.role === "Superadmin" || profile?.role === "Admin") && (
-                      <p
-                        className={`mt-1 text-[11px] font-medium ${
-                          s.recovery.status === "PENDING" ? "text-amber-700" : s.recovery.status === "REJECTED" ? "text-rose-600" : "text-slate-500"
-                        }`}
-                      >
-                        Request Pemulihan:{" "}
-                        {s.recovery.status === "PENDING" ? "Menunggu Konfirmasi" : s.recovery.status === "REJECTED" ? "Ditolak" : "Disetujui"}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {s.claimStatus === "pending" ? (
-                      <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">
-                        Diklaim: {s.claimDriverNama}
+                    <td className="min-w-[220px] px-4 py-3 text-slate-600">
+                      <span className="inline-flex items-start gap-1.5">
+                        <span className="shrink-0">{s.kotaAsal}</span>
+                        <ArrowRight size={14} className="mt-0.5 shrink-0 text-slate-400" aria-hidden />
+                        <span>{s.kotaTujuan}</span>
                       </span>
-                    ) : (
-                      <FleetCell s={s} field="plate" />
+                    </td>
+                    {viewMode === "detail" && (
+                      <>
+                        <td className="whitespace-nowrap px-4 py-3 text-slate-600">{s.customerId ?? "-"}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-slate-600">{s.layanan}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-slate-600">{s.beratKg}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-slate-600">{s.jumlahKoli}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                          {s.estimasiTiba ? formatTanggalPendek(s.estimasiTiba) : "Menunggu Pickup"}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">{s.pod?.namaPenerima ?? "-"}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
+                          {s.pod ? `${formatTanggalPendek(s.pod.tanggal)}, ${s.pod.jam}` : "-"}
+                        </td>
+                        <td className="max-w-[260px] whitespace-normal break-words px-4 py-3 text-slate-600">
+                          {stripKeteranganMeta(s.deskripsiBarang)}
+                        </td>
+                      </>
                     )}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600"><FleetCell s={s} field="driver" /></td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
-                    {lastUpdate(s.awb)}
-                  </td>
-                  <td className="sticky right-0 z-[5] whitespace-nowrap bg-white px-4 py-2.5 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.05)] group-hover:bg-slate-50">
-                    <div className="flex flex-nowrap items-center gap-1.5">
-                      <Link
-                        to={adminPath(`/resi/${s.awb}`)}
-                        title="Detail"
-                        className={actionClass("view")}
-                      >
-                        <Eye size={16} />
-                      </Link>
-                      <Link
-                        to={adminPath(`/tracking/${s.awb}`)}
-                        title="Tracking"
-                        className={actionClass("track")}
-                      >
-                        <MapPin size={16} />
-                      </Link>
-                      {profile?.role !== "Viewer" && profile?.role !== "Client" && (
-                        <Link
-                          to={adminPath(`/update-tracking/${s.awb}`)}
-                          title="Update"
-                          className={actionClass("update")}
-                        >
-                          <FileEdit size={16} />
-                        </Link>
-                      )}
-                      <Link
-                        to={adminPath(`/resi/${s.awb}`)}
-                        title="Cetak Resi"
-                        className={actionClass("print")}
-                      >
-                        <Printer size={16} />
-                      </Link>
-                      {canEditAlamatRow(s) && (
-                        <button
-                          type="button"
-                          onClick={() => setEditTargetAwb(s.awb)}
-                          title="Edit Data Pengiriman"
-                          className={actionClass("edit")}
-                        >
-                          <Pencil size={16} />
-                        </button>
-                      )}
-                      {canRequestRecovery(s) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRecoveryError(null);
-                            setRecoveryTargetAwb(s.awb);
-                          }}
-                          title="Ajukan Pemulihan"
-                          className={actionClass("view", true)}
-                        >
-                          <RotateCcw size={14} /> Ajukan Pemulihan
-                        </button>
-                      )}
-                      <ForwardMitraAction shipment={s} onDone={reloadList} />
-                      <HoldOrderActions shipment={s} onDone={reloadList} />
-                      <CancelOrderActions shipment={s} onDone={reloadList} />
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {isLoading && (
-                <tr>
-                  <td colSpan={viewMode === "detail" ? 18 : 8} className="px-4 py-10 text-center">
-                    <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-blue-900" />
-                  </td>
-                </tr>
-              )}
-              {!isLoading && filtered.length === 0 && (
-                <tr>
-                  <td colSpan={viewMode === "detail" ? 18 : 8} className="px-4 py-10 text-center text-sm text-slate-400">
-                    Tidak ada data pengiriman yang cocok dengan filter.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {renderStatus(s)}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {renderTruck(s)}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600"><FleetCell s={s} field="driver" /></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
+                      {lastUpdate(s.awb)}
+                    </td>
+                    <td className="sticky right-0 z-[5] whitespace-nowrap bg-white px-4 py-2.5 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.05)] group-hover:bg-slate-50">
+                      <div className="flex flex-nowrap items-center gap-1.5">
+                        {renderActions(s)}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {isLoading && (
+                  <tr>
+                    <td colSpan={viewMode === "detail" ? 18 : 8} className="px-4 py-10 text-center">
+                      <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-blue-900" />
+                    </td>
+                  </tr>
+                )}
+                {!isLoading && filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={viewMode === "detail" ? 18 : 8} className="px-4 py-10 text-center text-sm text-slate-400">
+                      Tidak ada data pengiriman yang cocok dengan filter.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="mt-3">
+          <ul className="grid gap-3 md:grid-cols-2">
+            {filtered.map((s) => (
+              <ShipmentCard
+                key={s.awb}
+                shipment={s}
+                detail={viewMode === "detail"}
+                pickup={pickupOf(s)}
+                lastUpdate={lastUpdate(s.awb)}
+                status={renderStatus(s)}
+                truck={renderTruck(s)}
+                driver={<FleetCell s={s} field="driver" />}
+                actions={renderActions(s, true)}
+              />
+            ))}
+          </ul>
+          {isLoading && (
+            <div className="py-10" role="status" aria-label="Memuat data">
+              <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-blue-900" />
+            </div>
+          )}
+          {!isLoading && filtered.length === 0 && (
+            <p className="rounded-xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">
+              Tidak ada data pengiriman yang cocok dengan filter.
+            </p>
+          )}
+        </div>
+      )}
 
-      <Pagination meta={listMeta} page={page} pageSize={pageSize} loading={isLoading} onPage={setPage} onPageSize={setPageSize} unit="pengiriman" />
+      {/* Phones: keep the last controls clear of the floating chat button. */}
+      <div className="max-sm:pb-20">
+        <Pagination meta={listMeta} page={page} pageSize={pageSize} loading={isLoading} onPage={setPage} onPageSize={setPageSize} unit="pengiriman" />
+      </div>
 
       {claimDialog && (
         <ClaimDecisionModal

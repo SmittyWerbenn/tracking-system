@@ -15,7 +15,7 @@ Resi tercetak/diunduh dalam satu halaman A4 (sistem otomatis menyesuaikan skala
 agar muat satu halaman), memuat nomor AWB, data pengirim/penerima, rute, barang,
 dan QR Code tracking.
 
-> **Tips:** Tombol **Download Resi** di samping tombol Cetak memakai alur cetak
+> **Tips:** Tombol **Download PDF** di samping tombol Cetak memakai alur cetak
 > yang sama (dialog print → pilih "Save as PDF").
 
 ## 6.2 QR Code pada Resi

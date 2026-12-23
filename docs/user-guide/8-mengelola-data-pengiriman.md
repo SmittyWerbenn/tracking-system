@@ -53,7 +53,7 @@ Di atas tabel tersedia:
    - **QR Tracking** — pindai untuk membuka halaman tracking publik.
 3. Tombol di kanan atas:
    - **Refresh**
-   - **Cetak Resi** / **Download Resi** — mencetak/mengunduh resi (lihat bab 6).
+   - **Cetak Resi** / **Download PDF** / **Download JPG** — mencetak/mengunduh resi (lihat bab 6).
    - **Kirim Email** — membuka preview email pengiriman.
    - **Lihat Tracking** — membuka halaman tracking internal (admin).
    - **+ Tambah Update Tracking** — menambah status perjalanan (non-Viewer/non-Client).

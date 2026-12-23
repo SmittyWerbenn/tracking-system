@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Download,
+  ImageDown,
   Loader2,
   Mail,
   MapPin,
@@ -38,11 +39,12 @@ import { adminPath, publicPodUrl, publicResiUrl } from "../../utils/urls";
 import { PodViewerModal } from "../../components/resi/PodPhotoPanel";
 import { downloadPhotosAsJpg } from "../../utils/podDownload";
 import { fetchResiLink } from "../../utils/resiLink";
+import { downloadBlob } from "../../utils/zip";
 import { CancelOrderActions, CancellationInfo } from "../../components/CancelOrderActions";
 import { HoldInfo, HoldOrderActions } from "../../components/HoldOrderActions";
 import { ResiDocument, type ResiVariant } from "../../components/resi/ResiDocument";
 import { ResiVersionToggle } from "../../components/resi/ResiVersionToggle";
-import { buildResiPdf, downloadResiPdf, preparePrintWindow, printResiPdf } from "../../utils/resiPdf";
+import { buildResiJpg, buildResiPdf, downloadResiPdf, preparePrintWindow, printResiPdf } from "../../utils/resiPdf";
 import { ResiKop } from "../../components/resi/ResiKop";
 
 /** Last row of driver_position_reports (raw DB shape) - the driver portal's
@@ -105,7 +107,7 @@ export default function ShipmentDetail() {
 
   // The print / "Save as PDF" dialog suggests document.title as the file name:
   // "{AWB} - {Nama Penerima} _ Gms Logistics" while printing (Cetak Resi,
-  // Download Resi and Ctrl+P alike), the normal tab title again afterwards.
+  // Download PDF and Ctrl+P alike), the normal tab title again afterwards.
   // Resi External (for parties outside GMS) hides ETA / Estimasi Tiba and the
   // sender's phone, email and address - only the sender's name and city remain.
   // Ctrl+P prints the Internal version; the External button switches the page
@@ -247,9 +249,10 @@ export default function ShipmentDetail() {
   const pickupTanggal = pickupEvent?.tanggal?.slice(0, 10) ?? shipment.pickupAt?.slice(0, 10);
   const pickupJam = pickupEvent?.jam;
 
-  // Cetak Resi / Download Resi / POD: the resi is rendered off-screen by <ResiDocument> (A4 width) and turned
+  // Cetak Resi / Download PDF / Download JPG / POD: the resi is rendered off-screen by <ResiDocument> (A4 width) and turned
   // into a PDF whose page height equals the content height - no blank space under the resi, no shrink-to-fit.
-  async function makeResiPdf(action: "print" | "download", type: PrintMode) {
+  // The JPG is the same render saved as one image.
+  async function makeResiFile(action: "print" | "download" | "jpg", type: PrintMode) {
     if (pdfBusy || !shipment) return;
     const win = action === "print" ? preparePrintWindow() : null;
     const el = type === "internal" ? internalDocRef.current : externalDocRef.current;
@@ -258,6 +261,10 @@ export default function ShipmentDetail() {
     setPdfError(null);
     try {
       const title = `${resiFilename(shipment.awb, shipment.penerima.nama)} (${PRINT_MODE_LABEL[type]})`;
+      if (action === "jpg") {
+        downloadBlob(await buildResiJpg(el), `${title}.jpg`);
+        return;
+      }
       const podPages =
         type === "pod-barang"
           ? [{ title: "Receive Photo - Foto Barang", awb: shipment.awb, urls: podBarangUrls }]
@@ -269,7 +276,8 @@ export default function ShipmentDetail() {
       else downloadResiPdf(pdf, title);
     } catch (err) {
       win?.close();
-      setPdfError(err instanceof Error ? `Gagal membuat PDF resi: ${err.message}` : "Gagal membuat PDF resi.");
+      const kind = action === "jpg" ? "JPG" : "PDF";
+      setPdfError(err instanceof Error ? `Gagal membuat ${kind} resi: ${err.message}` : `Gagal membuat ${kind} resi.`);
     } finally {
       setPdfBusy(null);
     }
@@ -372,7 +380,7 @@ export default function ShipmentDetail() {
               <ResiVersionToggle value={resiVariant} onChange={setResiVariant} />
               <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
               <button
-                onClick={() => makeResiPdf("print", resiVariant)}
+                onClick={() => makeResiFile("print", resiVariant)}
                 disabled={!!pdfBusy}
                 title={`Cetak Resi ${PRINT_MODE_LABEL[resiVariant]} (lebar A4, tinggi mengikuti isi)`}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
@@ -380,12 +388,20 @@ export default function ShipmentDetail() {
                 {pdfBusy === `print-${resiVariant}` ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />} Cetak Resi
               </button>
               <button
-                onClick={() => makeResiPdf("download", resiVariant)}
+                onClick={() => makeResiFile("download", resiVariant)}
                 disabled={!!pdfBusy}
                 title={`Unduh PDF Resi ${PRINT_MODE_LABEL[resiVariant]}`}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2 text-sm font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-60"
               >
-                {busyIcon(`download-${resiVariant}`)} Download Resi
+                {busyIcon(`download-${resiVariant}`)} Download PDF
+              </button>
+              <button
+                onClick={() => makeResiFile("jpg", resiVariant)}
+                disabled={!!pdfBusy}
+                title={`Unduh JPG Resi ${PRINT_MODE_LABEL[resiVariant]}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3.5 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100 disabled:opacity-60"
+              >
+                {pdfBusy === `jpg-${resiVariant}` ? <Loader2 size={15} className="animate-spin" /> : <ImageDown size={15} />} Download JPG
               </button>
             </div>
             {resiVariant === "external" && (
@@ -865,7 +881,7 @@ export default function ShipmentDetail() {
         subtitle={podView === "pod-barang" ? "Foto barang saat diterima" : "Foto surat jalan bertanda tangan"}
         awb={shipment.awb}
         urls={podViewUrls}
-        onDownloadPdf={() => podView && makeResiPdf("download", podView)}
+        onDownloadPdf={() => podView && makeResiFile("download", podView)}
         pdfBusy={!!podView && pdfBusy === `download-${podView}`}
         onDownloadJpg={downloadPodJpg}
         jpgBusy={jpgBusy}

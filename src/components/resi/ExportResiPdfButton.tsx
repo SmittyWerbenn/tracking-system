@@ -136,7 +136,7 @@ export function ExportResiPdfButton({ total, loadShipments, filePrefix }: Props)
         disabled={total === 0}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2 max-sm:min-h-10 max-sm:w-full max-sm:px-2 text-sm font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
       >
         {busy ? <Loader2 size={15} className="animate-spin" /> : <FileDown size={15} />}
         {progress ? `PDF ${progress.done}/${progress.total}` : "Export PDF"}

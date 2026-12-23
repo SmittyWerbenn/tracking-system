@@ -197,7 +197,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-slate-50 print:bg-white">
       {/* Top bar */}
       <header className={`no-print sticky top-0 z-30 flex h-16 items-center justify-between border-b border-t-4 border-slate-200 ${profile ? ROLE_BAR_CLASS[profile.role] : ""} bg-white px-4 sm:px-6`}>
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             className="shrink-0 rounded-md p-2 lg:hidden border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
             onClick={() => setMobileOpen((v) => !v)}
@@ -207,14 +207,17 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           </button>
           <div className="flex min-w-0 items-center gap-2.5">
             <img src={logoIcon} alt="GMS Logistics" className="h-9 w-9 shrink-0 object-contain" />
-            <div className="min-w-0 leading-tight">
+            <div className="hidden min-w-0 leading-tight sm:block">
               <p className="truncate text-sm font-semibold text-slate-900">GMS Logistics</p>
-              <p className="hidden truncate text-xs text-slate-500 sm:block">Sistem Tracking &amp; Resi Digital</p>
+              <p className="truncate text-xs text-slate-500">Sistem Tracking &amp; Resi Digital</p>
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2 sm:gap-3">
-          <HeaderClock />
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          {/* Phones: borderless clock, so the menu button is never covered; dropped on the very narrowest screens. */}
+          <div className="max-sm:[&>div]:border-0 max-sm:[&>div]:bg-transparent max-sm:[&>div]:px-1 max-[359px]:hidden">
+            <HeaderClock />
+          </div>
           {tour.available && (
             <button
               type="button"
@@ -233,7 +236,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           <NavLink
             to={adminPath("/pengaturan/akun")}
             data-tour="header-akun"
-            className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-slate-100"
+            className="flex items-center gap-2.5 rounded-lg py-1.5 hover:bg-slate-100 sm:px-2"
             title="Pengaturan Akun"
           >
             <span className="hidden text-sm text-slate-500 sm:block">{profile.nama}</span>
@@ -248,10 +251,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           <button
             onClick={() => setLogoutOpen(true)}
             title="Logout"
+            aria-label="Logout"
             className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 sm:px-3 sm:text-sm border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
           >
             <LogOut size={15} />
-            Logout
+            <span className="hidden sm:inline">Logout</span>
           </button>
         </div>
       </header>

@@ -2,6 +2,7 @@ import type { Shipment, TimelineEventType } from "../types";
 import { LTL_FINAL_INDEX, LTL_STAGES, currentLtlIndex, isLtlLayanan, nextLtlStages, normalizeLtlStage, renderLtlDescription, type LtlStageDef } from "./ltlPipeline";
 import { getAllowedNextEvents, statusForPipeline } from "./status";
 import { defaultLokasiFor, presetsFor } from "./trackingPresets";
+import { lokasiIsSuggestion, nextTransitPreset } from "./transitPresets";
 
 /** One entry of the "Status" dropdown. Non-LTL: a plain event type. LTL: one of the pipeline statuses (or an exception like Kendala).
  * A status with kinds (Penanganan Khusus T1/T2, Hold Delivery T1/T2) gets one entry per kind, each with its own Keterangan. */
@@ -84,12 +85,17 @@ function stageCity(stage: LtlStageDef, s: Pick<Shipment, "kotaAsal" | "kotaTujua
   return lastTransit?.lokasi ?? s.kotaTujuan;
 }
 
-/** Auto-filled Lokasi / Keterangan for a choice; both stay editable. */
-export function choiceDefaults(
-  c: TrackingChoice,
-  s: Pick<Shipment, "kotaAsal" | "kotaTujuan" | "timeline" | "packingKayu" | "asuransi">,
-  penerima: string,
-): { lokasi: string; keterangan: string; presets: string[] } {
+type DefaultsShipment = Pick<Shipment, "kotaAsal" | "kotaTujuan" | "estimasiTiba" | "timeline" | "packingKayu" | "asuransi">;
+
+/** Auto-filled Lokasi / Keterangan for a choice; both stay editable. "Dalam Perjalanan" moves on to the template after the last logged one. */
+export function choiceDefaults(c: TrackingChoice, s: DefaultsShipment, penerima: string): { lokasi: string; keterangan: string; presets: string[] } {
+  const d = statusDefaults(c, s, penerima);
+  const next = c.type === "Dalam Perjalanan" ? nextTransitPreset(s) : undefined;
+  if (!next) return d;
+  return { ...d, keterangan: next.keterangan, lokasi: lokasiIsSuggestion(d.lokasi, s) ? next.lokasi : d.lokasi };
+}
+
+function statusDefaults(c: TrackingChoice, s: DefaultsShipment, penerima: string): { lokasi: string; keterangan: string; presets: string[] } {
   const stage = LTL_STAGES.find((st) => st.code === c.ltlStage);
   if (stage) {
     const text = c.keterangan ?? renderLtlDescription(stage, s.kotaAsal, s.kotaTujuan, { packingKayu: s.packingKayu, asuransi: s.asuransi });

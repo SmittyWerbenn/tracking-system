@@ -58,6 +58,15 @@ describe("live chat topics", () => {
     await send({ message: "ini manusia?" });
     expect(system()).toContain("Jangan mengaku manusia");
   });
+  it("retries a failed AI call once, then falls back to CS", async () => {
+    run.mockRejectedValueOnce(new Error("busy"));
+    expect((await send({ message: "halo" })).data.outcome).toBe("ok");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    run.mockClear();
+    run.mockRejectedValue(new Error("busy"));
+    expect((await send({ message: "halo" })).data.outcome).toBe("error");
+    expect(run).toHaveBeenCalledTimes(2);
+  });
   it("keeps the admin assistant's own style and temperature", async () => {
     const te = { channel: "admin", ctx: { env } } as unknown as ToolEnv;
     await runChat(te, "admin", [{ role: "user", content: "halo" }]);

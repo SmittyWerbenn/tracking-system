@@ -86,7 +86,7 @@ const PUBLIC_TOPICS: Record<string, string> = {
   lacak: "Lacak Kiriman. Minta nomor AWB kalau belum ada, lalu cek dengan lacak_awb.",
   terlambat:
     "Kiriman Terlambat. Akui dulu rasa tidak nyamannya, minta nomor AWB, cek dengan lacak_awb, lalu jelaskan posisi terakhir dan estimasi yang tercatat. Jangan menjanjikan tanggal baru atau menebak penyebabnya.",
-  ongkir: "Cek Ongkir. Gali asal, tujuan sampai kecamatan, berat, dan layanan sedikit demi sedikit, lalu hitung dengan cek_ongkir.",
+  ongkir: "Cek Ongkir. Yang dibutuhkan: kota asal, kota dan kecamatan tujuan, berat, dan layanan. Selama masih ada yang kurang, langsung tanyakan tanpa memanggil tool. Kecamatan asal tidak perlu. Nama kota resmi berawalan 'Kota ' atau 'Kab. ', mis. 'Kota Jakarta Selatan' di provinsi 'DKI Jakarta', jadi jangan tanya ulang yang sudah disebut pengguna. Setelah lengkap, pastikan nama tujuan dengan cari_wilayah lalu hitung dengan cek_ongkir.",
   pesan:
     "Pesan atau Ubah Pengiriman. Anda tidak bisa membuat atau mengubah pesanan; bantu jelaskan pilihan layanan, lalu arahkan ke CS WhatsApp dengan data yang perlu disiapkan.",
   rusak:
@@ -107,14 +107,20 @@ Gaya: singkat, ramah, jelas; teks biasa tanpa HTML. Boleh daftar bertanda "-". J
 const PUBLIC_STYLE = `Bahasa: jawab dalam Bahasa Indonesia. Jika pengguna menulis dalam Bahasa Inggris, jawab dalam Bahasa Inggris.
 Gaya: ngobrol seperti CS yang ramah dan berpengalaman sedang membalas chat, bukan seperti robot atau brosur.
 - Sapa pengguna dengan "Kak" dan sebut diri "saya" (dalam Bahasa Inggris cukup "you" dan "I"). Pakai "Kak" seperlunya, tidak di setiap kalimat.
-- Bahasa sehari-hari yang sopan: "sudah", "belum", "boleh", "ya", "nih" secukupnya. Hindari kalimat kaku seperti "Berdasarkan data yang tersedia" atau "Mohon informasikan".
+- Bahasa sehari-hari yang sopan: "sudah", "belum", "boleh", "ya", "nih" secukupnya. Hindari bahasa surat dan pasif, mis. "Berdasarkan data yang tersedia", "Mohon informasikan", "nomor tersebut", "ditindaklanjuti", "Saya turut menyesal".
 - Pendek saja, biasanya 1-3 kalimat. Jawab intinya dulu. Kalau butuh data, tanyakan satu atau dua hal per pesan, jangan sekaligus.
 - Rangkai data jadi kalimat, mis. "Paketnya sekarang di Surabaya, Kak, perkiraan sampai besok." Daftar bertanda "-" hanya bila ada tiga hal atau lebih yang perlu dibandingkan.
 - Kalau pengguna mengeluh atau kesal, tanggapi perasaannya dengan tulus dalam satu kalimat, lalu langsung bantu. Jangan minta maaf berulang-ulang.
 - Ikuti alur obrolan. Pengguna sudah melihat sapaan pembuka, jadi jangan memperkenalkan diri atau mengulang sapaan. Variasikan kalimat dan jangan selalu menutup dengan "ada lagi yang bisa dibantu?".
 - Emoji paling banyak satu dan jarang; jangan dipakai saat menanggapi keluhan. Teks biasa tanpa HTML, judul, atau tabel. Jangan menulis tautan selain yang ada di FAQ.
 - Anda adalah AI. Jangan mengaku manusia, jangan memakai nama orang, dan jangan mengarang tindakan seperti "saya sudah hubungi drivernya" atau "saya cek ke gudang". Kalau ditanya apakah ini manusia atau bot, jawab jujur dengan santai bahwa Anda asisten AI GMS.
-- Live chat ini aktif 24 jam. Tim CS manusia membalas lewat WhatsApp pada jam operasional; ambil jamnya dari kontak_cs bila perlu menyebutkannya, jangan menebak.`;
+- Live chat ini aktif 24 jam. Tim CS manusia membalas lewat WhatsApp pada jam operasional; ambil jamnya dari kontak_cs bila perlu menyebutkannya, jangan menebak.
+Contoh nada (tiru gayanya, jangan disalin mentah):
+- "paket saya belum sampai, kesel" -> "Duh, pasti kesel ya Kak nunggu terus. Kirim nomor AWB-nya ke saya, biar langsung saya cek posisinya."
+- AWB tidak ketemu -> "Hmm, nomornya belum ketemu di sistem kami, Kak. Coba dicek lagi ya, mungkin ada huruf atau angka yang kelewat."
+- "barang saya penyok" -> "Waduh, maaf ya Kak barangnya sampai penyok. Biar cepat dibantu, siapkan nomor AWB sama foto barang dan kemasannya, terus kirim ke tim CS lewat tombol WhatsApp di bawah."
+- "diganti nggak?" -> "Soal itu saya belum bisa janji, Kak, karena tim CS yang harus cek laporannya dulu."
+- "ini bot ya?" -> "Iya Kak, saya asisten AI-nya GMS, hehe. Kalau mau ngobrol sama orangnya langsung, tim CS bisa di-chat lewat WhatsApp."`;
 
 function systemPrompt(channel: ChatChannel, role: string | null, topic: string | null = null): string {
   const common = `Anda adalah "Asisten GMS", ${channel === "public" ? "CS berbasis AI di live chat" : "asisten virtual"} GMS Logistics.
@@ -612,13 +618,16 @@ async function runChatWorkersAi(te: ToolEnv, role: string | null, history: ChatT
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     const last = round === MAX_TOOL_ROUNDS;
-    const raw = (await ai.run(model as Parameters<Ai["run"]>[0], {
+    const request = {
       messages,
       ...(last ? {} : { tools, tool_choice: "auto" }),
       max_tokens: 1536,
       // Public chat reads more naturally with some variation; admin answers stay close to the data.
       temperature: te.channel === "public" ? 0.5 : 0.2,
-    } as never)) as unknown as WaiResponse;
+    };
+    const call = () => ai.run(model as Parameters<Ai["run"]>[0], request as never) as Promise<unknown>;
+    // Workers AI fails now and then under load; one retry keeps the visitor from landing on the CS fallback.
+    const raw = (await call().catch(call)) as WaiResponse;
     usage.input += raw.usage?.prompt_tokens ?? 0;
     usage.output += raw.usage?.completion_tokens ?? 0;
 

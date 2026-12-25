@@ -153,6 +153,7 @@ Di HP, tombol bulat di kanan bawah (ikon robot di portal, ikon chat di website p
 - Di website publik, chatbot tampil sebagai **Live Chat** (CS merespons 24 jam) dengan daftar topik: Lacak Kiriman, Kiriman Terlambat, Cek Ongkir, Pesan/Ubah Pengiriman, Kerusakan/Kehilangan Barang, Tentang Layanan, Kendala Website, dan Kendala Lainnya. Percakapan tiap topik terpisah dan tersimpan di browser pengunjung sampai 30 hari sejak pesan terakhir; tombol **+** menghapus percakapan topik itu dari browser dan memulai yang baru.
 - Chatbot hanya **membaca** data lewat API yang sama dengan aplikasi, dengan sesi login Anda. Client hanya melihat datanya sendiri, dan role tanpa hak akses akan mendapat jawaban "tidak punya akses". Chatbot tidak bisa membuat, mengubah, atau membatalkan data.
 - Chatbot tidak pernah menampilkan **Keterangan Internal**, nomor telepon/alamat penerima, atau data milik Client lain.
-- Jika chatbot tidak yakin, gagal, atau kuota bulanan habis, ia akan menjawab jujur dan menampilkan tombol **Hubungi CS (WhatsApp)**.
+- Live Chat publik menjawab sendiri sampai tuntas. Pengunjung hanya diarahkan ke CS untuk kasus urgent: barang rusak/hilang/kurang, klaim, ubah atau batalkan pesanan, keadaan darurat, atau bila ia minta bicara dengan orang.
+- Jika chatbot gagal atau kuota bulanan habis, ia akan menjawab jujur dan menampilkan tombol **Hubungi CS (WhatsApp)**.
 - Batas: 1000 karakter per pesan, sekitar 20 pesan per 10 menit per IP (publik), dan 10 pelacakan AWB per sesi chat.
 - Riwayat chat tersimpan per sesi. Admin dengan hak **audit.view** dapat melihat log sesi dan pemakaian biaya bulanan lewat `GET /api/chat/logs`.

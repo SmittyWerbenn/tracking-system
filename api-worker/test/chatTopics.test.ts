@@ -58,6 +58,15 @@ describe("live chat topics", () => {
     await send({ message: "ini manusia?" });
     expect(system()).toContain("Jangan mengaku manusia");
   });
+  it("sends only urgent cases to CS on the public channel, and knows today's date", async () => {
+    await send({ message: "itu udah pasti?", topic: "terlambat" });
+    expect(system()).toContain("jawab sendiri sampai tuntas");
+    expect(system()).not.toContain('sarankan menekan tombol "Hubungi CS (WhatsApp)"');
+    expect(system()).toMatch(/Hari ini: \S+, \d{1,2} \S+ \d{4} \(WIB\)/);
+    await runChat({ channel: "admin", ctx: { env } } as unknown as ToolEnv, "admin", [{ role: "user", content: "halo" }]);
+    expect(system()).not.toContain("jawab sendiri sampai tuntas");
+    expect(system()).toContain('sarankan menekan tombol "Hubungi CS (WhatsApp)"');
+  });
   it("retries a failed AI call once, then falls back to CS", async () => {
     run.mockRejectedValueOnce(new Error("busy"));
     expect((await send({ message: "halo" })).data.outcome).toBe("ok");

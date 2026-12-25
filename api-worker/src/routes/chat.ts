@@ -24,8 +24,13 @@ const SESSION_RE = /^[A-Za-z0-9-]{16,64}$/;
 const HISTORY_TURNS = 12;
 const MIN = 60_000;
 
+/** Public: usually a passing AI failure, so ask to resend first; the CS button under it stays as a way out. */
+const FALLBACK_PUBLIC_ID =
+  "Maaf Kak, barusan ada gangguan sebentar. Boleh kirim ulang pesannya? Kalau urgent, bisa lewat tombol WhatsApp di bawah.";
+const FALLBACK_PUBLIC_EN =
+  "Sorry, something went wrong just now. Could you send that again? If it's urgent, use the WhatsApp button below.";
 const FALLBACK_ID =
-  "Maaf ya Kak, yang ini belum bisa saya pastikan. Biar jelas, langsung chat tim CS kami lewat tombol \"Hubungi CS (WhatsApp)\" di bawah, ya.";
+  "Maaf, saya belum bisa menjawab pertanyaan itu dengan pasti. Silakan hubungi tim CS kami lewat tombol \"Hubungi CS (WhatsApp)\" di bawah.";
 const FALLBACK_EN =
   "Sorry, I can't answer that reliably right now. Please contact our CS team using the \"Hubungi CS (WhatsApp)\" button below.";
 
@@ -160,7 +165,8 @@ async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Pr
 
   const fallback = outcome !== "ok";
   if (fallback) {
-    reply = english ? FALLBACK_EN : FALLBACK_ID;
+    if (channel === "public") reply = english ? FALLBACK_PUBLIC_EN : FALLBACK_PUBLIC_ID;
+    else reply = english ? FALLBACK_EN : FALLBACK_ID;
     if (outcome === "budget" || outcome === "disabled") {
       reply = english
         ? "The virtual assistant is unavailable right now. Please contact our CS team via WhatsApp."

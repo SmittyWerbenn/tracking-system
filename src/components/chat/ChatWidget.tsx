@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowUp, Bot, Check, Copy, MessageCircle, Minimize2, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Bot, Check, Copy, MessageCircle, MessageCircleMore, Minimize2, Plus, X } from "lucide-react";
 import { api, ApiError } from "../../utils/apiClient";
 import { useLanguage } from "../../store/LanguageContext";
 import { useHelpContact } from "../../store/HelpContactContext";
@@ -86,8 +86,9 @@ function richText(text: string): ReactNode[] {
   );
 }
 
-/** GMS assistant avatar: navy/gold rounded square with a bot glyph. */
-function Avatar({ size = "sm" }: { size?: "sm" | "launcher" | "lg" }) {
+/** Navy/gold rounded square: a chat bubble for the public Live Chat, a bot glyph for the admin assistant. */
+function Avatar({ live, size = "sm" }: { live: boolean; size?: "sm" | "launcher" | "lg" }) {
+  const Icon = live ? MessageCircleMore : Bot;
   const box =
     size === "lg"
       ? "h-20 w-20 rounded-[1.6rem]"
@@ -101,7 +102,7 @@ function Avatar({ size = "sm" }: { size?: "sm" | "launcher" | "lg" }) {
         size === "lg" ? "gms-chat-glow" : ""
       }`}
     >
-      <Bot className={icon} strokeWidth={2.2} />
+      <Icon className={icon} strokeWidth={2.2} />
     </span>
   );
 }
@@ -305,7 +306,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
         } ${className}`}
       >
         <button type="button" onClick={() => setMode("panel")} aria-label={L.title} className="shrink-0">
-          <Avatar size="sm" />
+          <Avatar live={live} size="sm" />
         </button>
         <input
           value={barInput}
@@ -352,7 +353,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
               : ""
         }`}
       >
-        <Avatar size="launcher" />
+        <Avatar live={live} size="launcher" />
       </button>
 
       {/* 3. Chat panel (slides in from the right). */}
@@ -373,7 +374,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
                 <ArrowLeft size={19} />
               </button>
             ) : (
-              <Avatar size="sm" />
+              <Avatar live={live} size="sm" />
             )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-base font-semibold leading-tight">{topicText?.title ?? L.title}</p>
@@ -409,7 +410,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
               <Plus size={17} />
             </button>
             <div className={`flex flex-col items-center gap-1 transition-opacity duration-300 ${empty ? "opacity-0" : "opacity-100"}`}>
-              <Avatar size="sm" />
+              <Avatar live={live} size="sm" />
               <span className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600">{L.title}</span>
             </div>
             <button
@@ -476,7 +477,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
           )}
           {empty && !live ? (
             <div className="gms-chat-in flex h-full flex-col items-center justify-center pb-6 text-center">
-              <Avatar size="lg" />
+              <Avatar live={live} size="lg" />
               <p className="mt-5 max-w-[16rem] text-2xl font-medium leading-snug text-slate-900">{L.hi}</p>
               <div className="mt-6 w-full divide-y divide-slate-200 rounded-2xl bg-slate-50 px-4 text-left">
                 {L.suggestions.map((s) => (

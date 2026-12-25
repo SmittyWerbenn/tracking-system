@@ -1,3 +1,5 @@
+import type { OmnichatLiveChat } from "./omnichat";
+
 export interface Env {
   DB: D1Database;
   ALLOWED_ORIGINS: string;
@@ -31,6 +33,8 @@ export interface Env {
   /** Comma-separated Google OAuth client IDs (Android/web) accepted as the "aud" of a Google ID token
    * for External User sign-in. Not secret. Empty = Google sign-in is turned off. */
   GOOGLE_CLIENT_IDS?: string;
+  /** Service binding to Omnichat (CS inbox). Missing = Live Chat is answered by the AI only. */
+  OMNICHAT?: OmnichatLiveChat;
 }
 
 export type Role = "Superadmin" | "Admin" | "Driver" | "Viewer" | "Client" | "Mitra";

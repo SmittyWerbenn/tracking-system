@@ -2,6 +2,7 @@
 //   POST /api/chat/public                 anonymous; tools = public routes only
 //   POST /api/chat/admin                  signed in; tools run with the caller's own session (RBAC)
 //   GET  /api/chat/public/:id             history of a public session (by its unguessable id)
+//   GET  /api/chat/public/:id/updates     replies written by CS in Omnichat (polled by the widget)
 //   GET  /api/chat/admin/history/:id      history of the caller's own admin session
 //   GET  /api/chat/logs[/:id]             all sessions / one transcript (audit.view)
 import type { Router } from "../router";
@@ -19,6 +20,7 @@ import {
   CHAT_MAX_MESSAGE_CHARS, MAX_AWB_LOOKUPS_PER_SESSION, chatConfigured, chatModel, chatTopic, costMicroUsd, runChat,
   type ChatChannel, type ChatTurn,
 } from "../chatbot";
+import { mirrorAiReply, mirrorVisitorMessage, staffReplies } from "../omnichat";
 
 const SESSION_RE = /^[A-Za-z0-9-]{16,64}$/;
 const HISTORY_TURNS = 12;
@@ -115,12 +117,20 @@ async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Pr
   if (compact.length && compact[compact.length - 1].role === "user") compact.pop();
   compact.push({ role: "user", content: message });
 
+  const messageId = newId();
   await ctx.env.DB.prepare(
     `INSERT INTO chat_messages (id, session_id, role, content, created_at) VALUES (?, ?, 'user', ?, ?)`,
-  ).bind(newId(), sessionId, message, now).run();
+  ).bind(messageId, sessionId, message, now).run();
+
+  const topic = channel === "public" ? chatTopic(body.topic) : null;
+  const whatsapp = await csWhatsapp(ctx);
+  if (channel === "public" && (await mirrorVisitorMessage(ctx.env, { sessionId, messageId, text: message, topic })) === "human") {
+    // CS has taken this conversation over: no AI answer. Their reply reaches the widget through /updates.
+    await ctx.env.DB.prepare(`UPDATE chat_sessions SET message_count = message_count + 1, last_at = ? WHERE id = ?`).bind(now, sessionId).run();
+    return ok({ sessionId, reply: "", outcome: "human", fallback: false, csWhatsapp: whatsapp });
+  }
 
   const english = looksEnglish(message);
-  const whatsapp = await csWhatsapp(ctx);
   let reply = "";
   let outcome: "ok" | "fallback" | "refusal" | "error" | "budget" | "disabled" = "ok";
   let tools: string[] = [];
@@ -135,7 +145,7 @@ async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Pr
       const res = await runChat(
         {
           router, ctx, channel,
-          topic: channel === "public" ? chatTopic(body.topic) : null,
+          topic,
           allowAwbLookup: async () => {
             if (lookups >= MAX_AWB_LOOKUPS_PER_SESSION) return false;
             try {
@@ -176,11 +186,12 @@ async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Pr
   reply = reply.slice(0, 4000);
   const cost = costMicroUsd(model, usage);
   const done = new Date().toISOString();
+  const replyId = newId();
   await ctx.env.DB.batch([
     ctx.env.DB.prepare(
       `INSERT INTO chat_messages (id, session_id, role, content, tools, outcome, input_tokens, output_tokens, cost_micro_usd, created_at)
        VALUES (?, ?, 'assistant', ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(newId(), sessionId, reply, tools.length ? JSON.stringify(tools) : null, outcome,
+    ).bind(replyId, sessionId, reply, tools.length ? JSON.stringify(tools) : null, outcome,
       usage.input + usage.cacheWrite + usage.cacheRead, usage.output, cost, done),
     ctx.env.DB.prepare(`UPDATE chat_sessions SET message_count = message_count + 2, last_at = ? WHERE id = ?`).bind(done, sessionId),
     ctx.env.DB.prepare(
@@ -189,6 +200,8 @@ async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Pr
          output_tokens = output_tokens + excluded.output_tokens, cost_micro_usd = cost_micro_usd + excluded.cost_micro_usd, updated_at = excluded.updated_at`,
     ).bind(monthKey(), usage.input + usage.cacheWrite + usage.cacheRead, usage.output, cost, done),
   ]);
+
+  if (channel === "public") await mirrorAiReply(ctx.env, { sessionId, messageId: replyId, text: reply, answered: !fallback });
 
   return ok({ sessionId, reply, outcome, fallback, csWhatsapp: whatsapp });
 }
@@ -215,6 +228,28 @@ export function registerChatRoutes(router: Router) {
     return ok({ sessionId: id, messages: (await transcript(ctx, id)).map(({ role, content, createdAt }) => ({ role, content, createdAt })) });
   });
 
+  // Replies CS wrote in Omnichat, polled by the widget while it is open.
+  router.get("/api/chat/public/:id/updates", async (ctx, params) => {
+    await rateLimit(ctx.env, `chat:upd:${clientIp(ctx)}`, 400, 10 * MIN);
+    const id = params.id;
+    const after = Number(new URL(ctx.request.url).searchParams.get("after") ?? "0");
+    if (!SESSION_RE.test(id) || !Number.isSafeInteger(after) || after < 0) throw Errors.notFound("Sesi tidak ditemukan.");
+    const s = await ctx.env.DB.prepare(`SELECT channel FROM chat_sessions WHERE id = ?`).bind(id).first<{ channel: string }>();
+    if (!s || s.channel !== "public") throw Errors.notFound("Sesi tidak ditemukan.");
+    const res = await staffReplies(ctx.env, id, after);
+    if (res.messages.length) {
+      // Also kept in the transcript, so the AI knows what CS said if the conversation goes back to it.
+      await ctx.env.DB.batch(
+        res.messages.map((m) =>
+          ctx.env.DB.prepare(
+            `INSERT OR IGNORE INTO chat_messages (id, session_id, role, content, outcome, created_at) VALUES (?, ?, 'assistant', ?, 'human', ?)`,
+          ).bind(m.id, id, m.text, m.at),
+        ),
+      );
+    }
+    return ok(res);
+  });
+
   router.get("/api/chat/admin/history/:id", async (ctx, params) => {
     const user = requireAuth(ctx);
     const id = params.id;
@@ -235,7 +270,7 @@ export function registerChatRoutes(router: Router) {
     const total = await ctx.env.DB.prepare(`SELECT COUNT(*) AS c FROM chat_sessions s ${where}`).bind(...binds).first<{ c: number }>();
     const rows = await ctx.env.DB.prepare(
       `SELECT s.id, s.channel, s.message_count, s.awb_lookups, s.created_at, s.last_at, u.nama AS user_nama, u.role AS user_role,
-              (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id AND m.role = 'assistant' AND m.outcome <> 'ok') AS fallbacks,
+              (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id AND m.role = 'assistant' AND m.outcome NOT IN ('ok', 'human')) AS fallbacks,
               (SELECT COALESCE(SUM(cost_micro_usd), 0) FROM chat_messages m WHERE m.session_id = s.id) AS cost
        FROM chat_sessions s LEFT JOIN users u ON u.id = s.user_id ${where} ORDER BY s.last_at DESC LIMIT ? OFFSET ?`,
     ).bind(...binds, limit, offset).all<Record<string, unknown>>();

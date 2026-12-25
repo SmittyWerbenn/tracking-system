@@ -44,6 +44,13 @@ remote = true
 binding = "EMAIL_API"
 service = "gms-email-api"
 
+# Omnichat, the CS inbox (repo omnichat-rextop): follows the public Live Chat and can take it over from the AI.
+# gms-omnichat must be deployed before this worker, otherwise the deploy is refused.
+[[services]]
+binding = "OMNICHAT"
+service = "gms-omnichat"
+entrypoint = "LiveChat"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "gms-db"

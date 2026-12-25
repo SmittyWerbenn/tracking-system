@@ -123,6 +123,15 @@ describe("24 hours after Terkirim", () => {
     expect((await call("mitra", "GET", "/api/files/new-pod")).status).toBe(200);
     expect((await call("admin", "GET", "/api/files/old-pod")).status).toBe(200);
   });
+  it("the list tells per shipment whether the Receive and POD photos are uploaded", async () => {
+    addFile("receive-only", "pod_barang", "FRESH", "admin");
+    addFile("both-receive", "pod_barang", "EXPIRED", "admin");
+    addFile("both-pod", "pod_surat_jalan", "EXPIRED", "admin");
+    addFile("log-photo", "timeline_photo", "RUNNING", "admin");
+    const items = (await call("admin", "GET", "/api/shipments")).data.items as { awb: string; hasReceivePhoto: boolean; hasPodPhoto: boolean }[];
+    const flags = Object.fromEntries(items.map((x) => [x.awb, [x.hasReceivePhoto, x.hasPodPhoto]]));
+    expect(flags).toMatchObject({ FRESH: [true, false], EXPIRED: [true, true], RUNNING: [false, false] });
+  });
   it("marking notifications read leaves the hidden shipment's alone", async () => {
     expect((await call("mitra", "POST", "/api/notifications/read-all")).status).toBe(200);
     const read = db.prepare(`SELECT awb FROM notifications WHERE is_read = 1 ORDER BY awb`).all().map((r) => r.awb);

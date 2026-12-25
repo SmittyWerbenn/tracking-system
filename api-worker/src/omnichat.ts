@@ -27,7 +27,7 @@ async function attempt<T>(name: string, run: () => Promise<T>, fallback: T): Pro
     console.error("omnichat_error", { name, err: err instanceof Error ? err.message : String(err) });
     return fallback;
   } finally {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 

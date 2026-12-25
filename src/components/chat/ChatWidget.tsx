@@ -17,7 +17,8 @@ import { CHAT_TOPICS, DEFAULT_TOPIC } from "./topics";
  * On the public site the panel is a "Live Chat": a list of topics, each with its own conversation. The admin
  * portal keeps a single conversation. */
 type Channel = "public" | "admin";
-interface Msg { role: "user" | "assistant"; content: string; fallback?: boolean; at?: string }
+interface Msg { role: "user" | "assistant"; content: string; fallback?: boolean; at?: string; /** Written by CS (Omnichat), with its message id. */ staffId?: string }
+interface StaffUpdate { handler: "ai" | "human"; cursor: number; messages: { id: string; text: string; at: string }[] }
 interface ChatReply { sessionId: string; reply: string; outcome: string; fallback: boolean; csWhatsapp: string | null }
 type Mode = "bar" | "mini" | "panel";
 
@@ -25,10 +26,21 @@ const MAX_CHARS = 1000;
 const miniKey = (c: Channel) => `gms-chat-mini-${c}`;
 /** The admin portal has one conversation, stored under this key. */
 const ADMIN_THREAD = "admin";
+/** How often an open conversation asks for CS replies: while CS is answering, and otherwise. */
+const POLL_HUMAN_MS = 6_000;
+const POLL_AI_MS = 15_000;
 /** Topic previews need to outlive the tab; conversations idle for longer than this are dropped. */
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
-interface Thread { sessionId: string | null; messages: Msg[]; wa: string | null }
+interface Thread {
+  sessionId: string | null;
+  messages: Msg[];
+  wa: string | null;
+  /** CS has taken over from the AI. */
+  human?: boolean;
+  /** Last CS reply already received. */
+  cursor?: number;
+}
 type Threads = Record<string, Thread>;
 const EMPTY: Thread = { sessionId: null, messages: [], wa: null };
 
@@ -127,6 +139,8 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
         minimize: "Minimise",
         close: "Close",
         newChat: "New chat",
+        staff: "CS team",
+        waiting: "Your message is with our CS team. They will reply here.",
         copy: "Copy",
         suggestions: [] as string[],
       }
@@ -145,6 +159,8 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
         minimize: "Kecilkan",
         close: "Tutup",
         newChat: "Chat baru",
+        staff: "Tim CS",
+        waiting: "Pesan Kakak sudah diterima tim CS. Balasannya muncul di sini, ya.",
         copy: "Salin",
         suggestions: ["Berapa pengiriman yang masih aktif?", "Daftar armada yang tersedia", "Pengiriman yang sedang Hold"],
       };
@@ -189,6 +205,44 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
     };
   }, [open, active]);
 
+  const pollId = live && open ? state.sessionId : null;
+  const cursor = state.cursor ?? 0;
+  useEffect(() => {
+    if (!pollId || !active) return;
+    let stopped = false;
+    const poll = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const r = await api.get<StaffUpdate>(`/api/chat/public/${pollId}/updates?after=${cursor}`, { auth: false });
+        if (stopped) return;
+        setThreads((all) => {
+          const t = all[active];
+          if (!t || t.sessionId !== pollId) return all;
+          const human = r.handler === "human";
+          const fresh = r.messages.filter((m) => !t.messages.some((x) => x.staffId === m.id));
+          if (!fresh.length && human === !!t.human && r.cursor === (t.cursor ?? 0)) return all;
+          return {
+            ...all,
+            [active]: {
+              ...t,
+              human,
+              cursor: r.cursor,
+              messages: [...t.messages, ...fresh.map((m): Msg => ({ role: "assistant", content: m.text, at: m.at, staffId: m.id }))],
+            },
+          };
+        });
+      } catch {
+        /* the next round tries again */
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), state.human ? POLL_HUMAN_MS : POLL_AI_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [pollId, active, cursor, state.human]);
+
   function minimise(mini: boolean) {
     localStorage.setItem(miniKey(channel), mini ? "1" : "0");
     setMode(mini ? "mini" : "bar");
@@ -217,9 +271,11 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
         { auth: channel === "admin" },
       );
       update(key, (s) => ({
+        ...s,
         sessionId: r.sessionId,
         wa: r.csWhatsapp ?? s.wa,
-        messages: [...s.messages, { role: "assistant", content: r.reply, fallback: r.fallback, at: new Date().toISOString() }],
+        human: r.outcome === "human",
+        messages: r.outcome === "human" ? s.messages : [...s.messages, { role: "assistant", content: r.reply, fallback: r.fallback, at: new Date().toISOString() }],
       }));
     } catch (err) {
       setError({ thread: key, text: err instanceof ApiError ? err.message : en ? "Failed to send." : "Gagal mengirim pesan." });
@@ -503,6 +559,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
                 </div>
               ) : (
                 <div key={i} data-testid="chat-bot-msg" className="gms-chat-in">
+                  {m.staffId && <p className="mb-0.5 text-xs font-semibold text-blue-800">{L.staff}</p>}
                   <div className="whitespace-pre-wrap break-words leading-relaxed text-slate-700">{richText(m.content)}</div>
                   {m.fallback && <div>{csButton}</div>}
                   <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400">
@@ -521,7 +578,10 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
               ),
             )
           )}
-          {busy && busy === active && (
+          {state.human && state.messages.at(-1)?.role === "user" && busy !== active && (
+            <p data-testid="chat-waiting" className="gms-chat-in text-sm text-slate-500">{L.waiting}</p>
+          )}
+          {busy && busy === active && !state.human && (
             <div className="gms-chat-in flex items-center gap-1 text-sm text-slate-500">
               {L.thinking}
               <span className="gms-chat-dots" aria-hidden>

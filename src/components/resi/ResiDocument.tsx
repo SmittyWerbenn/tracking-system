@@ -100,7 +100,7 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
       className="box-border bg-white px-[38px] pb-[30px] pt-[40px] font-sans text-slate-900"
       data-resi-document
     >
-      {/* Header 3 kolom: kop | Resi/AWB + barcode | Origin/Destination + status (+ QR Receive Photo, Internal saja). */}
+      {/* Header 3 kolom: kop | Resi/AWB + barcode | Origin/Destination + status (+ QR POD Photo, Internal saja). */}
       <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1.05fr)_minmax(0,1fr)] items-start gap-3">
         <ResiKop className="flex" />
         <div className="flex flex-col items-center text-center">
@@ -118,11 +118,11 @@ export const ResiDocument = forwardRef<HTMLDivElement, Props>(function ResiDocum
           {/* No CSS transform here: html2canvas drops word spacing inside scaled text. */}
           <div className={`mt-1.5 flex items-start ${external ? "justify-center" : "justify-between gap-2"}`}>
             <StatusBadge status={shipment.status} size="sm" timeline={shipment.timeline} />
-            {/* Internal only: QR to the public Receive Photo link (foto barang saat diterima). Never on External/public. */}
+            {/* Internal only: QR to the public POD Photo link (foto surat jalan / DO balik bertanda tangan). Never on External/public. */}
             {!external && (
               <div className="flex shrink-0 flex-col items-center gap-0.5">
-                <QRCode data={publicPodUrl(shipment.awb, "receive")} size={46} className="!rounded-none !border-0 !p-0" />
-                <p className="text-[7.5px] font-semibold uppercase leading-tight text-slate-700">Receive Photo</p>
+                <QRCode data={publicPodUrl(shipment.awb, "pod")} size={46} className="!rounded-none !border-0 !p-0" />
+                <p className="text-[7.5px] font-semibold uppercase leading-tight text-slate-700">POD Photo</p>
               </div>
             )}
           </div>

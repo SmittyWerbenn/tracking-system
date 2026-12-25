@@ -2,6 +2,7 @@
 // inter-island shipment. Stored text stays Indonesian; the English wording lives in trackingI18n.ts.
 import type { Shipment } from "../types";
 import { formatTanggalPanjang } from "./format";
+import { newestFirst } from "./timelineOrder";
 
 export interface TransitPreset {
   id: string;
@@ -44,4 +45,20 @@ export function renderTransitPreset(p: TransitPreset, s: Ctx): { keterangan: str
 export function lokasiIsSuggestion(lokasi: string, s: Pick<Shipment, "kotaAsal" | "kotaTujuan">): boolean {
   const v = lokasi.trim().toLowerCase();
   return !v || [s.kotaAsal, s.kotaTujuan, "Pelabuhan", "Laut"].some((x) => x.toLowerCase() === v);
+}
+
+/** Position of a logged keterangan in TRANSIT_PRESETS, or -1. The ETA template matches on its fixed opening, because the date may have changed since. */
+function presetIndexOf(keterangan: string): number {
+  const v = keterangan.trim();
+  return TRANSIT_PRESETS.findIndex((p) => (p.text.includes("{") ? v.startsWith(p.text.slice(0, p.text.indexOf("{"))) : v === p.text));
+}
+
+/** The template to start on: the one after the newest "Dalam Perjalanan" log that used a template (the last template repeats).
+ * undefined while no template has been logged yet, so the status default applies. */
+export function nextTransitPreset(s: Ctx & Pick<Shipment, "timeline">): { keterangan: string; lokasi: string } | undefined {
+  const last = newestFirst(s.timeline.filter((e) => e.type === "Dalam Perjalanan"))
+    .map((e) => presetIndexOf(e.keterangan ?? ""))
+    .find((i) => i >= 0);
+  if (last === undefined) return undefined;
+  return renderTransitPreset(TRANSIT_PRESETS[Math.min(last + 1, TRANSIT_PRESETS.length - 1)], s);
 }

@@ -1,7 +1,7 @@
 import { actionClass } from "../../components/ActionButton";
 import { DoBalikBadge } from "../../components/DoBalikBadge";
 import { adminPath } from "../../utils/urls";
-import { AlertTriangle, ArrowRight, CheckCircle2, Download, Eye, FileEdit, LayoutList, ListTree, Loader2, MapPin, PackageSearch, Pencil, Printer, RefreshCw, RotateCcw, Search, SlidersHorizontal, X, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Download, Eye, FileEdit, LayoutGrid, LayoutList, ListTree, Loader2, MapPin, PackageSearch, Pencil, Printer, RefreshCw, RotateCcw, Rows3, Search, SlidersHorizontal, X, XCircle } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AdminLayout } from "../../components/layout/AdminLayout";
@@ -14,7 +14,7 @@ import { useSettings } from "../../store/SettingsContext";
 import { fetchAllShipments, useShipments, type PendingClaim } from "../../store/ShipmentContext";
 import { Pagination } from "../../components/Pagination";
 import { usePageSize } from "../../utils/usePagedList";
-import { useMediaQuery } from "../../utils/useMediaQuery";
+import { useListLayout } from "../../utils/useListLayout";
 import { api } from "../../utils/apiClient";
 import type { Shipment, ShipmentStatus } from "../../types";
 import { exportShipmentsCsv } from "../../utils/exportCsv";
@@ -63,8 +63,7 @@ export default function ShipmentList() {
     (searchParams.get("client") ?? "").split(",").map((v) => v.trim()).filter(Boolean),
   );
   const clientFilterParam = clientFilter.join(",");
-  // The table needs ~920px next to nothing else, so anything narrower than a laptop gets cards.
-  const showTable = useMediaQuery("(min-width: 64rem)");
+  const { layout, setLayout, canChoose: canChooseLayout } = useListLayout();
   // Phones only: DO Balik, Client ID and dates sit behind the "Filter" button. Open on arrival if one of them is active.
   const [filtersOpen, setFiltersOpen] = useState(() => ["client", "from", "to", "dobalik"].some((k) => searchParams.get(k)));
   const [viewMode, setViewMode] = useState<"ringkas" | "detail">(() => (searchParams.get("view") === "detail" ? "detail" : "ringkas"));
@@ -291,7 +290,7 @@ export default function ShipmentList() {
     return `${formatTanggalPendek(last.tanggal)}, ${last.jam}`;
   }
 
-  // Shared by the table (lg and up) and the cards (narrower screens).
+  // Shared by the table ("Baris") and the cards ("Kotak").
   function renderStatus(s: Shipment): ReactNode {
     return (
       <>
@@ -623,8 +622,26 @@ export default function ShipmentList() {
           </button>
           <ExportResiButtons total={listMeta.total} loadShipments={() => fetchAllShipments(filterParams)} filePrefix={exportPrefix} />
         </div>
-        <div className="flex shrink-0 items-center gap-2 max-sm:order-1 max-sm:w-full max-sm:justify-between sm:ml-auto">
+        <div className="flex shrink-0 items-center gap-2 max-sm:order-1 max-sm:w-full max-sm:justify-between sm:ml-auto sm:flex-wrap sm:justify-end">
           <span className="whitespace-nowrap text-xs text-slate-500 sm:text-slate-400">{listMeta.total.toLocaleString("id-ID")} pengiriman</span>
+          {canChooseLayout && (
+            <div role="group" aria-label="Tampilan daftar" className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+              {([["baris", "Baris", Rows3], ["kotak", "Kotak", LayoutGrid]] as const).map(([value, label, Icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setLayout(value)}
+                  aria-pressed={layout === value}
+                  title={`Tampilan ${label.toLowerCase()}`}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold ${
+                    layout === value ? "bg-blue-100 text-blue-900" : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  <Icon size={13} /> {label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
             <button
               type="button"
@@ -648,7 +665,7 @@ export default function ShipmentList() {
         </div>
       </div>
 
-      {showTable ? (
+      {layout === "baris" ? (
         <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           {/* Bounded height (not just overflow-x-auto) so the horizontal
               scrollbar sits right under the visible rows instead of at the
@@ -773,7 +790,7 @@ export default function ShipmentList() {
         </div>
       ) : (
         <div className="mt-3">
-          <ul className="grid gap-3 md:grid-cols-2">
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map((s) => (
               <ShipmentCard
                 key={s.awb}

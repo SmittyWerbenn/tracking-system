@@ -6,6 +6,9 @@ export interface RawShipmentSummary {
   pickupAt?: string | null;
   kendala?: { tanggal: string; lokasi?: string | null; keterangan?: string | null }[];
   deliveredAt?: string | null;
+  /** List only: at least one Receive Photo / POD Photo is uploaded. */
+  hasReceivePhoto?: boolean | null;
+  hasPodPhoto?: boolean | null;
   reference?: string | null;
   resiToken?: string | null;
   internalNotes?: string | null;
@@ -111,6 +114,8 @@ export function toShipment(row: RawShipmentSummary): Shipment {
     pickupAt: row.pickupAt ?? undefined,
     kendala: row.kendala ?? undefined,
     deliveredAt: row.deliveredAt ?? undefined,
+    hasReceivePhoto: row.hasReceivePhoto ?? undefined,
+    hasPodPhoto: row.hasPodPhoto ?? undefined,
     customerId: row.customerId ?? undefined,
     mitraId: row.mitraId ?? undefined,
     mitraNama: row.mitraNama ?? undefined,

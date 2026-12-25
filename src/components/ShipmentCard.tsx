@@ -4,7 +4,9 @@ import { Link } from "react-router-dom";
 import type { Shipment } from "../types";
 import { formatTanggalPendek, stripKeteranganMeta } from "../utils/format";
 import { adminPath } from "../utils/urls";
+import { isLtlShipment } from "../utils/trackingChoices";
 import { DoBalikBadge } from "./DoBalikBadge";
+import { PhotoUploadBadge } from "./PhotoUploadBadge";
 
 function Field({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
@@ -28,8 +30,9 @@ interface Props {
   actions: ReactNode;
 }
 
-/** One row of Data Pengiriman as a card, for screens too narrow for the table (below Tailwind `lg`). */
+/** One row of Data Pengiriman as a card ("Kotak" layout). LTL cargo moves between several units, so its card has no truck / driver. */
 export function ShipmentCard({ shipment: s, detail, pickup, lastUpdate, status, truck, driver, actions }: Props) {
+  const delivered = s.status === "Selesai / Terkirim";
   return (
     <li className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-1 flex-col gap-3 p-4">
@@ -49,17 +52,25 @@ export function ShipmentCard({ shipment: s, detail, pickup, lastUpdate, status, 
           <span>{s.kotaTujuan}</span>
         </p>
 
-        <DoBalikBadge shipment={s} className="self-start" />
+        <div className="flex flex-wrap gap-1.5">
+          <DoBalikBadge shipment={s} />
+          <PhotoUploadBadge label="Receive" uploaded={s.hasReceivePhoto} delivered={delivered} />
+          <PhotoUploadBadge label="POD" uploaded={s.hasPodPhoto} delivered={delivered} />
+        </div>
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+          <Field label="Pengirim">{s.pengirim.nama || "-"}</Field>
+          <Field label="Penerima">{s.penerima.nama || "-"}</Field>
           <Field label="Tanggal order">{formatTanggalPendek(s.tanggalDibuat)}</Field>
           <Field label="Di-Pickup">{pickup ? formatTanggalPendek(pickup) : "-"}</Field>
-          <Field label="Truck">{truck}</Field>
-          <Field label="Driver">{driver}</Field>
+          {!isLtlShipment(s) && (
+            <>
+              <Field label="Truck">{truck}</Field>
+              <Field label="Driver">{driver}</Field>
+            </>
+          )}
           {detail && (
             <>
-              <Field label="Pengirim">{s.pengirim.nama}</Field>
-              <Field label="Penerima">{s.penerima.nama}</Field>
               <Field label="Client ID">{s.customerId ?? "-"}</Field>
               <Field label="Service">{s.layanan}</Field>
               <Field label="Berat Final (Kg)">{s.beratKg}</Field>

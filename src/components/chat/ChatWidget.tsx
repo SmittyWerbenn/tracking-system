@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ArrowUp, Bot, Check, Copy, MessageCircle, Minimize2, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Bot, Check, Copy, MessageCircle, Minimize2, Plus, X } from "lucide-react";
 import { api, ApiError } from "../../utils/apiClient";
 import { useLanguage } from "../../store/LanguageContext";
 import { useHelpContact } from "../../store/HelpContactContext";
 import { normalizeWhatsApp } from "../../utils/whatsapp";
+import { CHAT_TOPICS, DEFAULT_TOPIC } from "./topics";
 
 /** Chatbot AI (public widget / admin portal). Replies are rendered as plain text only (bold markers become
  * <strong> via React text nodes, never HTML). The AI provider key/binding lives only in the Worker.
@@ -11,28 +12,66 @@ import { normalizeWhatsApp } from "../../utils/whatsapp";
  * Three states: a floating "ask anything" bar at the bottom centre, a minimised round button, and a chat
  * panel that slides in from the right as soon as a question is sent (or the bar/button is opened).
  * Phones (below Tailwind `sm`) never show the bar: it covers content and cuts off its text, so they get the
- * round button, which opens the panel directly. */
+ * round button, which opens the panel directly.
+ *
+ * On the public site the panel is a "Live Chat": a list of topics, each with its own conversation. The admin
+ * portal keeps a single conversation. */
 type Channel = "public" | "admin";
 interface Msg { role: "user" | "assistant"; content: string; fallback?: boolean; at?: string }
 interface ChatReply { sessionId: string; reply: string; outcome: string; fallback: boolean; csWhatsapp: string | null }
 type Mode = "bar" | "mini" | "panel";
 
 const MAX_CHARS = 1000;
-const storeKey = (c: Channel) => `gms-chat-${c}`;
 const miniKey = (c: Channel) => `gms-chat-mini-${c}`;
+/** The admin portal has one conversation, stored under this key. */
+const ADMIN_THREAD = "admin";
+/** Topic previews need to outlive the tab; conversations idle for longer than this are dropped. */
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
-function load(c: Channel): { sessionId: string | null; messages: Msg[]; wa: string | null } {
+interface Thread { sessionId: string | null; messages: Msg[]; wa: string | null }
+type Threads = Record<string, Thread>;
+const EMPTY: Thread = { sessionId: null, messages: [], wa: null };
+
+const ADMIN_STORE = "gms-chat-admin";
+const PUBLIC_STORE = "gms-livechat-public";
+
+function load(c: Channel): Threads {
   try {
-    const raw = sessionStorage.getItem(storeKey(c));
-    if (raw) return JSON.parse(raw);
+    if (c === "admin") {
+      const raw = sessionStorage.getItem(ADMIN_STORE);
+      return raw ? { [ADMIN_THREAD]: JSON.parse(raw) as Thread } : {};
+    }
+    const all = JSON.parse(localStorage.getItem(PUBLIC_STORE) ?? "{}") as Threads;
+    const fresh = Object.entries(all).filter(([, t]) => {
+      const at = t.messages.at(-1)?.at;
+      return at && Date.now() - new Date(at).getTime() < KEEP_MS;
+    });
+    return Object.fromEntries(fresh);
   } catch {
-    /* ignore */
+    return {};
   }
-  return { sessionId: null, messages: [], wa: null };
+}
+
+function save(c: Channel, threads: Threads) {
+  const trimmed = Object.fromEntries(Object.entries(threads).map(([k, t]) => [k, { ...t, messages: t.messages.slice(-40) }]));
+  try {
+    if (c === "admin") sessionStorage.setItem(ADMIN_STORE, JSON.stringify(trimmed[ADMIN_THREAD] ?? EMPTY));
+    else localStorage.setItem(PUBLIC_STORE, JSON.stringify(trimmed));
+  } catch {
+    /* storage full or blocked: the chat still works for this page view */
+  }
 }
 
 const fmtTime = (iso?: string) =>
   iso ? new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "";
+
+/** Topic list timestamp: the time for today, otherwise the date. */
+function fmtWhen(iso: string | undefined, en: boolean): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (d.toDateString() === new Date().toDateString()) return fmtTime(iso);
+  return d.toLocaleDateString(en ? "en-GB" : "id-ID", { day: "numeric", month: "short" });
+}
 
 /** "**bold**" -> <strong>, everything else as text. */
 function richText(text: string): ReactNode[] {
@@ -69,62 +108,74 @@ function Avatar({ size = "sm" }: { size?: "sm" | "launcher" | "lg" }) {
 
 export function ChatWidget({ channel, className = "" }: { channel: Channel; className?: string }) {
   const { language } = useLanguage();
-  const en = channel === "public" && language === "en";
+  const live = channel === "public";
+  const en = live && language === "en";
   const L = en
     ? {
-        title: "GMS Assistant",
+        title: "Live Chat",
+        always: "CS responds 24 hours via live chat, by AI",
+        alwaysShort: "Responds 24 hours, by AI",
+        back: "Back to topics",
         ask: "Ask anything about GMS Logistics",
         hi: "Hi! How can I help you today?",
-        placeholder: "Ask GMS Assistant anything…",
+        placeholder: "Type your message…",
         cs: "Contact CS (WhatsApp)",
         send: "Send",
         note: "AI can make mistakes. For certainty, contact CS.",
-        thinking: "Thinking",
+        thinking: "Typing",
         minimize: "Minimise",
         close: "Close",
         newChat: "New chat",
         copy: "Copy",
-        suggestions: ["Track my shipment (AWB)", "What services does GMS offer?", "How do I check shipping cost?"],
+        suggestions: [] as string[],
       }
     : {
-        title: "Asisten GMS",
+        title: live ? "Live Chat" : "Asisten GMS",
+        always: "CS akan merespons 24 jam via live chat, by AI",
+        alwaysShort: "Merespons 24 jam, by AI",
+        back: "Kembali ke daftar topik",
         ask: channel === "admin" ? "Tanya apa saja tentang data GMS" : "Tanya apa saja tentang GMS Logistics",
         hi: "Halo! Ada yang bisa saya bantu hari ini?",
-        placeholder: "Tanya Asisten GMS apa saja…",
+        placeholder: live ? "Tulis pesan, Kak…" : "Tanya Asisten GMS apa saja…",
         cs: "Hubungi CS (WhatsApp)",
         send: "Kirim",
         note: "Jawaban AI bisa keliru. Untuk kepastian, hubungi CS.",
-        thinking: "Sedang berpikir",
+        thinking: live ? "Sedang mengetik" : "Sedang berpikir",
         minimize: "Kecilkan",
         close: "Tutup",
         newChat: "Chat baru",
         copy: "Salin",
-        suggestions:
-          channel === "admin"
-            ? ["Berapa pengiriman yang masih aktif?", "Daftar armada yang tersedia", "Pengiriman yang sedang Hold"]
-            : ["Lacak pengiriman saya (AWB)", "Layanan apa saja yang ada di GMS?", "Bagaimana cara cek ongkir?"],
+        suggestions: ["Berapa pengiriman yang masih aktif?", "Daftar armada yang tersedia", "Pengiriman yang sedang Hold"],
       };
 
   const { helpWhatsAppNumber, contactPhone } = useHelpContact();
   const waNumber = helpWhatsAppNumber || normalizeWhatsApp(contactPhone ?? "") || "";
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(miniKey(channel)) === "1" ? "mini" : "bar"));
-  const [state, setState] = useState(() => load(channel));
+  const [threads, setThreads] = useState(() => load(channel));
+  /** Open conversation; null = the public topic list. */
+  const [active, setActive] = useState<string | null>(live ? null : ADMIN_THREAD);
   const [input, setInput] = useState("");
   const [barInput, setBarInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** Conversation waiting for a reply; one at a time. */
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<{ thread: string; text: string } | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const panelInputRef = useRef<HTMLTextAreaElement>(null);
   const open = mode === "panel";
+  const state = (active && threads[active]) || EMPTY;
+  const topic = live ? CHAT_TOPICS.find((x) => x.key === active) : undefined;
+  const topicText = topic && (en ? topic.en : topic.id);
+
+  const update = (key: string, fn: (t: Thread) => Thread) => setThreads((all) => ({ ...all, [key]: fn(all[key] ?? EMPTY) }));
 
   useEffect(() => {
-    sessionStorage.setItem(storeKey(channel), JSON.stringify({ ...state, messages: state.messages.slice(-40) }));
-  }, [channel, state]);
+    save(channel, threads);
+  }, [channel, threads]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [state.messages, busy, open]);
+  }, [state.messages, busy, open, active]);
 
   useEffect(() => {
     if (!open) return;
@@ -135,7 +186,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
       window.clearTimeout(t);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, active]);
 
   function minimise(mini: boolean) {
     localStorage.setItem(miniKey(channel), mini ? "1" : "0");
@@ -148,54 +199,65 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
     else setMode("panel");
   }
 
-  async function ask(raw: string) {
+  async function ask(raw: string, key: string) {
     const text = raw.trim().slice(0, MAX_CHARS);
     if (!text || busy) return;
     setMode("panel");
+    setActive(key);
     setError(null);
     const at = new Date().toISOString();
-    setState((s) => ({ ...s, messages: [...s.messages, { role: "user", content: text, at }] }));
-    setBusy(true);
+    const sessionId = threads[key]?.sessionId;
+    update(key, (s) => ({ ...s, messages: [...s.messages, { role: "user", content: text, at }] }));
+    setBusy(key);
     try {
       const r = await api.post<ChatReply>(
         `/api/chat/${channel}`,
-        { message: text, ...(state.sessionId ? { sessionId: state.sessionId } : {}) },
+        { message: text, ...(sessionId ? { sessionId } : {}), ...(live ? { topic: key } : {}) },
         { auth: channel === "admin" },
       );
-      setState((s) => ({
+      update(key, (s) => ({
         sessionId: r.sessionId,
         wa: r.csWhatsapp ?? s.wa,
         messages: [...s.messages, { role: "assistant", content: r.reply, fallback: r.fallback, at: new Date().toISOString() }],
       }));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : en ? "Failed to send." : "Gagal mengirim pesan.");
+      setError({ thread: key, text: err instanceof ApiError ? err.message : en ? "Failed to send." : "Gagal mengirim pesan." });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   function sendPanel(e: FormEvent) {
     e.preventDefault();
+    if (!active || busy) return;
     const text = input;
     setInput("");
-    void ask(text);
+    void ask(text, active);
   }
 
   function sendBar(e: FormEvent) {
     e.preventDefault();
     const text = barInput;
-    if (!text.trim()) {
+    // Still waiting for a reply: open the panel and keep what was typed.
+    if (!text.trim() || busy) {
       setMode("panel");
       return;
     }
     setBarInput("");
-    void ask(text);
+    void ask(text, live ? DEFAULT_TOPIC : ADMIN_THREAD);
   }
 
   function newChat() {
-    setState({ sessionId: null, messages: [], wa: state.wa });
+    if (!active) return;
+    update(active, (s) => ({ ...EMPTY, wa: s.wa }));
     setError(null);
     panelInputRef.current?.focus();
+  }
+
+  function openTopic(key: string | null) {
+    setActive(key);
+    setInput("");
+    setError(null);
   }
 
   async function copy(i: number, text: string) {
@@ -227,6 +289,8 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
     }
   };
   const empty = state.messages.length === 0;
+  const liveHeaderButton =
+    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/15 disabled:opacity-40";
 
   return (
     <>
@@ -302,33 +366,115 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
           open ? "translate-x-0 opacity-100" : "pointer-events-none translate-x-[110%] opacity-0"
         }`}
       >
-        <div className="flex items-center justify-between px-3 pb-2 pt-3">
-          <button
-            type="button"
-            onClick={newChat}
-            aria-label={L.newChat}
-            title={L.newChat}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50"
-          >
-            <Plus size={17} />
-          </button>
-          <div className={`flex flex-col items-center gap-1 transition-opacity duration-300 ${empty ? "opacity-0" : "opacity-100"}`}>
-            <Avatar size="sm" />
-            <span className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600">{L.title}</span>
+        {live ? (
+          <div className="flex items-center gap-2 bg-gradient-to-r from-blue-950 via-blue-900 to-blue-800 px-3 py-3 text-white">
+            {topicText ? (
+              <button type="button" onClick={() => openTopic(null)} aria-label={L.back} title={L.back} className={liveHeaderButton}>
+                <ArrowLeft size={19} />
+              </button>
+            ) : (
+              <Avatar size="sm" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-base font-semibold leading-tight">{topicText?.title ?? L.title}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-blue-100">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden /> {topic ? L.alwaysShort : L.always}
+              </p>
+            </div>
+            {topic && !empty && (
+              <button
+                type="button"
+                onClick={newChat}
+                disabled={busy === active}
+                aria-label={L.newChat}
+                title={L.newChat}
+                className={liveHeaderButton}
+              >
+                <Plus size={19} />
+              </button>
+            )}
+            <button type="button" onClick={() => setMode("bar")} aria-label={L.close} title={L.close} className={liveHeaderButton}>
+              <X size={19} />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setMode("bar")}
-            aria-label={L.close}
-            title={L.close}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50"
-          >
-            <X size={17} />
-          </button>
-        </div>
+        ) : (
+          <div className="flex items-center justify-between px-3 pb-2 pt-3">
+            <button
+              type="button"
+              onClick={newChat}
+              aria-label={L.newChat}
+              title={L.newChat}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50"
+            >
+              <Plus size={17} />
+            </button>
+            <div className={`flex flex-col items-center gap-1 transition-opacity duration-300 ${empty ? "opacity-0" : "opacity-100"}`}>
+              <Avatar size="sm" />
+              <span className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600">{L.title}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMode("bar")}
+              aria-label={L.close}
+              title={L.close}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50"
+            >
+              <X size={17} />
+            </button>
+          </div>
+        )}
 
-        <div ref={listRef} className="flex-1 space-y-4 overflow-y-auto px-4 pb-4 text-sm">
-          {empty ? (
+        {live && !topic ? (
+          <ul data-testid="chat-topics" className="flex-1 divide-y divide-slate-200 overflow-y-auto">
+            {CHAT_TOPICS.map(({ key, icon: Icon, ...text }) => {
+              const tx = en ? text.en : text.id;
+              const last = threads[key]?.messages.at(-1);
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    onClick={() => openTopic(key)}
+                    className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-slate-50 focus-visible:bg-blue-50 focus-visible:outline-none"
+                  >
+                    <Icon size={30} strokeWidth={1.9} className="shrink-0 text-blue-800" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-[15px] font-semibold text-slate-900">{tx.title}</span>
+                        <span className="shrink-0 text-xs text-slate-500">{fmtWhen(last?.at, en)}</span>
+                      </span>
+                      <span className="mt-0.5 block truncate text-sm text-slate-500">
+                        {(last?.content ?? tx.greeting).replace(/\*\*/g, "").replace(/\s+/g, " ")}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <>
+        <div ref={listRef} className={`flex-1 space-y-4 overflow-y-auto px-4 pb-4 text-sm ${live ? "pt-4" : ""}`}>
+          {topicText && (
+            <div data-testid="chat-greeting" className="gms-chat-in whitespace-pre-wrap leading-relaxed text-slate-700">
+              {topicText.greeting}
+            </div>
+          )}
+          {topicText && empty && (
+            <div className="flex flex-wrap gap-2">
+              {topicText.suggestions.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() => void ask(s, active!)}
+                  className="rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-left text-sm text-blue-900 hover:bg-blue-100 disabled:opacity-50"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+          {empty && !live ? (
             <div className="gms-chat-in flex h-full flex-col items-center justify-center pb-6 text-center">
               <Avatar size="lg" />
               <p className="mt-5 max-w-[16rem] text-2xl font-medium leading-snug text-slate-900">{L.hi}</p>
@@ -337,7 +483,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
                   <button
                     key={s}
                     type="button"
-                    onClick={() => void ask(s)}
+                    onClick={() => void ask(s, ADMIN_THREAD)}
                     className="flex w-full items-center gap-2.5 py-3 text-sm text-slate-700 hover:text-blue-900"
                   >
                     <ArrowUp size={14} className="rotate-45 text-amber-600" /> {s}
@@ -374,7 +520,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
               ),
             )
           )}
-          {busy && (
+          {busy && busy === active && (
             <div className="gms-chat-in flex items-center gap-1 text-sm text-slate-500">
               {L.thinking}
               <span className="gms-chat-dots" aria-hidden>
@@ -384,7 +530,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
               </span>
             </div>
           )}
-          {error && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
+          {error && error.thread === active && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error.text}</div>}
         </div>
 
         <form onSubmit={sendPanel} className="px-3 pb-2">
@@ -402,7 +548,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
             />
             <button
               type="submit"
-              disabled={busy || !input.trim()}
+              disabled={!!busy || !input.trim()}
               aria-label={L.send}
               className="absolute bottom-2.5 right-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-blue-900 text-white transition-colors hover:bg-blue-800 disabled:bg-slate-100 disabled:text-slate-400"
             >
@@ -418,6 +564,8 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
             ) : null}
           </div>
         </form>
+          </>
+        )}
       </div>
     </>
   );

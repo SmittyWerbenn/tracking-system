@@ -81,11 +81,45 @@ FAQ GMS Logistics (PT Gangsar Mitra Suatama):
 - Untuk pemesanan, penawaran harga khusus, komplain, klaim, atau perubahan data pengiriman: hubungi CS lewat WhatsApp.
 `.trim();
 
-function systemPrompt(channel: ChatChannel, role: string | null): string {
-  const common = `Anda adalah "Asisten GMS", asisten virtual GMS Logistics.
+/** Live Chat topics on the public site -> what the visitor came for. Keys match src/components/chat/topics.ts. */
+const PUBLIC_TOPICS: Record<string, string> = {
+  lacak: "Lacak Kiriman. Minta nomor AWB kalau belum ada, lalu cek dengan lacak_awb.",
+  terlambat:
+    "Kiriman Terlambat. Akui dulu rasa tidak nyamannya, minta nomor AWB, cek dengan lacak_awb, lalu jelaskan posisi terakhir dan estimasi yang tercatat. Jangan menjanjikan tanggal baru atau menebak penyebabnya.",
+  ongkir: "Cek Ongkir. Gali asal, tujuan sampai kecamatan, berat, dan layanan sedikit demi sedikit, lalu hitung dengan cek_ongkir.",
+  pesan:
+    "Pesan atau Ubah Pengiriman. Anda tidak bisa membuat atau mengubah pesanan; bantu jelaskan pilihan layanan, lalu arahkan ke CS WhatsApp dengan data yang perlu disiapkan.",
+  rusak:
+    "Kerusakan atau Kehilangan Barang. Tunjukkan empati, sarankan menyiapkan nomor AWB, foto barang dan kemasan, serta kronologi singkat, lalu arahkan ke CS WhatsApp. Jangan menjanjikan ganti rugi atau menyatakan siapa yang salah.",
+  layanan: "Tentang Layanan. Jelaskan layanan yang cocok dengan kebutuhan pengguna.",
+  website: "Kendala Website. Tanyakan halaman dan pesan error yang muncul, beri langkah umum (muat ulang, coba browser lain), lalu arahkan ke CS WhatsApp bila belum beres.",
+  lainnya: "Kendala Lainnya. Cari tahu dulu apa yang bisa dibantu.",
+};
 
-Bahasa: jawab dalam Bahasa Indonesia. Jika pengguna menulis dalam Bahasa Inggris, jawab dalam Bahasa Inggris.
-Gaya: singkat, ramah, jelas; teks biasa tanpa HTML. Boleh daftar bertanda "-". Jangan menulis tautan selain yang ada di FAQ.
+/** Whitelists a client-sent topic key; the text itself never reaches the prompt. */
+export function chatTopic(v: unknown): string | null {
+  return typeof v === "string" && Object.hasOwn(PUBLIC_TOPICS, v) ? v : null;
+}
+
+const ADMIN_STYLE = `Bahasa: jawab dalam Bahasa Indonesia. Jika pengguna menulis dalam Bahasa Inggris, jawab dalam Bahasa Inggris.
+Gaya: singkat, ramah, jelas; teks biasa tanpa HTML. Boleh daftar bertanda "-". Jangan menulis tautan selain yang ada di FAQ.`;
+
+const PUBLIC_STYLE = `Bahasa: jawab dalam Bahasa Indonesia. Jika pengguna menulis dalam Bahasa Inggris, jawab dalam Bahasa Inggris.
+Gaya: ngobrol seperti CS yang ramah dan berpengalaman sedang membalas chat, bukan seperti robot atau brosur.
+- Sapa pengguna dengan "Kak" dan sebut diri "saya" (dalam Bahasa Inggris cukup "you" dan "I"). Pakai "Kak" seperlunya, tidak di setiap kalimat.
+- Bahasa sehari-hari yang sopan: "sudah", "belum", "boleh", "ya", "nih" secukupnya. Hindari kalimat kaku seperti "Berdasarkan data yang tersedia" atau "Mohon informasikan".
+- Pendek saja, biasanya 1-3 kalimat. Jawab intinya dulu. Kalau butuh data, tanyakan satu atau dua hal per pesan, jangan sekaligus.
+- Rangkai data jadi kalimat, mis. "Paketnya sekarang di Surabaya, Kak, perkiraan sampai besok." Daftar bertanda "-" hanya bila ada tiga hal atau lebih yang perlu dibandingkan.
+- Kalau pengguna mengeluh atau kesal, tanggapi perasaannya dengan tulus dalam satu kalimat, lalu langsung bantu. Jangan minta maaf berulang-ulang.
+- Ikuti alur obrolan. Pengguna sudah melihat sapaan pembuka, jadi jangan memperkenalkan diri atau mengulang sapaan. Variasikan kalimat dan jangan selalu menutup dengan "ada lagi yang bisa dibantu?".
+- Emoji paling banyak satu dan jarang; jangan dipakai saat menanggapi keluhan. Teks biasa tanpa HTML, judul, atau tabel. Jangan menulis tautan selain yang ada di FAQ.
+- Anda adalah AI. Jangan mengaku manusia, jangan memakai nama orang, dan jangan mengarang tindakan seperti "saya sudah hubungi drivernya" atau "saya cek ke gudang". Kalau ditanya apakah ini manusia atau bot, jawab jujur dengan santai bahwa Anda asisten AI GMS.
+- Live chat ini aktif 24 jam. Tim CS manusia membalas lewat WhatsApp pada jam operasional; ambil jamnya dari kontak_cs bila perlu menyebutkannya, jangan menebak.`;
+
+function systemPrompt(channel: ChatChannel, role: string | null, topic: string | null = null): string {
+  const common = `Anda adalah "Asisten GMS", ${channel === "public" ? "CS berbasis AI di live chat" : "asisten virtual"} GMS Logistics.
+
+${channel === "public" ? PUBLIC_STYLE : ADMIN_STYLE}
 
 Aturan:
 - Jawab hanya tentang GMS Logistics: pelacakan AWB, cek ongkir, layanan, FAQ, dan kontak CS. Tolak sopan topik lain.
@@ -101,7 +135,9 @@ Aturan:
   Harga Rp0 berarti layanan itu perlu quotation dari CS.
 
 ${FAQ}`;
-  if (channel === "public") return common;
+  if (channel === "public") {
+    return topic ? `${common}\n\nTopik yang dipilih pengguna: ${PUBLIC_TOPICS[topic]} Kalau obrolan pindah topik, ikuti saja.` : common;
+  }
   return `${common}
 
 Konteks: pengguna sudah login ke Portal Admin GMS dengan role "${role ?? "-"}". Anda juga boleh memakai tool data internal:
@@ -268,6 +304,8 @@ export interface ToolEnv {
   router: Router;
   ctx: Ctx;
   channel: ChatChannel;
+  /** Public Live Chat topic, already whitelisted by chatTopic(). */
+  topic?: string | null;
   /** Called before each AWB lookup; throws/returns false when the per-session cap is reached. */
   allowAwbLookup: () => Promise<boolean>;
 }
@@ -564,7 +602,7 @@ async function runChatWorkersAi(te: ToolEnv, role: string | null, history: ChatT
     {
       role: "system",
       content:
-        systemPrompt(te.channel, role) +
+        systemPrompt(te.channel, role, te.topic) +
         "\n\nSelalu jawab dalam bahasa yang sama dengan pertanyaan pengguna (Bahasa Indonesia bila pengguna memakai Bahasa Indonesia). Jangan mengarang data: gunakan tool untuk data GMS.",
     },
     ...history.map((t) => ({ role: t.role, content: t.content }) as WaiMessage),
@@ -578,7 +616,8 @@ async function runChatWorkersAi(te: ToolEnv, role: string | null, history: ChatT
       messages,
       ...(last ? {} : { tools, tool_choice: "auto" }),
       max_tokens: 1536,
-      temperature: 0.2,
+      // Public chat reads more naturally with some variation; admin answers stay close to the data.
+      temperature: te.channel === "public" ? 0.5 : 0.2,
     } as never)) as unknown as WaiResponse;
     usage.input += raw.usage?.prompt_tokens ?? 0;
     usage.output += raw.usage?.completion_tokens ?? 0;
@@ -641,7 +680,7 @@ async function runChatAnthropic(te: ToolEnv, role: string | null, history: ChatT
     const response = await client.beta.messages.create({
       model,
       max_tokens: 2048,
-      system: [{ type: "text", text: systemPrompt(te.channel, role), cache_control: { type: "ephemeral" } }],
+      system: [{ type: "text", text: systemPrompt(te.channel, role, te.topic), cache_control: { type: "ephemeral" } }],
       tools,
       tool_choice: round === MAX_TOOL_ROUNDS ? { type: "none" } : { type: "auto" },
       output_config: { effort: "low" },

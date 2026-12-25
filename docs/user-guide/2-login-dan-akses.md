@@ -150,6 +150,7 @@ Di HP, tombol bulat berikon robot di kanan bawah (di laptop: bar "Tanya apa saja
 | Website publik (gms-logistics.id) | Status AWB (ringkas: status, kota asal–tujuan, layanan, estimasi, event terakhir), cek ongkir, info layanan & armada, FAQ, kontak CS |
 | Portal Admin (setelah login) | Semua di atas + data GMS sesuai hak akses role Anda: ringkasan dashboard, cari/detail pengiriman, armada, client, mitra, master layanan, Rate Publish, hari libur, feedback |
 
+- Di website publik, chatbot tampil sebagai **Live Chat** (CS merespons 24 jam, by AI) dengan daftar topik: Lacak Kiriman, Kiriman Terlambat, Cek Ongkir, Pesan/Ubah Pengiriman, Kerusakan/Kehilangan Barang, Tentang Layanan, Kendala Website, dan Kendala Lainnya. Percakapan tiap topik terpisah dan tersimpan di browser pengunjung sampai 30 hari sejak pesan terakhir; tombol **+** menghapus percakapan topik itu dari browser dan memulai yang baru.
 - Chatbot hanya **membaca** data lewat API yang sama dengan aplikasi, dengan sesi login Anda. Client hanya melihat datanya sendiri, dan role tanpa hak akses akan mendapat jawaban "tidak punya akses". Chatbot tidak bisa membuat, mengubah, atau membatalkan data.
 - Chatbot tidak pernah menampilkan **Keterangan Internal**, nomor telepon/alamat penerima, atau data milik Client lain.
 - Jika chatbot tidak yakin, gagal, atau kuota bulanan habis, ia akan menjawab jujur dan menampilkan tombol **Hubungi CS (WhatsApp)**.

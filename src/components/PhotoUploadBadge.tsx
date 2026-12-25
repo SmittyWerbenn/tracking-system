@@ -5,7 +5,7 @@ interface Props {
   label: string;
   /** undefined = the API did not say, nothing is shown. */
   uploaded?: boolean;
-  /** Once delivered the photo is due, so a missing one turns amber; before that it is only grey. */
+  /** Once delivered the photo is due, so a missing one turns solid red; before that it is light red. */
   delivered: boolean;
 }
 
@@ -15,8 +15,8 @@ export function PhotoUploadBadge({ label, uploaded, delivered }: Props) {
   const tone = uploaded
     ? "bg-emerald-50 text-emerald-700 ring-emerald-300"
     : delivered
-      ? "bg-amber-50 text-amber-800 ring-amber-400"
-      : "bg-slate-50 text-slate-500 ring-slate-300";
+      ? "bg-rose-600 text-white ring-rose-700"
+      : "bg-rose-50 text-rose-700 ring-rose-300";
   return (
     <span
       title={`${label} Photo ${uploaded ? "sudah" : "belum"} diupload`}

@@ -16,7 +16,7 @@ import { loadContactInfo } from "./settings";
 import { normalizeWhatsApp } from "../help";
 import { parsePagination, pageMeta } from "../pagination";
 import {
-  CHAT_MAX_MESSAGE_CHARS, MAX_AWB_LOOKUPS_PER_SESSION, chatConfigured, chatModel, costMicroUsd, runChat,
+  CHAT_MAX_MESSAGE_CHARS, MAX_AWB_LOOKUPS_PER_SESSION, chatConfigured, chatModel, chatTopic, costMicroUsd, runChat,
   type ChatChannel, type ChatTurn,
 } from "../chatbot";
 
@@ -25,7 +25,7 @@ const HISTORY_TURNS = 12;
 const MIN = 60_000;
 
 const FALLBACK_ID =
-  "Maaf, saya belum bisa menjawab pertanyaan itu dengan pasti. Silakan hubungi tim CS kami lewat tombol \"Hubungi CS (WhatsApp)\" di bawah.";
+  "Maaf ya Kak, yang ini belum bisa saya pastikan. Biar jelas, langsung chat tim CS kami lewat tombol \"Hubungi CS (WhatsApp)\" di bawah, ya.";
 const FALLBACK_EN =
   "Sorry, I can't answer that reliably right now. Please contact our CS team using the \"Hubungi CS (WhatsApp)\" button below.";
 
@@ -57,7 +57,7 @@ interface SessionRow { id: string; channel: string; user_id: string | null; mess
 async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Promise<Response> {
   const user = channel === "admin" ? requireAuth(ctx) : null;
   const ip = clientIp(ctx);
-  const body = await parseJsonBody<{ sessionId?: unknown; message?: unknown }>(ctx.request);
+  const body = await parseJsonBody<{ sessionId?: unknown; message?: unknown; topic?: unknown }>(ctx.request);
   const message = typeof body.message === "string" ? body.message.replace(/\u0000/g, "").trim() : "";
   if (!message) throw Errors.badRequest("Pesan tidak boleh kosong.");
   if (message.length > CHAT_MAX_MESSAGE_CHARS) throw Errors.badRequest(`Pesan terlalu panjang (maks ${CHAT_MAX_MESSAGE_CHARS} karakter).`);
@@ -130,6 +130,7 @@ async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Pr
       const res = await runChat(
         {
           router, ctx, channel,
+          topic: channel === "public" ? chatTopic(body.topic) : null,
           allowAwbLookup: async () => {
             if (lookups >= MAX_AWB_LOOKUPS_PER_SESSION) return false;
             try {
@@ -163,7 +164,7 @@ async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Pr
     if (outcome === "budget" || outcome === "disabled") {
       reply = english
         ? "The virtual assistant is unavailable right now. Please contact our CS team via WhatsApp."
-        : "Asisten virtual sedang tidak tersedia. Silakan hubungi tim CS kami lewat WhatsApp.";
+        : "Maaf Kak, live chat sedang ada kendala. Sementara ini langsung chat tim CS kami lewat WhatsApp, ya.";
     }
   }
   reply = reply.slice(0, 4000);

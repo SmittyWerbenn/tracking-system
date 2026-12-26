@@ -64,26 +64,26 @@ async function accessToken(sa: ServiceAccount): Promise<string> {
   return body.access_token;
 }
 
-/** Sends one message to every token. Returns the tokens Firebase says no longer exist (app uninstalled). */
-export async function sendPush(env: Env, tokens: string[], msg: PushMessage): Promise<string[]> {
+/** Sends one message to every phone (Firebase Installation ID). Returns the ones Firebase no longer knows (app uninstalled). */
+export async function sendPush(env: Env, fids: string[], msg: PushMessage): Promise<string[]> {
   const sa = serviceAccount(env);
-  if (!sa || tokens.length === 0) return [];
+  if (!sa || fids.length === 0) return [];
   const bearer = await accessToken(sa);
   const results = await Promise.all(
-    tokens.map(async (token) => {
+    fids.map(async (fid) => {
       const res = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
         method: "POST",
         headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: { token, notification: { title: msg.title, body: msg.body }, data: msg.data, android: { priority: "HIGH" } },
+          message: { fid, notification: { title: msg.title, body: msg.body }, data: msg.data, android: { priority: "HIGH" } },
         }),
       });
       if (res.ok) return null;
       const text = await res.text().catch(() => "");
-      if (res.status === 404 || text.includes("UNREGISTERED")) return token;
+      if (res.status === 404 || text.includes("UNREGISTERED")) return fid;
       console.error(JSON.stringify({ module: "Push", event: "send_failed", status: res.status }));
       return null;
     }),
   );
-  return results.filter((t): t is string => t !== null);
+  return results.filter((f): f is string => f !== null);
 }

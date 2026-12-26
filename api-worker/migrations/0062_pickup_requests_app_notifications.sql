@@ -71,12 +71,20 @@ CREATE TABLE IF NOT EXISTS app_notifications (
 CREATE INDEX IF NOT EXISTS idx_app_notifications_owner ON app_notifications(owner_type, owner_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_app_notifications_created ON app_notifications(created_at);
 
--- Firebase registration token of each signed-in phone. A token belongs to one account at a time.
+-- Firebase Installation ID (FID) of each signed-in phone: the push address. It belongs to one account at a time.
 CREATE TABLE IF NOT EXISTS push_devices (
-  token TEXT PRIMARY KEY,
+  fid TEXT PRIMARY KEY,
   owner_type TEXT NOT NULL CHECK (owner_type IN ('EXTERNAL', 'USER')),
   owner_id TEXT NOT NULL,
   platform TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_push_devices_owner ON push_devices(owner_type, owner_id);
+
+-- "Lupa kata sandi" of External Users: one open 6-digit code per account, sent to its email. Only the hash is kept.
+CREATE TABLE IF NOT EXISTS external_password_resets (
+  user_id TEXT PRIMARY KEY REFERENCES external_users(id),
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL
+);

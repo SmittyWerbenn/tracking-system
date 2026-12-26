@@ -25,6 +25,22 @@ export default function ExternalUserDetail() {
   const { id = "" } = useParams();
   const [data, setData] = useState<ExternalUserDetailData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resetStep, setResetStep] = useState<"idle" | "confirm" | "busy">("idle");
+  const [newPassword, setNewPassword] = useState<string | null>(null);
+  const [resetError, setResetError] = useState<string | null>(null);
+
+  async function resetPassword() {
+    setResetStep("busy");
+    setResetError(null);
+    try {
+      const res = await api.post<{ password: string }>(`/api/external-users/${encodeURIComponent(id)}/reset-password`);
+      setNewPassword(res.password);
+    } catch (err) {
+      setResetError(err instanceof ApiError ? err.message : "Gagal mereset kata sandi.");
+    } finally {
+      setResetStep("idle");
+    }
+  }
 
   useEffect(() => {
     api
@@ -61,6 +77,31 @@ export default function ExternalUserDetail() {
               Daftar {formatTimestampWib(data.createdAt)}
               {data.lastLoginAt ? ` · login terakhir ${formatTimestampWib(data.lastLoginAt)}` : ""}
             </p>
+            <div className="mt-4 border-t border-slate-100 pt-4 text-left text-sm">
+              {newPassword ? (
+                <div className="rounded-lg bg-emerald-50 p-3 text-emerald-900">
+                  Kata sandi sementara: <span className="font-mono font-semibold select-all">{newPassword}</span>
+                  <p className="mt-1 text-xs">Hanya tampil sekali. Minta pengguna menggantinya setelah login.</p>
+                </div>
+              ) : resetStep === "idle" ? (
+                <button type="button" onClick={() => setResetStep("confirm")} className="font-medium text-blue-700 hover:underline">
+                  Reset kata sandi
+                </button>
+              ) : (
+                <div className="rounded-lg bg-amber-50 p-3 text-amber-900">
+                  <p>Pastikan yang meminta benar pemilik akun ini. Ia akan keluar dari semua HP.</p>
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" disabled={resetStep === "busy"} onClick={() => void resetPassword()} className="rounded-lg bg-blue-700 px-3 py-1.5 font-medium text-white disabled:opacity-60">
+                      {resetStep === "busy" ? "Memproses..." : "Ya, reset"}
+                    </button>
+                    <button type="button" disabled={resetStep === "busy"} onClick={() => setResetStep("idle")} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700">
+                      Batal
+                    </button>
+                  </div>
+                </div>
+              )}
+              {resetError && <p className="mt-2 text-xs text-rose-700">{resetError}</p>}
+            </div>
           </section>
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
             <h2 className="font-semibold text-slate-900">Riwayat Claim</h2>

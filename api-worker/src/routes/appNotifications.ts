@@ -12,13 +12,13 @@ import { parsePagination, pageMeta } from "../pagination";
 import type { NotifyOwner } from "../appNotify";
 
 const HOUR = 60 * 60 * 1000;
-/** Firebase tokens are ~160 characters of this alphabet. */
-const PUSH_TOKEN_RE = /^[A-Za-z0-9_:-]{20,512}$/;
+/** A Firebase Installation ID is 22 base64url characters; some room is left in case Google lengthens it. */
+const FID_RE = /^[A-Za-z0-9_-]{20,64}$/;
 
-function readToken(body: Record<string, unknown>): string {
-  const token = reqString(body, "token", { max: 512 });
-  if (!PUSH_TOKEN_RE.test(token)) throw Errors.badRequest("Token notifikasi tidak valid.");
-  return token;
+function readFid(body: Record<string, unknown>): string {
+  const fid = reqString(body, "fid", { max: 64 });
+  if (!FID_RE.test(fid)) throw Errors.badRequest("ID notifikasi tidak valid.");
+  return fid;
 }
 
 export function registerAppNotificationRoutes(router: Router) {
@@ -66,22 +66,22 @@ export function registerAppNotificationRoutes(router: Router) {
     router.post(`${prefix}/devices`, async (ctx) => {
       const me = await who(ctx);
       await rateLimit(ctx.env, `push-device:${me.type}:${me.id}`, 60, HOUR);
-      const token = readToken(await parseJsonBody(ctx.request));
-      // Same phone, other account: the token moves to whoever signed in last.
+      const fid = readFid(await parseJsonBody(ctx.request));
+      // Same phone, other account: it moves to whoever signed in last.
       await ctx.env.DB.prepare(
-        `INSERT INTO push_devices (token, owner_type, owner_id, platform, updated_at) VALUES (?, ?, ?, 'android', ?)
-         ON CONFLICT(token) DO UPDATE SET owner_type = excluded.owner_type, owner_id = excluded.owner_id, updated_at = excluded.updated_at`,
+        `INSERT INTO push_devices (fid, owner_type, owner_id, platform, updated_at) VALUES (?, ?, ?, 'android', ?)
+         ON CONFLICT(fid) DO UPDATE SET owner_type = excluded.owner_type, owner_id = excluded.owner_id, updated_at = excluded.updated_at`,
       )
-        .bind(token, me.type, me.id, new Date().toISOString())
+        .bind(fid, me.type, me.id, new Date().toISOString())
         .run();
       return ok({ registered: true });
     });
 
-    // POST, not DELETE: the token travels in the body so it never ends up in a URL log.
+    // POST, not DELETE: the ID travels in the body so it never ends up in a URL log.
     router.post(`${prefix}/devices/remove`, async (ctx) => {
       const me = await who(ctx);
-      const token = readToken(await parseJsonBody(ctx.request));
-      await ctx.env.DB.prepare(`DELETE FROM push_devices WHERE token = ? AND owner_type = ? AND owner_id = ?`).bind(token, me.type, me.id).run();
+      const fid = readFid(await parseJsonBody(ctx.request));
+      await ctx.env.DB.prepare(`DELETE FROM push_devices WHERE fid = ? AND owner_type = ? AND owner_id = ?`).bind(fid, me.type, me.id).run();
       return ok({ removed: true });
     });
   }

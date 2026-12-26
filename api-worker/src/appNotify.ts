@@ -31,16 +31,16 @@ async function deliver(env: Env, owners: NotifyOwner[], n: AppNotification): Pro
   );
   if (!env.FCM_SERVICE_ACCOUNT) return;
   const devices = await env.DB.prepare(
-    `SELECT token FROM push_devices WHERE (owner_type || ':' || owner_id) IN (SELECT value FROM json_each(?)) ORDER BY updated_at DESC LIMIT ?`,
+    `SELECT fid FROM push_devices WHERE (owner_type || ':' || owner_id) IN (SELECT value FROM json_each(?)) ORDER BY updated_at DESC LIMIT ?`,
   )
     .bind(JSON.stringify(owners.map((o) => `${o.type}:${o.id}`)), MAX_PUSH_DEVICES)
-    .all<{ token: string }>();
-  const gone = await sendPush(env, (devices.results ?? []).map((d) => d.token), {
+    .all<{ fid: string }>();
+  const gone = await sendPush(env, (devices.results ?? []).map((d) => d.fid), {
     title: n.judul,
     body: n.isi,
     data: { linkType: n.linkType, linkId: n.linkId },
   });
-  if (gone.length) await env.DB.batch(gone.map((t) => env.DB.prepare(`DELETE FROM push_devices WHERE token = ?`).bind(t)));
+  if (gone.length) await env.DB.batch(gone.map((fid) => env.DB.prepare(`DELETE FROM push_devices WHERE fid = ?`).bind(fid)));
 }
 
 async function notify(ctx: Ctx, owners: (env: Env) => Promise<NotifyOwner[]>, n: AppNotification): Promise<void> {

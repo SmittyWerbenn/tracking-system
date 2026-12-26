@@ -10,11 +10,11 @@ const now = "2026-12-21T10:00:00.000Z";
 let env: Env;
 let db: ReturnType<typeof createFakeD1>["db"];
 let emails: { toList: string[]; subject: string; html: string }[] = [];
-let pushes: { token: string; notification: { title: string; body: string }; data: Record<string, string> }[] = [];
+let pushes: { fid: string; notification: { title: string; body: string }; data: Record<string, string> }[] = [];
 let serviceAccount = "";
 let oauthCalls = 0;
-const PHONE = "phone-token-aaaaaaaaaaaaaaaa";
-const GONE = "gone-token-aaaaaaaaaaaaaaaaa";
+const PHONE = "phone-aaaaaaaaaaaaaaaa";
+const GONE = "gone-aaaaaaaaaaaaaaaaa";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 1, 2, 3, 4]);
 /** Tomorrow in WIB, so the schedule is always in the future. */
@@ -75,7 +75,7 @@ beforeAll(async () => {
       }
       if (url === "https://fcm.googleapis.com/v1/projects/gms-test/messages:send") {
         const { message } = JSON.parse(String(init?.body));
-        if (message.token === GONE) return Response.json({ error: { details: [{ errorCode: "UNREGISTERED" }] } }, { status: 404 });
+        if (message.fid === GONE) return Response.json({ error: { details: [{ errorCode: "UNREGISTERED" }] } }, { status: 404 });
         pushes.push(message);
         return Response.json({ name: "ok" });
       }
@@ -208,7 +208,7 @@ describe("request pickup", () => {
   it("deleting the account cancels open requests and removes its inbox and phones", async () => {
     const t = await register("Andi", "andi@mail.com");
     const id = (await call(t, "POST", "/api/ext/pickups", pickup())).data.id;
-    await call(t, "POST", "/api/ext/devices", { token: PHONE });
+    await call(t, "POST", "/api/ext/devices", { fid: PHONE });
     expect((await call(t, "DELETE", "/api/ext/me", { password: "rahasia123" })).status).toBe(200);
     expect((await call("tok-admin", "GET", `/api/pickups/${id}`)).data).toMatchObject({ status: "DIBATALKAN", pemohon: { nama: "Akun dihapus", dihapus: true } });
     expect(db.prepare(`SELECT COUNT(*) AS n FROM push_devices`).get()).toEqual({ n: 0 });
@@ -218,8 +218,8 @@ describe("request pickup", () => {
 describe("push notifications", () => {
   it("reach the right phone, without internal comments, and drop uninstalled phones", async () => {
     const t = await register("Andi", "andi@mail.com");
-    await call(t, "POST", "/api/ext/devices", { token: PHONE });
-    await call("tok-tata", "POST", "/api/app/devices", { token: GONE });
+    await call(t, "POST", "/api/ext/devices", { fid: PHONE });
+    await call("tok-tata", "POST", "/api/app/devices", { fid: GONE });
     const f = new FormData();
     f.set("awb", "TATA0001");
     f.set("komentar", "Pecah");
@@ -230,11 +230,11 @@ describe("push notifications", () => {
 
     await call("tok-admin", "POST", `/api/claims/${id}/review`, { aksi: "TERUSKAN_KE_CLIENT", komentar: "RAHASIA internal" });
     expect(pushes).toHaveLength(1);
-    expect(pushes[0]).toMatchObject({ token: PHONE, data: { linkType: "CLAIM", linkId: id } });
+    expect(pushes[0]).toMatchObject({ fid: PHONE, data: { linkType: "CLAIM", linkId: id } });
     expect(pushes[0].notification.body).toContain("Menunggu Client");
     expect(JSON.stringify(pushes)).not.toContain("RAHASIA");
     expect((await call("tok-tata", "GET", "/api/app/notifications")).data.items[0].judul).toBe("Claim menunggu konfirmasi Anda");
-    expect(db.prepare(`SELECT token FROM push_devices`).all()).toEqual([{ token: PHONE }]);
+    expect(db.prepare(`SELECT fid FROM push_devices`).all()).toEqual([{ fid: PHONE }]);
     expect(oauthCalls).toBe(1); // the Google token is reused
 
     // A comment that doesn't move the status isn't announced.
@@ -245,24 +245,73 @@ describe("push notifications", () => {
   it("a phone belongs to the last account that signed in on it, and only that account can remove it", async () => {
     const a = await register("Andi", "andi@mail.com");
     const b = await register("Budi", "budi@mail.com");
-    await call(a, "POST", "/api/ext/devices", { token: PHONE });
-    await call(b, "POST", "/api/ext/devices", { token: PHONE });
+    await call(a, "POST", "/api/ext/devices", { fid: PHONE });
+    await call(b, "POST", "/api/ext/devices", { fid: PHONE });
     const owner = () => db.prepare(`SELECT u.nama FROM push_devices d JOIN external_users u ON u.id = d.owner_id`).all();
     expect(owner()).toEqual([{ nama: "Budi" }]);
-    await call(a, "POST", "/api/ext/devices/remove", { token: PHONE });
+    await call(a, "POST", "/api/ext/devices/remove", { fid: PHONE });
     expect(owner()).toEqual([{ nama: "Budi" }]);
-    await call(b, "POST", "/api/ext/devices/remove", { token: PHONE });
+    await call(b, "POST", "/api/ext/devices/remove", { fid: PHONE });
     expect(owner()).toEqual([]);
-    expect((await call(a, "POST", "/api/ext/devices", { token: "pendek" })).status).toBe(400);
+    expect((await call(a, "POST", "/api/ext/devices", { fid: "pendek" })).status).toBe(400);
   });
 
   it("a Firebase or setup problem never fails the action", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     env.FCM_SERVICE_ACCOUNT = "bukan json";
     const t = await register("Andi", "andi@mail.com");
-    await call("tok-admin", "POST", "/api/app/devices", { token: PHONE });
+    await call("tok-admin", "POST", "/api/app/devices", { fid: PHONE });
     expect((await call(t, "POST", "/api/ext/pickups", pickup())).status).toBe(201);
     expect((await call("tok-admin", "GET", "/api/app/notifications")).data.unread).toBe(1);
+  });
+});
+
+describe("forgot password", () => {
+  const code = () => /letter-spacing[^>]*>(\d{6})</.exec(emails.at(-1)!.html)![1];
+
+  it("sets a new password with the emailed code, once, and signs out old sessions", async () => {
+    const old = await register("Andi", "andi@mail.com");
+    expect((await call(null, "POST", "/api/ext/auth/forgot-password", { email: "Andi@mail.com" })).data).toEqual({ sent: true });
+    expect(emails.at(-1)!.toList).toEqual(["andi@mail.com"]);
+    const body = { email: "andi@mail.com", code: code(), newPassword: "sandibaru1" };
+    expect((await call(null, "POST", "/api/ext/auth/reset-password", { ...body, newPassword: "x" })).status).toBe(400);
+    const done = await call(null, "POST", "/api/ext/auth/reset-password", body);
+    expect(done.status).toBe(200);
+    expect((await call(done.data.token, "GET", "/api/ext/me")).status).toBe(200);
+    expect((await call(old, "GET", "/api/ext/me")).status).toBe(401);
+    expect((await call(null, "POST", "/api/ext/auth/reset-password", body)).status).toBe(400);
+    expect((await call(null, "POST", "/api/ext/auth/login", { identifier: "andi@mail.com", password: "sandibaru1" })).status).toBe(200);
+  });
+
+  it("stops after 5 wrong codes, even for the right one, and expires", async () => {
+    await register("Andi", "andi@mail.com");
+    const attempt = (c: string) => call(null, "POST", "/api/ext/auth/reset-password", { email: "andi@mail.com", code: c, newPassword: "sandibaru1" });
+    await call(null, "POST", "/api/ext/auth/forgot-password", { email: "andi@mail.com" });
+    const wrong = code() === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 5; i++) expect((await attempt(wrong)).status).toBe(400);
+    expect((await attempt(code())).status).toBe(400);
+    await call(null, "POST", "/api/ext/auth/forgot-password", { email: "andi@mail.com" });
+    db.prepare(`UPDATE external_password_resets SET expires_at = '2020-01-01T00:00:00.000Z'`).run();
+    expect((await attempt(code())).status).toBe(400);
+  });
+
+  it("answers the same for an unknown email, without sending anything", async () => {
+    expect((await call(null, "POST", "/api/ext/auth/forgot-password", { email: "tidak@ada.com" })).data).toEqual({ sent: true });
+    expect(emails).toHaveLength(0);
+  });
+});
+
+describe("password reset by GMS staff", () => {
+  it("gives a temporary password, signs out old sessions, and is staff-only", async () => {
+    const t = await register("Andi", "andi@mail.com");
+    const id = (await call(t, "GET", "/api/ext/me")).data.id;
+    expect((await call("tok-tata", "POST", `/api/external-users/${id}/reset-password`)).status).toBe(403);
+    const r = await call("tok-admin", "POST", `/api/external-users/${id}/reset-password`);
+    expect(r.data.password).toMatch(/^gms-\d{8}$/);
+    expect((await call(t, "GET", "/api/ext/me")).status).toBe(401);
+    expect((await call(null, "POST", "/api/ext/auth/login", { identifier: "andi@mail.com", password: r.data.password })).status).toBe(200);
+    // The password itself never reaches the audit log.
+    expect(JSON.stringify(db.prepare(`SELECT * FROM audit_log`).all())).not.toContain(r.data.password);
   });
 });
 

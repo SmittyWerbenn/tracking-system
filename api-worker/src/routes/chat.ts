@@ -6,7 +6,7 @@
 //   GET  /api/chat/admin/history/:id      history of the caller's own admin session
 //   GET  /api/chat/logs[/:id]             all sessions / one transcript (audit.view)
 import type { Router } from "../router";
-import type { Ctx } from "../types";
+import type { Ctx, Env } from "../types";
 import { ok, Errors } from "../http";
 import { requireAuth, requirePermission } from "../authMiddleware";
 import { parseJsonBody } from "../validate";
@@ -18,7 +18,7 @@ import { normalizeWhatsApp } from "../help";
 import { parsePagination, pageMeta } from "../pagination";
 import {
   CHAT_MAX_MESSAGE_CHARS, MAX_AWB_LOOKUPS_PER_SESSION, chatConfigured, chatModel, chatTopic, costMicroUsd, runChat,
-  type ChatChannel, type ChatTurn,
+  type ChatChannel, type ChatResult, type ChatTurn,
 } from "../chatbot";
 import { mirrorAiReply, mirrorVisitorMessage, staffReplies } from "../omnichat";
 
@@ -46,11 +46,20 @@ function looksEnglish(text: string): boolean {
 
 const monthKey = () => new Date().toISOString().slice(0, 7);
 
-async function overBudget(ctx: Ctx): Promise<boolean> {
-  const cap = Number(ctx.env.CHAT_MONTHLY_BUDGET_USD ?? "25");
+export async function overBudget(env: Env): Promise<boolean> {
+  const cap = Number(env.CHAT_MONTHLY_BUDGET_USD ?? "25");
   if (!Number.isFinite(cap) || cap <= 0) return true;
-  const row = await ctx.env.DB.prepare(`SELECT cost_micro_usd FROM chat_usage WHERE month = ?`).bind(monthKey()).first<{ cost_micro_usd: number }>();
+  const row = await env.DB.prepare(`SELECT cost_micro_usd FROM chat_usage WHERE month = ?`).bind(monthKey()).first<{ cost_micro_usd: number }>();
   return (row?.cost_micro_usd ?? 0) >= cap * 1_000_000;
+}
+
+/** Adds one AI answer to this month's spend, which overBudget() checks for every channel together. */
+export function recordUsage(env: Env, usage: ChatResult["usage"], cost: number): D1PreparedStatement {
+  return env.DB.prepare(
+    `INSERT INTO chat_usage (month, requests, input_tokens, output_tokens, cost_micro_usd, updated_at) VALUES (?, 1, ?, ?, ?, ?)
+     ON CONFLICT(month) DO UPDATE SET requests = requests + 1, input_tokens = input_tokens + excluded.input_tokens,
+       output_tokens = output_tokens + excluded.output_tokens, cost_micro_usd = cost_micro_usd + excluded.cost_micro_usd, updated_at = excluded.updated_at`,
+  ).bind(monthKey(), usage.input + usage.cacheWrite + usage.cacheRead, usage.output, cost, new Date().toISOString());
 }
 
 async function csWhatsapp(ctx: Ctx): Promise<string | null> {
@@ -138,7 +147,7 @@ async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Pr
   const model = chatModel(ctx.env);
 
   if (ctx.env.CHAT_ENABLED === "false" || !chatConfigured(ctx.env)) outcome = "disabled";
-  else if (await overBudget(ctx)) outcome = "budget";
+  else if (await overBudget(ctx.env)) outcome = "budget";
   else {
     let lookups = session.awb_lookups;
     try {
@@ -194,11 +203,7 @@ async function handleMessage(ctx: Ctx, router: Router, channel: ChatChannel): Pr
     ).bind(replyId, sessionId, reply, tools.length ? JSON.stringify(tools) : null, outcome,
       usage.input + usage.cacheWrite + usage.cacheRead, usage.output, cost, done),
     ctx.env.DB.prepare(`UPDATE chat_sessions SET message_count = message_count + 2, last_at = ? WHERE id = ?`).bind(done, sessionId),
-    ctx.env.DB.prepare(
-      `INSERT INTO chat_usage (month, requests, input_tokens, output_tokens, cost_micro_usd, updated_at) VALUES (?, 1, ?, ?, ?, ?)
-       ON CONFLICT(month) DO UPDATE SET requests = requests + 1, input_tokens = input_tokens + excluded.input_tokens,
-         output_tokens = output_tokens + excluded.output_tokens, cost_micro_usd = cost_micro_usd + excluded.cost_micro_usd, updated_at = excluded.updated_at`,
-    ).bind(monthKey(), usage.input + usage.cacheWrite + usage.cacheRead, usage.output, cost, done),
+    recordUsage(ctx.env, usage, cost),
   ]);
 
   if (channel === "public") await mirrorAiReply(ctx.env, { sessionId, messageId: replyId, text: reply, answered: !fallback });

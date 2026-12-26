@@ -38,7 +38,7 @@ import { registerExternalRoutes } from "./routes/external";
 import { registerClaimRoutes } from "./routes/claims";
 import { runClientReports } from "./clientReport";
 
-const router = new Router();
+export const router = new Router();
 registerAuthRoutes(router);
 registerUserRoutes(router);
 registerMitraRoutes(router);

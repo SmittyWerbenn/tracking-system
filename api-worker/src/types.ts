@@ -33,6 +33,10 @@ export interface Env {
   /** Comma-separated Google OAuth client IDs (Android/web) accepted as the "aud" of a Google ID token
    * for External User sign-in. Not secret. Empty = Google sign-in is turned off. */
   GOOGLE_CLIENT_IDS?: string;
+  /** Secret: service account JSON of the Firebase project, for push notifications. Missing = push off. */
+  FCM_SERVICE_ACCOUNT?: string;
+  /** Oldest gms-mobile build number still allowed to run ("0" or missing = every build). */
+  APP_MIN_BUILD?: string;
   /** Service binding to Omnichat (CS inbox). Missing = Live Chat is answered by the AI only. */
   OMNICHAT?: OmnichatLiveChat;
   /** Secret "username:password" of the GOWA server, handed to gms-omnichat only (worker.ts). */
@@ -60,4 +64,6 @@ export interface Ctx {
   request: Request;
   user: AuthedUser | null;
   requestId: string;
+  /** Keeps work running after the response (Cloudflare). Missing in tests. */
+  waitUntil?: (work: Promise<unknown>) => void;
 }

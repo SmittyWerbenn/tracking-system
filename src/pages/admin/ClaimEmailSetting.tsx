@@ -43,7 +43,7 @@ export function ClaimEmailSetting({ canEdit }: { canEdit: boolean }) {
       {editing ? (
         <form onSubmit={save} className="space-y-2">
           <label className="block text-xs font-medium text-slate-600" htmlFor="claim-email">
-            Email GMS penerima notifikasi claim (pisahkan dengan koma, kosongkan untuk memakai email CS)
+            Email GMS penerima notifikasi claim dan request pickup (pisahkan dengan koma, kosongkan untuk memakai email CS)
           </label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
@@ -69,7 +69,7 @@ export function ClaimEmailSetting({ canEdit }: { canEdit: boolean }) {
           <p className="flex items-center gap-2 text-slate-600">
             <Mail size={16} className="shrink-0 text-slate-400" />
             <span>
-              Notifikasi claim dikirim ke <b className="text-slate-800">{value || fallback}</b>
+              Notifikasi claim dan request pickup dikirim ke <b className="text-slate-800">{value || fallback}</b>
               {!value && <span className="text-slate-400"> (email CS)</span>}
             </span>
           </p>

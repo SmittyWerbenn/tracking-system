@@ -28,6 +28,8 @@ import EmailPreview from "./pages/admin/EmailPreview";
 import FeedbackAdmin from "./pages/admin/FeedbackAdmin";
 import ClaimList from "./pages/admin/ClaimList";
 import ClaimDetail from "./pages/admin/ClaimDetail";
+import PickupList from "./pages/admin/PickupList";
+import PickupDetail from "./pages/admin/PickupDetail";
 import ExternalUserList from "./pages/admin/ExternalUserList";
 import ExternalUserDetail from "./pages/admin/ExternalUserDetail";
 import FleetList from "./pages/admin/FleetList";
@@ -178,6 +180,8 @@ export default function App() {
               <Route path={adminPath("/mitra")} element={<RequireAdmin><MitraList /></RequireAdmin>} />
               <Route path={adminPath("/claim")} element={<RequireClaimView><ClaimList /></RequireClaimView>} />
               <Route path={adminPath("/claim/:id")} element={<RequireClaimView><ClaimDetail /></RequireClaimView>} />
+              <Route path={adminPath("/request-pickup")} element={<RequireAdmin><PickupList /></RequireAdmin>} />
+              <Route path={adminPath("/request-pickup/:id")} element={<RequireAdmin><PickupDetail /></RequireAdmin>} />
               <Route path={adminPath("/pengguna-external")} element={<RequireAdmin><ExternalUserList /></RequireAdmin>} />
               <Route path={adminPath("/pengguna-external/:id")} element={<RequireAdmin><ExternalUserDetail /></RequireAdmin>} />
               <Route path={adminPath("/layanan")} element={<RequireLayananView><LayananList /></RequireLayananView>} />

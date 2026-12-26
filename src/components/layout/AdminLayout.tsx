@@ -19,6 +19,7 @@ import {
   MessageSquare,
   RotateCcw,
   Package,
+  PackageCheck,
   PackagePlus,
   Settings,
   Tags,
@@ -55,7 +56,6 @@ interface NavItem {
 }
 
 // Every role except Mitra - used for items a Mitra account shouldn't see
-// but that stay open to everyone else (no admin-only intent otherwise).
 const NON_MITRA_ROLES: UserRole[] = ["Superadmin", "Admin", "Driver", "Viewer", "Client"];
 // Superadmin + Admin (GMS-Admin) - the existing gate for these items, kept
 // identical after the menu regroup (moved menus never gain access).
@@ -94,6 +94,7 @@ function getNavGroups(role: UserRole): { title: string; items: NavItem[] }[] {
         { to: adminPath("/pemulihan-order"), label: "Pemulihan Order", icon: RotateCcw, end: true, roles: ADMIN_ONLY_ROLES, tour: "nav-recovery" },
         { to: adminPath("/feedback"), label: "Feedback Customer", icon: MessageSquare, end: true, roles: NON_MITRA_ROLES, tour: "nav-feedback" },
         { to: adminPath("/claim"), label: "Claim", icon: ShieldAlert, end: false, roles: ["Superadmin", "Admin", "Viewer", "Client"] },
+        { to: adminPath("/request-pickup"), label: "Request Pickup", icon: PackageCheck, end: false, roles: ADMIN_ONLY_ROLES },
       ],
     },
     {

@@ -26,7 +26,9 @@ export type Permission =
   | "claims.view"
   | "claims.review"
   | "claims.confirm"
-  | "external_users.view";
+  | "external_users.view"
+  | "external_users.reset_password"
+  | "pickups.manage";
 
 const ALL: Permission[] = [
   "users.manage",
@@ -59,6 +61,9 @@ const ALL: Permission[] = [
   "claims.review",
   // External User profiles (gms-mobile accounts): GMS staff only.
   "external_users.view",
+  "external_users.reset_password",
+  // Request Pickup from the app: GMS staff only.
+  "pickups.manage",
 ];
 
 const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
@@ -87,6 +92,8 @@ const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
     "claims.view",
     "claims.review",
     "external_users.view",
+    "external_users.reset_password",
+    "pickups.manage",
   ]),
   Driver: new Set([
     "shipments.view",

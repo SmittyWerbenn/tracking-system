@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword, randomToken, sha256Hex, newId } from "../
 import { requireAuth } from "../authMiddleware";
 import { writeAuditLog } from "../audit";
 import { clientIp, rateLimit } from "../captcha";
+import { forgetDevicesStmt } from "../appNotify";
 
 const MAX_LOGIN_ATTEMPTS_PER_WINDOW = 8;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
@@ -202,6 +203,7 @@ export function registerAuthRoutes(router: Router) {
     await ctx.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`)
       .bind(new Date().toISOString(), user.id)
       .run();
+    await forgetDevicesStmt(ctx.env, { type: "USER", id: user.id }).run();
 
     await writeAuditLog(ctx.env, user, {
       action: "PASSWORD_CHANGED",

@@ -16,7 +16,8 @@ import { putObject, presignGet, validateUpload } from "../storage";
 import { rateLimit } from "../captcha";
 import { writeAuditLog } from "../audit";
 import { parsePagination, pageMeta, likeTerm } from "../pagination";
-import { emailGmsNewClaim, emailClientReview, emailGmsClientDecision } from "../claimEmail";
+import { CLAIM_STATUS_LABEL, emailGmsNewClaim, emailClientReview, emailGmsClientDecision } from "../claimEmail";
+import { notifyClient, notifyExternal, notifyGms } from "../appNotify";
 
 export const CLAIM_JENIS = ["TUKAR_BARANG", "GANTI_BARANG_RUSAK"] as const;
 export const CLAIM_STATUSES = ["DIAJUKAN", "DIREVIEW_GMS", "MENUNGGU_CLIENT", "GMS_PROSES", "SELESAI", "DITOLAK"] as const;
@@ -123,6 +124,16 @@ function staffActor(u: AuthedUser) {
   return { type: (u.role === "Client" ? "CLIENT" : "GMS") as "CLIENT" | "GMS", id: u.id, nama: u.nama };
 }
 
+/** Tells the claimant about a new status (status only, never the internal comments). */
+function notifyClaimant(ctx: Ctx, claim: ClaimRow) {
+  return notifyExternal(ctx, claim.external_user_id, {
+    judul: "Status claim berubah",
+    isi: `${claim.nomor}: ${CLAIM_STATUS_LABEL[claim.status]}`,
+    linkType: "CLAIM",
+    linkId: claim.id,
+  });
+}
+
 async function loadClaimForStaff(ctx: Ctx, actor: AuthedUser, id: string): Promise<ClaimRow> {
   const claim = await ctx.env.DB.prepare(`SELECT * FROM claims WHERE id = ?`).bind(id).first<ClaimRow>();
   // Client-scoped accounts only ever see claims on their own Client IDs; others get the same 404.
@@ -227,6 +238,7 @@ export function registerClaimRoutes(router: Router) {
       awb: ship.awb,
       description: `Claim ${nomor} diajukan oleh pengguna external ${me.nama}.`,
     });
+    await notifyGms(ctx, { judul: "Claim baru", isi: `${nomor} · Resi ${ship.awb}`, linkType: "CLAIM", linkId: id });
     const email = await emailGmsNewClaim(ctx.env, { id, nomor, awb: ship.awb, status: "DIAJUKAN", jenis }, me.nama, komentar);
 
     return ok(
@@ -293,7 +305,7 @@ export function registerClaimRoutes(router: Router) {
     return ok({
       items: (rows.results ?? []).map((r) => ({ ...summary(r), customerId: r.customer_id, pengajuNama: r.pengaju_nama })),
       counts: Object.fromEntries((counts.results ?? []).map((r) => [r.status, r.n])),
-      ...pageMeta(page, limit, total),
+      meta: pageMeta(page, limit, total),
     });
   });
 
@@ -369,6 +381,12 @@ export function registerClaimRoutes(router: Router) {
       awb: claim.awb,
       description: `${actor.nama}: ${aksi} pada claim ${claim.nomor} (${claim.status} -> ${updated.status}).`,
     });
+    if (updated.status !== claim.status) {
+      await notifyClaimant(ctx, updated);
+      if (updated.status === "MENUNGGU_CLIENT" && claim.customer_id) {
+        await notifyClient(ctx, claim.customer_id, { judul: "Claim menunggu konfirmasi Anda", isi: `${claim.nomor} · Resi ${claim.awb}`, linkType: "CLAIM", linkId: claim.id });
+      }
+    }
     return ok({ ...summary(updated), emailTerkirim });
   });
 
@@ -388,6 +406,13 @@ export function registerClaimRoutes(router: Router) {
     } else {
       updated = await transition(ctx, claim, ["MENUNGGU_CLIENT"], "DITOLAK", staffActor(actor), komentar);
     }
+    await notifyClaimant(ctx, updated);
+    await notifyGms(ctx, {
+      judul: keputusan === "SETUJU" ? "Claim dikonfirmasi client" : "Claim ditolak client",
+      isi: `${claim.nomor} · Resi ${claim.awb}`,
+      linkType: "CLAIM",
+      linkId: claim.id,
+    });
     const email = await emailGmsClientDecision(ctx.env, updated, actor.nama, keputusan === "SETUJU", komentar);
     await writeAuditLog(ctx.env, actor, {
       action: keputusan === "SETUJU" ? "CLAIM_CLIENT_CONFIRMED" : "CLAIM_CLIENT_REJECTED",

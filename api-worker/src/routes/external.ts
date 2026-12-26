@@ -3,7 +3,10 @@
 import type { Router } from "../router";
 import type { Ctx } from "../types";
 import { ok, Errors, HttpError } from "../http";
-import { parseJsonBody, reqString, optString } from "../validate";
+import { parseJsonBody, reqString, reqEmail, optString } from "../validate";
+import { postSendReport } from "../reportEmail";
+import { escapeHtml } from "../claimEmail";
+import type { Env } from "../types";
 import { hashPassword, verifyPassword, newId, sha256Hex } from "../crypto";
 import { requirePermission } from "../authMiddleware";
 import { requireExternal, createExternalSession, revokeCurrentExternalSession, normalizePhone } from "../externalAuth";
@@ -11,11 +14,14 @@ import { verifyGoogleIdToken } from "../googleAuth";
 import { clientIp, rateLimit } from "../captcha";
 import { putObject, deleteObject, presignGet, validateUpload } from "../storage";
 import { writeAuditLog } from "../audit";
+import { forgetDevicesStmt } from "../appNotify";
 import { parsePagination, pageMeta, likeTerm } from "../pagination";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WINDOW_10M = 10 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
+const RESET_TTL_MS = 15 * 60 * 1000;
+const RESET_MAX_ATTEMPTS = 5;
 const EXT_BY_MIME: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 interface ExternalRow {
@@ -52,6 +58,30 @@ function readNewPassword(body: Record<string, unknown>, field: string): string {
   if (typeof v !== "string" || v.length < 8) throw Errors.badRequest("Password minimal 8 karakter.");
   if (v.length > 128) throw Errors.badRequest("Password maksimal 128 karakter.");
   return v;
+}
+
+function randomDigits(n: number): string {
+  let out = "";
+  while (out.length < n) {
+    // 250 = largest multiple of 10 in a byte: every digit stays equally likely.
+    for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 250 && out.length < n) out += String(b % 10);
+  }
+  return out;
+}
+
+async function emailResetCode(env: Env, email: string, nama: string, code: string): Promise<void> {
+  const res = await postSendReport(env, {
+    to: email,
+    toList: [email],
+    subject: "Kode atur ulang kata sandi GMS",
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#0f172a">
+<p>Halo ${escapeHtml(nama)},</p>
+<p>Masukkan kode ini di aplikasi GMS untuk membuat kata sandi baru:</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px;color:#0b2553;margin:16px 0">${code}</p>
+<p>Kode berlaku 15 menit. Abaikan email ini kalau Anda tidak memintanya, dan jangan berikan kodenya kepada siapa pun.</p>
+</div>`,
+  });
+  if (!res.ok) console.error(JSON.stringify({ module: "ExternalAuth", event: "reset_email_failed", error: res.error }));
 }
 
 async function publicProfile(ctx: Ctx, row: ExternalRow) {
@@ -145,6 +175,7 @@ export function registerExternalRoutes(router: Router) {
         await ctx.env.DB.batch([
           ctx.env.DB.prepare(`UPDATE external_users SET google_sub = ?, password_hash = NULL, updated_at = ? WHERE id = ?`).bind(g.sub, now, byEmail.id),
           ctx.env.DB.prepare(`UPDATE external_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`).bind(now, byEmail.id),
+          forgetDevicesStmt(ctx.env, { type: "EXTERNAL", id: byEmail.id }),
         ]);
         row = await loadRow(ctx, byEmail.id);
       } else {
@@ -159,6 +190,56 @@ export function registerExternalRoutes(router: Router) {
     }
     if (row.aktif !== 1) throw Errors.forbidden("Akun Anda dinonaktifkan. Hubungi admin GMS.");
     return signedIn(ctx, row);
+  });
+
+  // Forgot password, step 1: email a 6-digit code. The answer is the same whether or not the account exists.
+  router.post("/api/ext/auth/forgot-password", async (ctx) => {
+    const email = reqEmail(await parseJsonBody(ctx.request), "email");
+    await rateLimit(ctx.env, `ext-forgot:${clientIp(ctx)}`, 10, HOUR, "Terlalu banyak permintaan kode. Coba lagi nanti.");
+    await rateLimit(ctx.env, `ext-forgot-id:${email}`, 3, HOUR, "Kode sudah dikirim beberapa kali. Coba lagi dalam satu jam.");
+    const row = await ctx.env.DB.prepare(`SELECT id, nama FROM external_users WHERE email = ? AND aktif = 1 AND deleted_at IS NULL`).bind(email).first<{ id: string; nama: string }>();
+    if (row) {
+      const code = randomDigits(6);
+      await ctx.env.DB.prepare(
+        `INSERT INTO external_password_resets (user_id, code_hash, attempts, expires_at) VALUES (?, ?, 0, ?)
+         ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash, attempts = 0, expires_at = excluded.expires_at`,
+      )
+        .bind(row.id, await sha256Hex(`${row.id}:${code}`), new Date(Date.now() + RESET_TTL_MS).toISOString())
+        .run();
+      // Sent after the answer, so the response time doesn't tell whether the account exists.
+      const job = emailResetCode(ctx.env, email, row.nama, code);
+      if (ctx.waitUntil) ctx.waitUntil(job);
+      else await job;
+    }
+    return ok({ sent: true });
+  });
+
+  // Step 2: code + new password. A right code also proves the mailbox, so every old session is signed out.
+  router.post("/api/ext/auth/reset-password", async (ctx) => {
+    const body = await parseJsonBody(ctx.request);
+    const email = reqEmail(body, "email");
+    const code = reqString(body, "code", { max: 10 }).replace(/\s/g, "");
+    const newPassword = readNewPassword(body, "newPassword");
+    await rateLimit(ctx.env, `ext-reset:${clientIp(ctx)}`, 30, HOUR, "Terlalu banyak percobaan. Coba lagi nanti.");
+    const invalid = () => Errors.badRequest("Kode salah atau sudah kedaluwarsa. Minta kode baru bila perlu.");
+    const now = new Date().toISOString();
+    // Count the attempt first and atomically, so parallel guesses can't get past the limit.
+    const reset = await ctx.env.DB.prepare(
+      `UPDATE external_password_resets SET attempts = attempts + 1
+       WHERE user_id = (SELECT id FROM external_users WHERE email = ? AND aktif = 1 AND deleted_at IS NULL) AND expires_at > ? AND attempts < ?
+       RETURNING user_id, code_hash`,
+    )
+      .bind(email, now, RESET_MAX_ATTEMPTS)
+      .first<{ user_id: string; code_hash: string }>();
+    if (!reset || reset.code_hash !== (await sha256Hex(`${reset.user_id}:${code}`))) throw invalid();
+    const used = await ctx.env.DB.prepare(`DELETE FROM external_password_resets WHERE user_id = ? AND code_hash = ?`).bind(reset.user_id, reset.code_hash).run();
+    if (!used.meta?.changes) throw invalid();
+    await ctx.env.DB.batch([
+      ctx.env.DB.prepare(`UPDATE external_users SET password_hash = ?, updated_at = ? WHERE id = ?`).bind(await hashPassword(newPassword), now, reset.user_id),
+      ctx.env.DB.prepare(`UPDATE external_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`).bind(now, reset.user_id),
+      forgetDevicesStmt(ctx.env, { type: "EXTERNAL", id: reset.user_id }),
+    ]);
+    return signedIn(ctx, await loadRow(ctx, reset.user_id));
   });
 
   router.post("/api/ext/auth/logout", async (ctx) => {
@@ -231,6 +312,7 @@ export function registerExternalRoutes(router: Router) {
       ctx.env.DB.prepare(`UPDATE external_users SET password_hash = ?, updated_at = ? WHERE id = ?`).bind(await hashPassword(newPassword), now, me.id),
       // Sign out every other device; this one stays signed in.
       ctx.env.DB.prepare(`UPDATE external_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND token_hash != ?`).bind(now, me.id, await sha256Hex(token)),
+      forgetDevicesStmt(ctx.env, { type: "EXTERNAL", id: me.id }),
     ]);
     return ok({ changed: true });
   });
@@ -252,6 +334,11 @@ export function registerExternalRoutes(router: Router) {
            alamat = NULL, foto_object_key = NULL, aktif = 0, deleted_at = ?, updated_at = ? WHERE id = ?`,
       ).bind(now, now, me.id),
       ctx.env.DB.prepare(`UPDATE external_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`).bind(now, me.id),
+      forgetDevicesStmt(ctx.env, { type: "EXTERNAL", id: me.id }),
+      ctx.env.DB.prepare(`DELETE FROM external_password_resets WHERE user_id = ?`).bind(me.id),
+      // Nobody is left to receive an unconfirmed pickup; confirmed ones stay for GMS to finish.
+      ctx.env.DB.prepare(`UPDATE pickup_requests SET status = 'DIBATALKAN', updated_at = ? WHERE external_user_id = ? AND status = 'DIAJUKAN'`).bind(now, me.id),
+      ctx.env.DB.prepare(`DELETE FROM app_notifications WHERE owner_type = 'EXTERNAL' AND owner_id = ?`).bind(me.id),
     ]);
     if (row.foto_object_key) await deleteObject(ctx.env, row.foto_object_key).catch(() => {});
     return ok({ deleted: true });
@@ -278,7 +365,7 @@ export function registerExternalRoutes(router: Router) {
     )
       .bind(...params, limit, offset)
       .all();
-    return ok({ items: rows.results ?? [], ...pageMeta(page, limit, total) });
+    return ok({ items: rows.results ?? [], meta: pageMeta(page, limit, total) });
   });
 
   router.get("/api/external-users/:id", async (ctx, params) => {
@@ -298,5 +385,28 @@ export function registerExternalRoutes(router: Router) {
     });
     const { hasPassword: _h, ...profile } = await publicProfile(ctx, row);
     return ok({ ...profile, lastLoginAt: row.last_login_at, claims: claims.results ?? [] });
+  });
+
+  // For accounts that can't use the emailed code (no email). CS checks who is asking first, then passes the
+  // temporary password on; it is shown once and never stored or logged.
+  router.post("/api/external-users/:id/reset-password", async (ctx, params) => {
+    const actor = requirePermission(ctx, "external_users.reset_password");
+    const row = await ctx.env.DB.prepare(`SELECT * FROM external_users WHERE id = ? AND deleted_at IS NULL`).bind(params.id).first<ExternalRow>();
+    if (!row) throw Errors.notFound("Pengguna external tidak ditemukan.");
+    const password = `gms-${randomDigits(8)}`;
+    const now = new Date().toISOString();
+    await ctx.env.DB.batch([
+      ctx.env.DB.prepare(`UPDATE external_users SET password_hash = ?, updated_at = ? WHERE id = ?`).bind(await hashPassword(password), now, row.id),
+      ctx.env.DB.prepare(`UPDATE external_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`).bind(now, row.id),
+      ctx.env.DB.prepare(`DELETE FROM external_password_resets WHERE user_id = ?`).bind(row.id),
+      forgetDevicesStmt(ctx.env, { type: "EXTERNAL", id: row.id }),
+    ]);
+    await writeAuditLog(ctx.env, actor, {
+      action: "RESET_EXTERNAL_PASSWORD",
+      actionLabel: "RESET EXTERNAL PASSWORD",
+      module: "Pengguna External",
+      description: `${actor.nama} mereset kata sandi pengguna external ${row.nama}.`,
+    });
+    return ok({ password });
   });
 }

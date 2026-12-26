@@ -8,6 +8,7 @@ account_id = "aea7460c185f9ed038f60167b730c47b"
 #   MINIO_ACCESS_KEY
 #   MINIO_SECRET_KEY
 #   REPORT_API_TOKEN   - shared secret with gms-email-api for /send-report
+#   FCM_SERVICE_ACCOUNT - Firebase service account JSON for push to gms-mobile (missing = push off)
 #   GOWA_BASIC_AUTH    - "username:password" of the GOWA server, only read by gms-omnichat (src/worker.ts)
 
 # Scheduled jobs (all times UTC; WIB = UTC+7):
@@ -25,8 +26,10 @@ SESSION_TTL_HOURS = "24"
 EMAIL_API_URL = "https://gms-email-api.indotrans-tracking.workers.dev"
 DAILY_REPORT_ENABLED = "true"
 # Google OAuth client IDs (comma-separated, not secret) accepted for External User "Sign in with Google"
-# in the gms-mobile app. Empty = Google sign-in off (the endpoint answers 503).
+# in the gms-mobile app. The first one must be the "Web application" client ID (the app reads it). Empty = Google sign-in off (the endpoint answers 503).
 GOOGLE_CLIENT_IDS = ""
+# Oldest gms-mobile build number that may still run; older ones are asked to update. "0" = every build.
+APP_MIN_BUILD = "0"
 # Chatbot AI. CHAT_PROVIDER "workers-ai" (Cloudflare Workers AI, binding AI below) or "anthropic"
 # (Claude; needs: wrangler secret put ANTHROPIC_API_KEY, and CHAT_MODEL e.g. claude-haiku-5-5).
 # Budget 3 USD/month keeps usage around the Workers AI daily free allocation.

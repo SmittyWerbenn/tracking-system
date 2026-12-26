@@ -11,6 +11,7 @@ import { verifyGoogleIdToken } from "../googleAuth";
 import { clientIp, rateLimit } from "../captcha";
 import { putObject, deleteObject, presignGet, validateUpload } from "../storage";
 import { writeAuditLog } from "../audit";
+import { forgetDevicesStmt } from "../appNotify";
 import { parsePagination, pageMeta, likeTerm } from "../pagination";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -145,6 +146,7 @@ export function registerExternalRoutes(router: Router) {
         await ctx.env.DB.batch([
           ctx.env.DB.prepare(`UPDATE external_users SET google_sub = ?, password_hash = NULL, updated_at = ? WHERE id = ?`).bind(g.sub, now, byEmail.id),
           ctx.env.DB.prepare(`UPDATE external_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`).bind(now, byEmail.id),
+          forgetDevicesStmt(ctx.env, { type: "EXTERNAL", id: byEmail.id }),
         ]);
         row = await loadRow(ctx, byEmail.id);
       } else {
@@ -231,6 +233,7 @@ export function registerExternalRoutes(router: Router) {
       ctx.env.DB.prepare(`UPDATE external_users SET password_hash = ?, updated_at = ? WHERE id = ?`).bind(await hashPassword(newPassword), now, me.id),
       // Sign out every other device; this one stays signed in.
       ctx.env.DB.prepare(`UPDATE external_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND token_hash != ?`).bind(now, me.id, await sha256Hex(token)),
+      forgetDevicesStmt(ctx.env, { type: "EXTERNAL", id: me.id }),
     ]);
     return ok({ changed: true });
   });
@@ -252,6 +255,10 @@ export function registerExternalRoutes(router: Router) {
            alamat = NULL, foto_object_key = NULL, aktif = 0, deleted_at = ?, updated_at = ? WHERE id = ?`,
       ).bind(now, now, me.id),
       ctx.env.DB.prepare(`UPDATE external_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`).bind(now, me.id),
+      forgetDevicesStmt(ctx.env, { type: "EXTERNAL", id: me.id }),
+      // Nobody is left to receive an unconfirmed pickup; confirmed ones stay for GMS to finish.
+      ctx.env.DB.prepare(`UPDATE pickup_requests SET status = 'DIBATALKAN', updated_at = ? WHERE external_user_id = ? AND status = 'DIAJUKAN'`).bind(now, me.id),
+      ctx.env.DB.prepare(`DELETE FROM app_notifications WHERE owner_type = 'EXTERNAL' AND owner_id = ?`).bind(me.id),
     ]);
     if (row.foto_object_key) await deleteObject(ctx.env, row.foto_object_key).catch(() => {});
     return ok({ deleted: true });
@@ -278,7 +285,7 @@ export function registerExternalRoutes(router: Router) {
     )
       .bind(...params, limit, offset)
       .all();
-    return ok({ items: rows.results ?? [], ...pageMeta(page, limit, total) });
+    return ok({ items: rows.results ?? [], meta: pageMeta(page, limit, total) });
   });
 
   router.get("/api/external-users/:id", async (ctx, params) => {

@@ -36,6 +36,9 @@ import { registerClientReportRoutes } from "./routes/clientReports";
 import { registerTourRoutes } from "./routes/tours";
 import { registerExternalRoutes } from "./routes/external";
 import { registerClaimRoutes } from "./routes/claims";
+import { registerPickupRoutes } from "./routes/pickups";
+import { registerAppNotificationRoutes } from "./routes/appNotifications";
+import { purgeAppNotifications } from "./appNotify";
 import { runClientReports } from "./clientReport";
 
 export const router = new Router();
@@ -71,6 +74,8 @@ registerHolidayRoutes(router);
 registerChatRoutes(router);
 registerExternalRoutes(router);
 registerClaimRoutes(router);
+registerPickupRoutes(router);
+registerAppNotificationRoutes(router);
 
 router.get("/api/health", async () => ok({ status: "ok", time: new Date().toISOString() }));
 
@@ -103,7 +108,7 @@ function withSecurity(headers: Headers): Headers {
 const CLIENT_REPORT_CRON = "0 * * * *";
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, exec?: ExecutionContext): Promise<Response> {
     const allowedOrigins = env.ALLOWED_ORIGINS.split(",").map((o) => o.trim());
     const origin = request.headers.get("Origin");
     const cors = corsHeaders(origin, allowedOrigins);
@@ -115,7 +120,7 @@ export default {
     }
 
     const url = new URL(request.url);
-    const ctx: Ctx = { env, request, user: null, requestId };
+    const ctx: Ctx = { env, request, user: null, requestId, waitUntil: exec ? (work) => exec.waitUntil(work) : undefined };
 
     try {
       ctx.user = await loadUserFromRequest(ctx);
@@ -172,6 +177,7 @@ export default {
 
     // Captcha cleanup runs on the nightly 19:00 UTC cron (same as before).
     await purgeCaptchaData(env);
+    await purgeAppNotifications(env);
 
     // Daily shipment email reports at 11:00 and 17:00 WIB.
     // Cloudflare cron fires in UTC; event.cron identifies which schedule

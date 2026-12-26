@@ -144,11 +144,45 @@ Contoh nada (tiru gayanya, jangan disalin mentah):
 - "diganti nggak?" -> "Soal itu saya belum bisa janji, Kak, karena tim CS yang harus cek laporannya dulu."
 - "ini bot ya?" -> "Iya Kak, saya asisten AI-nya GMS, hehe. Kalau mau ngobrol sama orangnya langsung, tim CS bisa di-chat lewat WhatsApp."`;
 
+/**
+ * On WhatsApp the customer is already talking to GMS there, so the lines that send a website visitor to WhatsApp say
+ * "I'll pass this on" instead. Every line must still match PUBLIC_STYLE / PUBLIC_CS (checked by a test).
+ */
+export const WHATSAPP_WORDING: [string, string][] = [
+  ["Pengguna sudah melihat sapaan pembuka, jadi jangan memperkenalkan diri atau mengulang sapaan.", "Balas salam di pesan pertama dengan singkat, lalu jangan mengulang sapaan atau memperkenalkan diri."],
+  [
+    "Live chat ini aktif 24 jam. Tim CS manusia membalas lewat WhatsApp pada jam operasional; bila perlu menyebut jamnya, ambil dari kontak_cs, jangan menebak.",
+    "Anda aktif 24 jam di WhatsApp ini. Tim CS manusia membalas di chat yang sama pada jam operasional; bila perlu menyebut jamnya, ambil dari kontak_cs, jangan menebak.",
+  ],
+  ["terus kirim ke tim CS lewat tombol WhatsApp di bawah.", "terus kirim di sini ya. Laporannya saya teruskan ke tim CS sekarang."],
+  ["Kalau mau ngobrol sama orangnya langsung, tim CS bisa di-chat lewat WhatsApp.", "Kalau mau ngobrol sama orangnya langsung, bilang aja ya, nanti saya teruskan ke tim CS."],
+  ["Kapan mengarahkan ke CS (WhatsApp):", "Kapan meneruskan ke CS (tool teruskan_ke_cs):"],
+  ["Urgent, boleh diarahkan ke CS:", "Urgent, teruskan ke CS:"],
+];
+
+const WHATSAPP_RULES = `Khusus WhatsApp:
+- Pengguna sedang chat ke nomor WhatsApp GMS. Jangan menyuruhnya menghubungi CS lewat WhatsApp, nomor lain, atau tombol.
+- Kasus urgent di atas: panggil teruskan_ke_cs, lalu beri tahu singkat bahwa tim CS akan melanjutkan di chat ini. Jangan menjanjikan jam berapa.
+  Jangan bilang sudah meneruskan kalau tool itu belum dipanggil. Selama menunggu CS, tetap bantu yang bisa Anda jawab.
+- Pesan seperti [Foto], [Pesan suara], atau [Dokumen] berarti pengguna mengirim file yang tidak bisa Anda buka. Katakan jujur dan minta intinya ditulis.
+- Tulis teks polos tanpa tanda bintang atau format lain.`;
+
+const HANDOFF_TOOL: ToolDef = {
+  name: "teruskan_ke_cs",
+  description: "Meneruskan obrolan WhatsApp ini ke tim CS manusia. Hanya untuk kasus urgent atau bila pengguna minta bicara dengan orang.",
+  input_schema: {
+    type: "object",
+    properties: { alasan: { type: "string", description: "Ringkasan masalah dalam satu kalimat pendek" } },
+    required: ["alasan"],
+    additionalProperties: false,
+  },
+};
+
 /** Indonesian date in WIB, so the model can tell whether an estimate has passed. */
 const todayWib = () =>
   new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-function systemPrompt(channel: ChatChannel, role: string | null, topic: string | null = null): string {
+function systemPrompt(channel: ChatChannel, role: string | null, topic: string | null = null, whatsapp = false): string {
   const common = `Anda adalah "Asisten GMS", ${channel === "public" ? "CS berbasis AI di live chat" : "asisten virtual"} GMS Logistics.
 
 ${channel === "public" ? PUBLIC_STYLE : ADMIN_STYLE}
@@ -175,6 +209,7 @@ ${FAQ}
 ${channel === "public" ? PUBLIC_CS : ADMIN_CS}`;
   if (channel === "public") {
     const dated = `${common}\n\nHari ini: ${todayWib()} (WIB).`;
+    if (whatsapp) return `${WHATSAPP_WORDING.reduce((text, [web, wa]) => text.replace(web, wa), dated)}\n\n${WHATSAPP_RULES}`;
     return topic ? `${dated}\nTopik yang dipilih pengguna: ${PUBLIC_TOPICS[topic]} Kalau obrolan pindah topik, ikuti saja.` : dated;
   }
   return `${common}
@@ -347,7 +382,11 @@ export interface ToolEnv {
   topic?: string | null;
   /** Called before each AWB lookup; throws/returns false when the per-session cap is reached. */
   allowAwbLookup: () => Promise<boolean>;
+  /** Set for WhatsApp only: passes the conversation to CS. Its presence selects the WhatsApp prompt and tool. */
+  handoff?: (reason: string) => void;
 }
+
+const toolsOf = (te: ToolEnv): ToolDef[] => (te.handoff ? [...toolsFor(te.channel), HANDOFF_TOOL] : toolsFor(te.channel));
 
 /** Calls an existing route in-process. Public channel = no user; admin channel = the signed-in user. */
 async function dispatch(te: ToolEnv, method: "GET" | "POST", path: string, body?: unknown): Promise<unknown> {
@@ -386,6 +425,10 @@ type Row = Record<string, unknown>;
 
 export async function runTool(te: ToolEnv, name: string, input: Row): Promise<unknown> {
   switch (name) {
+    case "teruskan_ke_cs":
+      if (!te.handoff) break;
+      te.handoff(s(input.alasan, 200));
+      return { diteruskan: true };
     case "lacak_awb": {
       const awb = s(input.awb, 30).toUpperCase().replace(/[\s-]/g, "");
       if (!AWB_RE.test(awb)) return { error: "Format AWB tidak valid (huruf dan angka, 4-20 karakter)." };
@@ -634,7 +677,7 @@ async function runChatWorkersAi(te: ToolEnv, role: string | null, history: ChatT
   const ai = env.AI;
   if (!ai) throw new Error("Workers AI binding (AI) belum dikonfigurasi.");
   const model = chatModel(env);
-  const tools = toolsFor(te.channel).map((t) => ({
+  const tools = toolsOf(te).map((t) => ({
     type: "function" as const,
     function: { name: t.name, description: t.description ?? "", parameters: t.input_schema as Record<string, unknown> },
   }));
@@ -642,7 +685,7 @@ async function runChatWorkersAi(te: ToolEnv, role: string | null, history: ChatT
     {
       role: "system",
       content:
-        systemPrompt(te.channel, role, te.topic) +
+        systemPrompt(te.channel, role, te.topic, !!te.handoff) +
         "\n\nSelalu jawab dalam bahasa yang sama dengan pertanyaan pengguna (Bahasa Indonesia bila pengguna memakai Bahasa Indonesia). Jangan mengarang data: gunakan tool untuk data GMS.",
     },
     ...history.map((t) => ({ role: t.role, content: t.content }) as WaiMessage),
@@ -712,7 +755,7 @@ async function runChatAnthropic(te: ToolEnv, role: string | null, history: ChatT
     maxRetries: 1,
     timeout: 60_000,
   });
-  const tools = toolsFor(te.channel);
+  const tools = toolsOf(te);
   const messages: Anthropic.Beta.BetaMessageParam[] = history.map((t) => ({ role: t.role, content: t.content }));
   const usage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
   const used: string[] = [];
@@ -723,7 +766,7 @@ async function runChatAnthropic(te: ToolEnv, role: string | null, history: ChatT
     const response = await client.beta.messages.create({
       model,
       max_tokens: 2048,
-      system: [{ type: "text", text: systemPrompt(te.channel, role, te.topic), cache_control: { type: "ephemeral" } }],
+      system: [{ type: "text", text: systemPrompt(te.channel, role, te.topic, !!te.handoff), cache_control: { type: "ephemeral" } }],
       tools,
       tool_choice: round === MAX_TOOL_ROUNDS ? { type: "none" } : { type: "auto" },
       output_config: { effort: "low" },

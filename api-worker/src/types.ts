@@ -35,6 +35,8 @@ export interface Env {
   GOOGLE_CLIENT_IDS?: string;
   /** Service binding to Omnichat (CS inbox). Missing = Live Chat is answered by the AI only. */
   OMNICHAT?: OmnichatLiveChat;
+  /** Secret "username:password" of the GOWA server, handed to gms-omnichat only (worker.ts). */
+  GOWA_BASIC_AUTH?: string;
 }
 
 export type Role = "Superadmin" | "Admin" | "Driver" | "Viewer" | "Client" | "Mitra";

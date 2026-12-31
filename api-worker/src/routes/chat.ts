@@ -3,6 +3,7 @@
 //   POST /api/chat/admin                  signed in; tools run with the caller's own session (RBAC)
 //   GET  /api/chat/public/:id             history of a public session (by its unguessable id)
 //   GET  /api/chat/public/:id/updates     replies written by CS in Omnichat (polled by the widget)
+//   POST /api/chat/public/:id/rating      1 to 5, after CS finished the conversation
 //   GET  /api/chat/admin/history/:id      history of the caller's own admin session
 //   GET  /api/chat/logs[/:id]             all sessions / one transcript (audit.view)
 import type { Router } from "../router";
@@ -20,7 +21,7 @@ import {
   CHAT_MAX_MESSAGE_CHARS, MAX_AWB_LOOKUPS_PER_SESSION, chatConfigured, chatModel, chatTopic, costMicroUsd, runChat,
   type ChatChannel, type ChatResult, type ChatTurn,
 } from "../chatbot";
-import { mirrorAiReply, mirrorVisitorMessage, staffReplies } from "../omnichat";
+import { mirrorAiReply, mirrorVisitorMessage, rateChat, staffReplies } from "../omnichat";
 
 const SESSION_RE = /^[A-Za-z0-9-]{16,64}$/;
 const HISTORY_TURNS = 12;
@@ -253,6 +254,14 @@ export function registerChatRoutes(router: Router) {
       );
     }
     return ok(res);
+  });
+
+  router.post("/api/chat/public/:id/rating", async (ctx, params) => {
+    await rateLimit(ctx.env, `chat:rate:${clientIp(ctx)}`, 20, 10 * MIN);
+    const { score } = await parseJsonBody<{ score?: unknown }>(ctx.request);
+    if (typeof score !== "number" || !Number.isInteger(score) || score < 1 || score > 5) throw Errors.badRequest("Nilai harus 1 sampai 5.");
+    if (!SESSION_RE.test(params.id) || !(await rateChat(ctx.env, params.id, score))) throw Errors.notFound("Percakapan ini belum bisa dinilai.");
+    return ok({ saved: true });
   });
 
   router.get("/api/chat/admin/history/:id", async (ctx, params) => {

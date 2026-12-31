@@ -7,11 +7,14 @@ export interface OmnichatLiveChat {
   visitorMessage(m: { sessionId: string; messageId: string; text: string; topic: string | null }): Promise<{ handler: "ai" | "human" }>;
   aiReply(m: { sessionId: string; messageId: string; text: string; answered: boolean }): Promise<void>;
   staffReplies(sessionId: string, after: number): Promise<StaffReplies>;
+  rate(sessionId: string, score: number): Promise<boolean>;
 }
 export interface StaffReplies {
   handler: "ai" | "human";
   cursor: number;
   messages: { id: string; text: string; at: string }[];
+  /** CS finished the conversation, so the widget may ask for a rating. */
+  survey?: boolean;
 }
 
 const TIMEOUT_MS = 3000;
@@ -47,4 +50,9 @@ export async function staffReplies(env: Env, sessionId: string, after: number): 
   const none: StaffReplies = { handler: "ai", cursor: after, messages: [] };
   const oc = env.OMNICHAT;
   return oc ? attempt("staffReplies", () => oc.staffReplies(sessionId, after), none) : none;
+}
+
+export async function rateChat(env: Env, sessionId: string, score: number): Promise<boolean> {
+  const oc = env.OMNICHAT;
+  return oc ? attempt("rate", () => oc.rate(sessionId, score), false) : false;
 }

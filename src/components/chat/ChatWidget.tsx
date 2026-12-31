@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowUp, Bot, Check, Copy, MessageCircle, MessageCircleMore, Minimize2, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Bot, Check, Copy, MessageCircle, MessageCircleMore, Minimize2, Plus, Star, X } from "lucide-react";
 import { api, ApiError } from "../../utils/apiClient";
 import { useLanguage } from "../../store/LanguageContext";
 import { useHelpContact } from "../../store/HelpContactContext";
@@ -18,7 +18,7 @@ import { CHAT_TOPICS, DEFAULT_TOPIC } from "./topics";
  * portal keeps a single conversation. */
 type Channel = "public" | "admin";
 interface Msg { role: "user" | "assistant"; content: string; fallback?: boolean; at?: string; /** Written by CS (Omnichat), with its message id. */ staffId?: string }
-interface StaffUpdate { handler: "ai" | "human"; cursor: number; messages: { id: string; text: string; at: string }[] }
+interface StaffUpdate { handler: "ai" | "human"; cursor: number; messages: { id: string; text: string; at: string }[]; survey?: boolean }
 interface ChatReply { sessionId: string; reply: string; outcome: string; fallback: boolean; csWhatsapp: string | null }
 type Mode = "bar" | "mini" | "panel";
 
@@ -40,6 +40,8 @@ interface Thread {
   human?: boolean;
   /** Last CS reply already received. */
   cursor?: number;
+  /** CS finished this conversation: "ask" for a rating, then "thanks". */
+  survey?: "ask" | "thanks";
 }
 type Threads = Record<string, Thread>;
 const EMPTY: Thread = { sessionId: null, messages: [], wa: null };
@@ -142,6 +144,9 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
         staff: "CS team",
         waiting: "Your message is with our CS team. They will reply here.",
         copy: "Copy",
+        rate: "How was our help?",
+        rateScore: (n: number) => `${n} out of 5`,
+        rated: "Thank you for the rating!",
         suggestions: [] as string[],
       }
     : {
@@ -162,6 +167,9 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
         staff: "Tim CS",
         waiting: "Pesan Kakak sudah diterima tim CS. Balasannya muncul di sini, ya.",
         copy: "Salin",
+        rate: "Gimana bantuan tim kami, Kak?",
+        rateScore: (n: number) => `Nilai ${n} dari 5`,
+        rated: "Makasih penilaiannya, Kak!",
         suggestions: ["Berapa pengiriman yang masih aktif?", "Daftar armada yang tersedia", "Pengiriman yang sedang Hold"],
       };
 
@@ -220,12 +228,14 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
           if (!t || t.sessionId !== pollId) return all;
           const human = r.handler === "human";
           const fresh = r.messages.filter((m) => !t.messages.some((x) => x.staffId === m.id));
-          if (!fresh.length && human === !!t.human && r.cursor === (t.cursor ?? 0)) return all;
+          const survey = r.survey ? ("ask" as const) : t.survey === "thanks" ? t.survey : undefined;
+          if (!fresh.length && human === !!t.human && r.cursor === (t.cursor ?? 0) && survey === t.survey) return all;
           return {
             ...all,
             [active]: {
               ...t,
               human,
+              survey,
               cursor: r.cursor,
               messages: [...t.messages, ...fresh.map((m): Msg => ({ role: "assistant", content: m.text, at: m.at, staffId: m.id }))],
             },
@@ -262,7 +272,7 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
     setError(null);
     const at = new Date().toISOString();
     const sessionId = threads[key]?.sessionId;
-    update(key, (s) => ({ ...s, messages: [...s.messages, { role: "user", content: text, at }] }));
+    update(key, (s) => ({ ...s, survey: undefined, messages: [...s.messages, { role: "user", content: text, at }] }));
     setBusy(key);
     try {
       const r = await api.post<ChatReply>(
@@ -281,6 +291,17 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
       setError({ thread: key, text: err instanceof ApiError ? err.message : en ? "Failed to send." : "Gagal mengirim pesan." });
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function rate(score: number) {
+    const id = state.sessionId;
+    if (!active || !id) return;
+    update(active, (s) => ({ ...s, survey: "thanks" }));
+    try {
+      await api.post(`/api/chat/public/${id}/rating`, { score }, { auth: false });
+    } catch {
+      /* the next poll asks again if it was not saved */
     }
   }
 
@@ -581,6 +602,26 @@ export function ChatWidget({ channel, className = "" }: { channel: Channel; clas
           {state.human && state.messages.at(-1)?.role === "user" && busy !== active && (
             <p data-testid="chat-waiting" className="gms-chat-in text-sm text-slate-500">{L.waiting}</p>
           )}
+          {state.survey === "ask" && busy !== active && (
+            <div data-testid="chat-rating" role="group" aria-label={L.rate} className="gms-chat-in rounded-2xl bg-slate-50 px-4 py-3 text-center">
+              <p className="text-sm font-medium text-slate-800">{L.rate}</p>
+              <div className="mt-1.5 flex justify-center">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => void rate(n)}
+                    aria-label={L.rateScore(n)}
+                    title={L.rateScore(n)}
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full text-amber-500 hover:bg-amber-100 hover:text-amber-600"
+                  >
+                    <Star size={24} aria-hidden />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {state.survey === "thanks" && <p className="gms-chat-in text-center text-sm text-slate-500">{L.rated}</p>}
           {busy && busy === active && !state.human && (
             <div className="gms-chat-in flex items-center gap-1 text-sm text-slate-500">
               {L.thinking}

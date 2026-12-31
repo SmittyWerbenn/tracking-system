@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { router } from "../src/index";
 import type { Env } from "../src/types";
-import { draftReply, MAX_MEDIA_BYTES, readMedia, readMood, summarize } from "../src/omnichatAssist";
+import { draftReply, MAX_MEDIA_BYTES, readMedia, readMood, summarize, weeklyInsight } from "../src/omnichatAssist";
 import { createFakeD1 } from "./fakeD1";
 
 type AiInput = { messages: { role: string; content: any }[]; tools?: { function: { name: string } }[]; audio?: string };
@@ -39,6 +39,8 @@ describe("omnichat assist", () => {
   it("summarises and reads the mood", async () => {
     run.mockResolvedValueOnce(say("Masalah: **telat**"));
     expect((await summarize(env, { conversationId: ID, transcript: "Pelanggan: telat" })).text).toBe("Masalah: telat");
+    run.mockResolvedValueOnce(say("Keluhan utama: telat"));
+    expect((await weeklyInsight(env, { conversationId: "weekly-report-2027-01-04", transcript: "1. telat" })).text).toBe("Keluhan utama: telat");
     run.mockResolvedValueOnce(say("KESAL"));
     expect((await readMood(env, { conversationId: ID, transcript: "parah" })).text).toBe("upset");
     run.mockResolvedValueOnce(say("Biasa."));

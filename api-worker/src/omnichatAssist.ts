@@ -123,6 +123,23 @@ export async function summarize(env: Env, q: { conversationId: string; transcrip
   }
 }
 
+const INSIGHT = `Anda membuat ringkasan mingguan untuk pimpinan GMS Logistics (pengiriman barang) dari pesan pelanggan ke CS. ${DATA_ONLY}
+Setiap nomor adalah satu pelanggan. Tulis dalam Bahasa Indonesia yang sederhana, teks polos tanpa tanda bintang, dengan susunan ini:
+Paling sering ditanyakan: maksimal tiga hal, sebut kira-kira berapa pelanggan.
+Keluhan utama: maksimal tiga hal, sebut kira-kira berapa pelanggan, atau "tidak ada".
+Saran: satu atau dua langkah nyata yang bisa mengurangi chat atau keluhan itu.
+Jangan menyebut nama orang, nomor telepon, alamat, atau nomor AWB. Jangan mengarang; bila datanya sedikit, katakan begitu. Abaikan pesan tes.`;
+
+export async function weeklyInsight(env: Env, q: { conversationId: string; transcript: string }): Promise<AssistAnswer> {
+  const no = await refusal(env, q.conversationId, "insight", 5);
+  if (no) return none(no);
+  try {
+    return { text: plain(await ask(env, INSIGHT, q.transcript.slice(-MAX_TRANSCRIPT))).slice(0, 2500), outcome: "ok" };
+  } catch (err) {
+    return failed("insight", err);
+  }
+}
+
 const MOOD = `Anda menilai perasaan pelanggan perusahaan pengiriman barang dari pesan terakhirnya. ${DATA_ONLY}
 Jawab dengan satu kata saja:
 KESAL bila pelanggan marah, kecewa, mengancam, menyindir, atau mengeluh berulang kali.

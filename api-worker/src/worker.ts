@@ -2,7 +2,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { router } from "./index";
 import type { Env } from "./types";
-import { draftReply, readMedia, readMood, summarize, type DraftQuestion, type MediaQuestion } from "./omnichatAssist";
+import { draftReply, readMedia, readMood, summarize, weeklyInsight, type DraftQuestion, type MediaQuestion } from "./omnichatAssist";
 import { getObject, putObject } from "./storage";
 import { whatsappReply, type WhatsAppQuestion } from "./whatsappAi";
 
@@ -33,6 +33,9 @@ export class WhatsAppAi extends WorkerEntrypoint<Env> {
   }
   mood(q: { conversationId: string; transcript: string }) {
     return readMood(this.env, q);
+  }
+  insight(q: { conversationId: string; transcript: string }) {
+    return weeklyInsight(this.env, q);
   }
   read(q: MediaQuestion) {
     return readMedia(this.env, q);

@@ -52,6 +52,14 @@ export async function putObject(env: Env, objectKey: string, body: ArrayBuffer, 
   }
 }
 
+/** The file itself, or null when it does not exist. */
+export async function getObject(env: Env, objectKey: string): Promise<ArrayBuffer | null> {
+  const res = await client(env).fetch(`${env.MINIO_ENDPOINT}/${env.MINIO_BUCKET}/${objectKey}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Gagal mengambil file dari storage (${res.status})`);
+  return res.arrayBuffer();
+}
+
 export async function deleteObject(env: Env, objectKey: string): Promise<void> {
   const url = `${env.MINIO_ENDPOINT}/${env.MINIO_BUCKET}/${objectKey}`;
   await client(env).fetch(url, { method: "DELETE" });

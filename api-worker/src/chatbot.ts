@@ -21,7 +21,7 @@ const MAX_TOOL_ROUNDS = 5;
 const MAX_TOOL_CALLS = 10;
 export const MAX_AWB_LOOKUPS_PER_SESSION = 10;
 const DEFAULT_MODEL = "claude-opus-5-5";
-const DEFAULT_WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+export const DEFAULT_WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
 /** USD per 1M tokens (input, output) for the monthly cost cap. Unknown model -> the most expensive row. */
 const PRICES: Record<string, [number, number]> = {
@@ -164,7 +164,16 @@ const WHATSAPP_RULES = `Khusus WhatsApp:
 - Pengguna sedang chat ke nomor WhatsApp GMS. Jangan menyuruhnya menghubungi CS lewat WhatsApp, nomor lain, atau tombol.
 - Kasus urgent di atas: panggil teruskan_ke_cs, lalu beri tahu singkat bahwa tim CS akan melanjutkan di chat ini. Jangan menjanjikan jam berapa.
   Jangan bilang sudah meneruskan kalau tool itu belum dipanggil. Selama menunggu CS, tetap bantu yang bisa Anda jawab.
-- Pesan seperti [Foto], [Pesan suara], atau [Dokumen] berarti pengguna mengirim file yang tidak bisa Anda buka. Katakan jujur dan minta intinya ditulis.
+- [Pesan suara] atau [Foto] yang diikuti "isi:" sudah dibaca otomatis; anggap itu perkataan atau kiriman pengguna. Bacaannya bisa sedikit keliru, jadi kalau
+  nomor AWB dari foto tidak ketemu, minta pengguna mengetiknya. Tanpa "isi:", atau [Dokumen] dan [Video], filenya tidak bisa Anda buka: katakan jujur dan minta intinya ditulis.
+- Tulis teks polos tanpa tanda bintang atau format lain.`;
+
+/** A draft is read, changed and sent by a person, so the rules about being an AI and passing cases on do not apply. */
+const DRAFT_RULES = `Khusus draf (aturan ini menang atas aturan di atas):
+- Anda sedang menyusun draf balasan untuk petugas CS manusia GMS, yang akan memeriksa lalu mengirimnya sendiri. Tulis hanya isi pesannya, tanpa pengantar, pilihan lain, atau tanda kutip.
+- Pelanggan sudah dilayani CS di chat ini. Jangan menyebut AI atau bot, tombol, nomor lain, atau meneruskan ke CS.
+- Jangan mengarang tindakan, janji, ganti rugi, atau jadwal. Untuk hal yang hanya diketahui petugas, tulis tempat kosong seperti [isi: hasil cek gudang].
+- [Pesan suara] atau [Foto] yang diikuti "isi:" sudah dibaca otomatis dan bisa sedikit keliru.
 - Tulis teks polos tanpa tanda bintang atau format lain.`;
 
 const HANDOFF_TOOL: ToolDef = {
@@ -182,7 +191,7 @@ const HANDOFF_TOOL: ToolDef = {
 const todayWib = () =>
   new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-function systemPrompt(channel: ChatChannel, role: string | null, topic: string | null = null, whatsapp = false): string {
+function systemPrompt(channel: ChatChannel, role: string | null, topic: string | null = null, mode: "web" | "whatsapp" | "draft" = "web", hint = ""): string {
   const common = `Anda adalah "Asisten GMS", ${channel === "public" ? "CS berbasis AI di live chat" : "asisten virtual"} GMS Logistics.
 
 ${channel === "public" ? PUBLIC_STYLE : ADMIN_STYLE}
@@ -209,7 +218,11 @@ ${FAQ}
 ${channel === "public" ? PUBLIC_CS : ADMIN_CS}`;
   if (channel === "public") {
     const dated = `${common}\n\nHari ini: ${todayWib()} (WIB).`;
-    if (whatsapp) return `${WHATSAPP_WORDING.reduce((text, [web, wa]) => text.replace(web, wa), dated)}\n\n${WHATSAPP_RULES}`;
+    if (mode !== "web") {
+      const base = WHATSAPP_WORDING.reduce((text, [web, wa]) => text.replace(web, wa), dated);
+      if (mode === "whatsapp") return `${base}\n\n${WHATSAPP_RULES}`;
+      return `${base}\n\n${DRAFT_RULES}${hint ? `\n\nPoin dari petugas yang harus disampaikan, dirapikan bahasanya tanpa menambah fakta:\n${hint}` : ""}`;
+    }
     return topic ? `${dated}\nTopik yang dipilih pengguna: ${PUBLIC_TOPICS[topic]} Kalau obrolan pindah topik, ikuti saja.` : dated;
   }
   return `${common}
@@ -384,7 +397,12 @@ export interface ToolEnv {
   allowAwbLookup: () => Promise<boolean>;
   /** Set for WhatsApp only: passes the conversation to CS. Its presence selects the WhatsApp prompt and tool. */
   handoff?: (reason: string) => void;
+  /** Set when the reply is a draft for CS. `hint` is what the CS member already typed. */
+  draft?: { hint: string };
 }
+
+const promptFor = (te: ToolEnv, role: string | null) =>
+  systemPrompt(te.channel, role, te.topic, te.draft ? "draft" : te.handoff ? "whatsapp" : "web", te.draft?.hint);
 
 const toolsOf = (te: ToolEnv): ToolDef[] => (te.handoff ? [...toolsFor(te.channel), HANDOFF_TOOL] : toolsFor(te.channel));
 
@@ -685,7 +703,7 @@ async function runChatWorkersAi(te: ToolEnv, role: string | null, history: ChatT
     {
       role: "system",
       content:
-        systemPrompt(te.channel, role, te.topic, !!te.handoff) +
+        promptFor(te, role) +
         "\n\nSelalu jawab dalam bahasa yang sama dengan pertanyaan pengguna (Bahasa Indonesia bila pengguna memakai Bahasa Indonesia). Jangan mengarang data: gunakan tool untuk data GMS.",
     },
     ...history.map((t) => ({ role: t.role, content: t.content }) as WaiMessage),
@@ -766,7 +784,7 @@ async function runChatAnthropic(te: ToolEnv, role: string | null, history: ChatT
     const response = await client.beta.messages.create({
       model,
       max_tokens: 2048,
-      system: [{ type: "text", text: systemPrompt(te.channel, role, te.topic, !!te.handoff), cache_control: { type: "ephemeral" } }],
+      system: [{ type: "text", text: promptFor(te, role), cache_control: { type: "ephemeral" } }],
       tools,
       tool_choice: round === MAX_TOOL_ROUNDS ? { type: "none" } : { type: "auto" },
       output_config: { effort: "low" },

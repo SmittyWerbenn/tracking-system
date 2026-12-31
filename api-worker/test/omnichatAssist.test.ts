@@ -46,6 +46,10 @@ describe("omnichat assist", () => {
     run.mockResolvedValueOnce(say("hmm"));
     expect((await readMood(env, { conversationId: ID, transcript: "oke" })).outcome).toBe("error");
     expect(await spent()).toBeGreaterThan(0);
+    run.mockResolvedValueOnce(say(""));
+    expect(await summarize(env, { conversationId: ID, transcript: "a" })).toEqual({ text: "", outcome: "error" });
+    // The model reasons before answering, so a tight limit would leave every answer empty.
+    for (const [, sent] of run.mock.calls) expect(sent.max_tokens).toBeGreaterThanOrEqual(1024);
   });
   it("turns a voice note into text and counts its cost", async () => {
     run.mockResolvedValueOnce({ text: " paket saya sampai mana ", transcription_info: { duration: 60 } });

@@ -8,7 +8,7 @@ import { createFakeD1 } from "./fakeD1";
 let env: Env;
 let db: ReturnType<typeof createFakeD1>["db"];
 const ai = vi.fn();
-const omnichat = { visitorMessage: vi.fn(), aiReply: vi.fn(), staffReplies: vi.fn() };
+const omnichat = { visitorMessage: vi.fn(), aiReply: vi.fn(), staffReplies: vi.fn(), rate: vi.fn() };
 
 async function call(method: string, path: string, body?: unknown) {
   const res = await worker.fetch(
@@ -52,6 +52,16 @@ describe("Live Chat dengan Omnichat", () => {
       expect((await call("GET", `/api/chat/public/${sessionId}/updates?after=0`)).data).toMatchObject({ handler: "human", cursor: 7, messages: [{ id: "s1" }] });
     }
     expect(db.prepare(`SELECT COUNT(*) AS n FROM chat_messages WHERE outcome = 'human'`).get()).toEqual({ n: 1 });
+  });
+
+  it("meneruskan nilai pelanggan, hanya 1 sampai 5 dan hanya bila diminta", async () => {
+    const id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    omnichat.rate.mockReset().mockResolvedValue(true);
+    expect((await call("POST", `/api/chat/public/${id}/rating`, { score: 4 })).data).toEqual({ saved: true });
+    expect(omnichat.rate).toHaveBeenCalledWith(id, 4);
+    for (const score of [0, 6, 2.5, "5"]) expect((await call("POST", `/api/chat/public/${id}/rating`, { score })).status).toBe(400);
+    omnichat.rate.mockResolvedValue(false);
+    expect((await call("POST", `/api/chat/public/${id}/rating`, { score: 4 })).status).toBe(404);
   });
 
   it("menolak sesi yang tidak dikenal", async () => {
